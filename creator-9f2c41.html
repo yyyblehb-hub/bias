@@ -1,0 +1,1640 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex, nofollow, noarchive, nosnippet">
+<meta name="referrer" content="no-referrer">
+<title>bias — chart creator</title>
+<style>
+  @font-face {
+    font-family: "Cinzel";
+    src: url("assets/fonts/cinzel.woff2") format("woff2");
+    font-weight: 400 900;
+    font-style: normal;
+    font-display: swap;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  html, body { height: 100%; overflow: hidden; }
+
+  body {
+    display: flex;
+    flex-direction: column;
+    background: #050505;
+    color: #f2f2f2;
+    font-family: "Cinzel", "Times New Roman", serif;
+    font-size: 12px;
+    -webkit-font-smoothing: antialiased;
+    user-select: none;
+  }
+
+  header {
+    flex: none;
+    height: 54px;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 0 16px;
+    background: #08080a;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+  }
+
+  .mark {
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+  }
+
+  .mark b { color: #8b8b90; font-weight: 400; }
+
+  .clock {
+    font-size: 12px;
+    letter-spacing: 0.08em;
+    color: #c9c9ce;
+    min-width: 148px;
+  }
+
+  .hint {
+    margin-left: auto;
+    font-size: 10px;
+    letter-spacing: 0.10em;
+    text-transform: uppercase;
+    color: #6d6d73;
+    white-space: nowrap;
+    max-width: 58%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .field {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    font-size: 10px;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: #8b8b90;
+  }
+
+  select, input[type="text"], textarea {
+    font-family: inherit;
+    font-size: 11px;
+    color: #f2f2f2;
+    background: #141416;
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    border-radius: 5px;
+    padding: 5px 7px;
+    outline: none;
+  }
+
+  select:focus, input[type="text"]:focus, textarea:focus {
+    border-color: rgba(255, 255, 255, 0.5);
+  }
+
+  .btn {
+    font-family: inherit;
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.10em;
+    text-transform: uppercase;
+    color: #f2f2f2;
+    background: #141416;
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    border-radius: 6px;
+    padding: 7px 10px;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+
+  .btn:hover { background: #1f1f22; border-color: rgba(255, 255, 255, 0.45); }
+  .btn:active { transform: translateY(1px); }
+  .btn.ghost { background: transparent; color: #9a9aa0; }
+  .btn.ghost:hover { color: #f2f2f2; }
+
+  .btn.rec { border-color: rgba(255, 120, 120, 0.6); color: #ffb3b3; }
+  .btn.rec.off { border-color: rgba(255, 255, 255, 0.16); color: #6d6d73; }
+  .btn.wide { width: 100%; }
+
+  main {
+    flex: 1;
+    display: flex;
+    min-height: 0;
+  }
+
+  .stage {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+    background: #070708;
+  }
+
+  .ruler {
+    position: relative;
+    flex: none;
+    height: 30px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.14);
+    cursor: ew-resize;
+    overflow: hidden;
+    background: #0a0a0c;
+  }
+
+  .tick {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    padding-left: 5px;
+    border-left: 1px solid rgba(255, 255, 255, 0.18);
+    font-size: 10px;
+    line-height: 30px;
+    letter-spacing: 0.06em;
+    color: #74747a;
+    white-space: nowrap;
+    pointer-events: none;
+  }
+
+  .grid {
+    position: relative;
+    flex: 1;
+    display: grid;
+    user-select: none;
+    -webkit-user-select: none;
+    touch-action: none;
+    grid-template-rows: repeat(4, minmax(0, 1fr));
+    min-height: 0;
+    cursor: crosshair;
+  }
+
+  .row {
+    position: relative;
+    overflow: hidden;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  }
+
+  .row:nth-child(even) { background: rgba(255, 255, 255, 0.025); }
+
+  .row.hit {
+    background: rgba(255, 255, 255, 0.16);
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.28);
+  }
+
+  .row:last-child { border-bottom: none; }
+
+  .lane-tag {
+    position: absolute;
+    left: 10px;
+    top: 50%;
+    transform: translateY(-50%);
+    z-index: 2;
+    font-size: 11px;
+    letter-spacing: 0.16em;
+    color: rgba(255, 255, 255, 0.34);
+    pointer-events: none;
+  }
+
+  /* Four big pads under the timeline: a mouse-only way to stamp a note at the
+     line, so placing notes never depends on guessing a key. */
+  .pads {
+    flex: none;
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 6px;
+    padding: 8px 10px;
+    background: #08080a;
+    border-top: 1px solid rgba(255, 255, 255, 0.12);
+  }
+
+  .pad {
+    font-family: inherit;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    padding: 12px 6px;
+    background: #101012;
+    color: #f2f2f2;
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    border-radius: 6px;
+    cursor: pointer;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    font-size: 14px;
+    font-weight: 700;
+  }
+
+  .pad small {
+    font-size: 9px;
+    font-weight: 400;
+    letter-spacing: 0.14em;
+    color: #6d6d73;
+  }
+
+  .pad:hover { background: #1a1a1d; border-color: rgba(255, 255, 255, 0.42); }
+
+  .pad:active, .pad.on {
+    background: rgba(255, 255, 255, 0.2);
+    border-color: rgba(255, 255, 255, 0.62);
+  }
+
+  /* Shift-drag selection box: everything it touches joins the pick. */
+  .marquee {
+    position: absolute;
+    z-index: 6;
+    border: 2px solid rgba(242, 242, 242, 0.9);
+    background: rgba(242, 242, 242, 0.12);
+    box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.8);
+    pointer-events: none;
+  }
+
+  .playhead {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    width: 2px;
+    margin-left: -1px;
+    background: #ff5656;
+    box-shadow: 0 0 8px rgba(255, 86, 86, 0.6);
+    z-index: 6;
+    pointer-events: none;
+  }
+
+  /* A note is the game's diamond on its side of the lane, with the game's
+     hold bar trailing out of its right point. Notes live inside their lane
+     row, so a drag to another row changes lane. */
+  .cn {
+    position: absolute;
+    top: 50%;
+    width: 0;
+    height: 34px;
+    --hold: 0px;
+    transform: translateY(-50%);
+    z-index: 3;
+  }
+
+  .cn .head {
+    position: absolute;
+    left: -17px;
+    top: 50%;
+    width: 34px;
+    height: 34px;
+    margin-top: -17px;
+    border-radius: 5px;
+    background: #050505;
+    border: 3px solid #f2f2f2;
+    transform: rotate(45deg);
+    box-sizing: border-box;
+    cursor: grab;
+  }
+
+  .row:nth-child(even) .cn .head {
+    background: #f2f2f2;
+    border-color: #050505;
+  }
+
+  .cn .bar {
+    display: none;
+    position: absolute;
+    left: 0;
+    top: 50%;
+    width: var(--hold);
+    height: 10px;
+    margin-top: -5px;
+    box-sizing: border-box;
+    border-radius: 5px;
+    background: rgba(242, 242, 242, 0.3);
+    border: 1px solid rgba(242, 242, 242, 0.55);
+    cursor: grab;
+  }
+
+  .cn.hold .bar { display: block; }
+
+  .row:nth-child(even) .cn .bar {
+    background: rgba(5, 5, 5, 0.42);
+    border-color: rgba(242, 242, 242, 0.42);
+  }
+
+  .cn.sel { z-index: 5; }
+
+  .cn.sel .head {
+    outline: 2px solid #ffd24a;
+    outline-offset: 2px;
+  }
+
+  .cn .grip {
+    display: none;
+    position: absolute;
+    left: calc(var(--hold) - 5px);
+    top: 50%;
+    width: 10px;
+    height: 18px;
+    margin-top: -9px;
+    border-radius: 3px;
+    background: #ffd24a;
+    cursor: ew-resize;
+  }
+
+  .cn.sel .grip { display: block; }
+
+  aside {
+    flex: none;
+    width: 306px;
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    overflow-y: auto;
+    background: #08080a;
+    border-left: 1px solid rgba(255, 255, 255, 0.12);
+  }
+
+  aside::-webkit-scrollbar { width: 8px; }
+  aside::-webkit-scrollbar-thumb { background: #232326; border-radius: 4px; }
+
+  h4 {
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: #75757b;
+    margin-bottom: 7px;
+  }
+
+  .group {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    padding-bottom: 12px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  }
+
+  .group:last-child { border-bottom: none; padding-bottom: 0; }
+
+  .group h4 { margin-bottom: 0; }
+
+  #name { width: 100%; }
+
+  .stats {
+    display: flex;
+    gap: 14px;
+    font-size: 10px;
+    letter-spacing: 0.10em;
+    text-transform: uppercase;
+    color: #8b8b90;
+  }
+
+  .stats b { color: #f2f2f2; font-size: 12px; margin-left: 3px; }
+
+  .warn { display: flex; flex-direction: column; gap: 5px; }
+
+  .warn span {
+    font-size: 10px;
+    letter-spacing: 0.05em;
+    line-height: 1.5;
+    color: #ff9a9a;
+  }
+
+  .warn span.ok { color: #7fd39a; }
+
+  .note {
+    font-size: 10px;
+    line-height: 1.55;
+    letter-spacing: 0.03em;
+    color: #6d6d73;
+  }
+
+  .lib { display: flex; flex-direction: column; gap: 5px; max-height: 156px; overflow-y: auto; }
+
+  .lib-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 5px 7px;
+    background: #101012;
+    border: 1px solid rgba(255, 255, 255, 0.09);
+    border-radius: 5px;
+  }
+
+  .lib-row button {
+    font-family: inherit;
+    font-size: 11px;
+    color: #f2f2f2;
+    background: none;
+    border: none;
+    padding: 0;
+    text-align: left;
+    cursor: pointer;
+    flex: 1;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .lib-row .stars { color: #8b8b90; font-size: 10px; letter-spacing: 0.08em; }
+  .lib-row .kill { flex: none; width: 18px; color: #6d6d73; text-align: center; }
+  .lib-row .kill:hover { color: #ff7a7a; }
+
+  .row2 { display: flex; gap: 7px; }
+  .row2 .btn { flex: 1; }
+
+  textarea {
+    width: 100%;
+    height: 84px;
+    resize: none;
+    line-height: 1.5;
+    font-size: 10px;
+    letter-spacing: 0.02em;
+  }
+
+  .toast {
+    position: fixed;
+    left: 50%;
+    bottom: 22px;
+    transform: translate(-50%, 14px);
+    padding: 9px 14px;
+    background: #141416;
+    border: 1px solid rgba(255, 255, 255, 0.24);
+    border-radius: 6px;
+    font-size: 10px;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.18s ease, transform 0.18s ease;
+    z-index: 20;
+  }
+
+  .toast.show { opacity: 1; transform: translate(-50%, 0); }
+</style>
+</head>
+<body>
+<header>
+  <span class="mark">bias <b>· chart creator</b></span>
+  <button class="btn" id="play" type="button">play</button>
+  <button class="btn rec" id="rec" type="button" aria-pressed="true" title="keys place notes live while the song plays">rec on</button>
+  <span class="clock" id="clock">0:00.000 / 0:00.000</span>
+  <label class="field">snap
+    <select id="snap">
+      <option value="beat">1 beat</option>
+      <option value="half" selected>1/2 beat</option>
+      <option value="quarter">1/4 beat</option>
+      <option value="off">off</option>
+    </select>
+  </label>
+  <label class="field">zoom
+    <select id="zoom">
+      <option value="3000">3 s</option>
+      <option value="6000" selected>6 s</option>
+      <option value="10000">10 s</option>
+      <option value="16000">16 s</option>
+      <option value="24000">24 s</option>
+    </select>
+  </label>
+  <span class="hint" id="hint">drag a box to pick many · click to place · del removes · space play · d f j k record</span>
+</header>
+
+<main>
+  <section class="stage">
+    <div class="ruler" id="ruler"></div>
+    <div class="grid" id="grid">
+      <div class="playhead" id="playhead"></div>
+    </div>
+    <div class="pads" id="pads"></div>
+  </section>
+
+  <aside>
+    <div class="group">
+      <h4>chart</h4>
+      <input id="name" type="text" value="untitled" maxlength="40" spellcheck="false">
+      <label class="field">stars
+        <select id="stars">
+          <option value="2" selected>★★</option>
+          <option value="3">★★★</option>
+        </select>
+      </label>
+    </div>
+
+    <div class="group">
+      <h4>chart read</h4>
+      <div class="stats">
+        <span>notes <b id="count">0</b></span>
+        <span>holds <b id="holds">0</b></span>
+        <span>peak <b id="nps">0</b>/s</span>
+      </div>
+      <p class="note" id="status">rec ready</p>
+    </div>
+
+    <div class="group">
+      <h4>checks</h4>
+      <div class="warn" id="warn"></div>
+    </div>
+
+    <div class="group">
+      <h4>game</h4>
+      <button class="btn wide" id="test" type="button">test play</button>
+      <button class="btn wide" id="apply" type="button">use in game</button>
+      <button class="btn ghost wide" id="reset" type="button">reset game chart</button>
+      <p class="note">“use in game” swaps the ★ rating above for this chart, in this browser only. no upload, nobody else sees it.</p>
+    </div>
+
+    <div class="group">
+      <h4>library</h4>
+      <button class="btn wide" id="save" type="button">save chart</button>
+      <button class="btn ghost wide" id="new" type="button">new chart</button>
+      <div class="lib" id="lib"></div>
+    </div>
+
+    <div class="group">
+      <h4>data</h4>
+      <textarea id="text" spellcheck="false" placeholder="[[t, lane, hold], …]"></textarea>
+      <div class="row2">
+        <button class="btn" id="export" type="button">export</button>
+        <button class="btn ghost" id="import" type="button">load text</button>
+      </div>
+    </div>
+  </aside>
+</main>
+
+<div class="toast" id="toast"></div>
+
+<script>
+  (function () {
+    var BPM = 139;
+    var BEAT = 60000 / BPM;
+    var LIB = 'bias.studio.charts';
+    var DRAFT = 'bias.studio.draft';
+    var OVERRIDE = 'bias.chart.';
+
+    // The file is a plain asset with no byte-range support, so the whole clip
+    // has to be buffered before a seek can land; preload "auto" does that.
+    var audio = new Audio('assets/bad-apple.mp3');
+    audio.preload = 'auto';
+
+    var binds = ['d', 'f', 'j', 'k'];
+    try {
+      var storedBinds = JSON.parse(localStorage.getItem('bias.binds') || 'null');
+      if (Array.isArray(storedBinds) && storedBinds.length === 4) {
+        // A key saved as "D" has to match the "d" a keydown reports.
+        binds = storedBinds.map(function (k) {
+          return typeof k === 'string' && k.length === 1 ? k.toLowerCase() : k;
+        });
+      }
+    } catch (e) { /* the default keys are fine */ }
+
+    var grid = document.getElementById('grid');
+    var ruler = document.getElementById('ruler');
+    var playhead = document.getElementById('playhead');
+    var clockEl = document.getElementById('clock');
+    var playBtn = document.getElementById('play');
+    var snapSel = document.getElementById('snap');
+    var zoomSel = document.getElementById('zoom');
+    var nameInput = document.getElementById('name');
+    var starsSel = document.getElementById('stars');
+    var countEl = document.getElementById('count');
+    var holdsEl = document.getElementById('holds');
+    var npsEl = document.getElementById('nps');
+    var warnEl = document.getElementById('warn');
+    var statusEl = document.getElementById('status');
+    var hintEl = document.getElementById('hint');
+    var libEl = document.getElementById('lib');
+    var textEl = document.getElementById('text');
+    var toastEl = document.getElementById('toast');
+
+    var rows = [];
+    var pads = [];
+    var state = {
+      id: null,
+      name: 'untitled',
+      stars: 2,
+      notes: [],
+      sel: [],
+      undo: [],
+      redo: [],
+      at: 0,
+      len: 6000,
+      snapMode: 'half'
+    };
+
+    var nextId = 1;
+    var noteEls = {};
+    var drag = null;
+    var marquee = null;
+    var pending = null;
+    var scrubbing = false;
+    // Where the editor is parked. The media element can lag behind a seek
+    // (or refuse one until it has data), so the line follows this instead.
+    var cursor = 0;
+    var wantSeek = -1;
+    var lastRuler = -1;
+    var toastTimer = 0;
+    var saveTimer = 0;
+
+    for (var lane = 0; lane < 4; lane++) {
+      var row = document.createElement('div');
+      row.className = 'row';
+      row.setAttribute('data-lane', String(lane));
+      var tag = document.createElement('span');
+      tag.className = 'lane-tag';
+      tag.textContent = labelFor(binds[lane]);
+      row.appendChild(tag);
+      grid.appendChild(row);
+      rows.push(row);
+    }
+
+    var padsEl = document.getElementById('pads');
+
+    for (var p = 0; p < 4; p++) {
+      var pad = document.createElement('button');
+      pad.type = 'button';
+      pad.className = 'pad';
+      pad.setAttribute('data-lane', String(p));
+      pad.setAttribute('aria-label', 'place a note in lane ' + labelFor(binds[p]));
+      var padKey = document.createElement('span');
+      padKey.textContent = labelFor(binds[p]);
+      var padCap = document.createElement('small');
+      padCap.textContent = 'click to place';
+      pad.appendChild(padKey);
+      pad.appendChild(padCap);
+      padsEl.appendChild(pad);
+      pads.push(pad);
+    }
+
+    padsEl.addEventListener('pointerdown', function (e) {
+      if (e.button !== 0) return;
+      var pad = e.target.closest ? e.target.closest('.pad') : null;
+      if (!pad) return;
+      e.preventDefault();
+      blurInputs();
+      stampLane(Number(pad.getAttribute('data-lane')));
+    });
+
+    function labelFor(k) {
+      if (k === ' ') return 'SPACE';
+      return k && k.length === 1 ? k.toUpperCase() : String(k || '').toUpperCase();
+    }
+
+    function clamp(v, lo, hi) { return v < lo ? lo : v > hi ? hi : v; }
+
+    function durationMs() {
+      return isFinite(audio.duration) && audio.duration > 0 ? audio.duration * 1000 : 219000;
+    }
+
+    function pxPerMs() {
+      return Math.max(0.0001, grid.getBoundingClientRect().width / state.len);
+    }
+
+    function fmt(sec) {
+      if (!isFinite(sec) || sec < 0) sec = 0;
+      var m = Math.floor(sec / 60);
+      var s = Math.floor(sec % 60);
+      return m + ':' + (s < 10 ? '0' + s : s);
+    }
+
+    function fmtMs(sec) {
+      if (!isFinite(sec) || sec < 0) sec = 0;
+      var m = Math.floor(sec / 60);
+      var rest = sec - m * 60;
+      var ss = rest.toFixed(3);
+      if (rest < 10) ss = '0' + ss;
+      return m + ':' + ss;
+    }
+
+    function byT(a, b) { return a.t - b.t || a.lane - b.lane; }
+
+    function snapStep() {
+      if (state.snapMode === 'beat') return BEAT;
+      if (state.snapMode === 'half') return BEAT / 2;
+      if (state.snapMode === 'quarter') return BEAT / 4;
+      return 0;
+    }
+
+    function snapTime(t) {
+      var step = snapStep();
+      if (!step) return Math.round(t / 10) * 10;
+      return Math.round(t / step) * step;
+    }
+
+    function snapLen(v) {
+      var step = snapStep();
+      if (!step) return Math.max(0, Math.round(v / 10) * 10);
+      return Math.max(0, Math.round(v / step) * step);
+    }
+
+    // Keys only reach the recorder while no field is taking the typing.
+    // Everything the recorder has to say is mirrored into the header bar, so
+    // it is readable without looking away from the timeline.
+    if (window.MutationObserver) {
+      new MutationObserver(function () { hintEl.textContent = statusEl.textContent; })
+        .observe(statusEl, { childList: true, characterData: true, subtree: true });
+    }
+
+    function blurInputs() {
+      var el = document.activeElement;
+      if (el && /^(input|select|textarea)$/i.test(el.tagName)) el.blur();
+    }
+
+    function noteById(id) {
+      for (var i = 0; i < state.notes.length; i++) {
+        if (state.notes[i].id === id) return state.notes[i];
+      }
+      return null;
+    }
+
+    function isSelected(id) { return state.sel.indexOf(id) !== -1; }
+
+    // Everything currently picked, in chart order.
+    function selected() {
+      var out = [];
+      for (var i = 0; i < state.notes.length; i++) {
+        if (isSelected(state.notes[i].id)) out.push(state.notes[i]);
+      }
+      return out;
+    }
+
+    function pickCount() {
+      return state.sel.length + (state.sel.length === 1 ? ' note picked' : ' notes picked');
+    }
+
+    function toggleSelected(id) {
+      if (isSelected(id)) {
+        state.sel = state.sel.filter(function (x) { return x !== id; });
+      } else {
+        state.sel = state.sel.concat([id]);
+      }
+      statusEl.textContent = state.sel.length ? pickCount() : 'nothing picked';
+    }
+
+    function removeSelected() {
+      if (!state.sel.length) return;
+      var ids = state.sel.slice(0);
+      pushUndo();
+      state.notes = state.notes.filter(function (n) { return ids.indexOf(n.id) === -1; });
+      state.sel = [];
+      refreshMeta();
+      autosave();
+      statusEl.textContent = 'removed ' + ids.length + (ids.length === 1 ? ' note' : ' notes');
+    }
+
+    function snapshot() { return JSON.stringify(state.notes); }
+
+    function restore(raw) {
+      var rowsIn = [];
+      try { rowsIn = JSON.parse(raw) || []; } catch (e) { rowsIn = []; }
+      state.notes = rowsIn.map(function (n) {
+        return { id: n.id || nextId++, t: n.t, lane: n.lane, hold: n.hold || 0 };
+      });
+      state.notes.sort(byT);
+      noteEls = {};
+      state.sel = [];
+      grid.querySelectorAll('.cn').forEach(function (el) { el.remove(); });
+    }
+
+    function pushUndo(entry) {
+      state.undo.push(entry || snapshot());
+      if (state.undo.length > 60) state.undo.shift();
+      state.redo.length = 0;
+    }
+
+    function undo() {
+      if (!state.undo.length) return;
+      state.redo.push(snapshot());
+      restore(state.undo.pop());
+      refreshMeta();
+      autosave();
+    }
+
+    function redo() {
+      if (!state.redo.length) return;
+      state.undo.push(snapshot());
+      restore(state.redo.pop());
+      refreshMeta();
+      autosave();
+    }
+
+    // A hold can never swallow the next note in its own lane.
+    function clampHold(n) {
+      var limit = Infinity;
+      for (var i = 0; i < state.notes.length; i++) {
+        var o = state.notes[i];
+        if (o === n || o.lane !== n.lane || o.t <= n.t) continue;
+        limit = Math.min(limit, o.t - n.t - 80);
+      }
+      if (n.hold > limit) n.hold = Math.max(0, limit);
+    }
+
+    function addNote(t, lane) {
+      t = clamp(snapTime(t), 0, Math.max(0, durationMs() - 250));
+      var guard = Math.max(35, snapStep() * 0.25);
+      for (var i = 0; i < state.notes.length; i++) {
+        var n = state.notes[i];
+        if (n.lane === lane && Math.abs(n.t - t) < guard) return null;
+      }
+      pushUndo();
+      var note = { id: nextId++, t: t, lane: lane, hold: 0 };
+      state.notes.push(note);
+      state.notes.sort(byT);
+      clampHold(note);
+      state.sel = [note.id];
+      refreshMeta();
+      autosave();
+      return note;
+    }
+
+    function removeNote(id) {
+      var note = noteById(id);
+      if (!note) return;
+      pushUndo();
+      state.notes = state.notes.filter(function (n) { return n !== note; });
+      state.sel = state.sel.filter(function (x) { return x !== id; });
+      refreshMeta();
+      autosave();
+    }
+
+    function timeAt(clientX) {
+      var rect = grid.getBoundingClientRect();
+      return clamp(state.at + (clientX - rect.left) / pxPerMs(), 0, durationMs());
+    }
+
+    function laneAt(clientY) {
+      var rect = grid.getBoundingClientRect();
+      var step = rect.height / 4;
+      if (step <= 0) return 0;
+      return clamp(Math.floor((clientY - rect.top) / step), 0, 3);
+    }
+
+    function setMediaTime(ms) {
+      cursor = clamp(ms, 0, durationMs());
+      wantSeek = cursor;
+      try { audio.currentTime = cursor / 1000; } catch (e) { /* retried below */ }
+      // Some browsers accept the assignment and drop it; retry once the media
+      // reports a usable position instead of silently snapping back to zero.
+      if (Math.abs(audio.currentTime * 1000 - cursor) > 80) {
+        setTimeout(function () {
+          if (wantSeek < 0) return;
+          try { audio.currentTime = wantSeek / 1000; } catch (e) {}
+        }, 60);
+      } else {
+        wantSeek = -1;
+      }
+    }
+
+    function seekTo(t) {
+      t = clamp(t, 0, durationMs());
+      setMediaTime(t);
+      state.at = clamp(t - state.len * 0.28, 0, Math.max(0, durationMs() - state.len));
+      lastRuler = -1;
+    }
+
+    function togglePlay() {
+      // Playing means the keyboard goes to the chart, not to a field.
+      blurInputs();
+      if (audio.paused) {
+        if (cursor >= durationMs() - 150) cursor = 0;
+        if (audio.readyState < 3) statusEl.textContent = 'loading the song…';
+        // Always start from the line, never from wherever the media element
+        // happens to be sitting after a seek that did not take.
+        setMediaTime(cursor);
+        var p = audio.play();
+        if (p && typeof p.catch === 'function') p.catch(function () {});
+        playBtn.textContent = 'pause';
+      } else {
+        audio.pause();
+        cursor = audio.currentTime * 1000;
+        playBtn.textContent = 'play';
+        statusEl.textContent = 'paused at ' + fmtMs(cursor / 1000);
+      }
+    }
+
+    audio.addEventListener('loadedmetadata', function () {
+      if (wantSeek >= 0) { try { audio.currentTime = wantSeek / 1000; } catch (e) {} }
+      lastRuler = -1;
+    });
+    audio.addEventListener('playing', function () {
+      statusEl.textContent = 'rec ready · notes land where the line passes';
+    });
+    audio.addEventListener('canplay', function () {
+      if (wantSeek >= 0) { try { audio.currentTime = wantSeek / 1000; } catch (e) {} }
+    });
+    audio.addEventListener('seeked', function () {
+      if (wantSeek < 0) return;
+      if (Math.abs(audio.currentTime * 1000 - wantSeek) < 80) wantSeek = -1;
+    });
+
+    // ------------------------------------------------------------- the canvas
+    function drawRuler() {
+      var ppx = pxPerMs();
+      var stepSec = state.len <= 4000 ? 0.5 : state.len <= 10000 ? 1 : 2;
+      var stepMs = stepSec * 1000;
+      var first = Math.floor(state.at / stepMs) * stepMs;
+      var html = '';
+      for (var t = first; t < state.at + state.len + stepMs; t += stepMs) {
+        var x = (t - state.at) * ppx;
+        if (x < -1) continue;
+        var sec = t / 1000;
+        var label;
+        if (stepSec < 1) {
+          var mins = Math.floor(sec / 60);
+          var secs = sec - mins * 60;
+          label = mins + ':' + (secs < 10 ? '0' : '') + secs.toFixed(1);
+        } else {
+          label = fmt(sec);
+        }
+        html += '<span class="tick" style="left:' + x.toFixed(1) + 'px">' + label + '</span>';
+      }
+      ruler.innerHTML = html;
+    }
+
+    function drawNotes() {
+      var ppx = pxPerMs();
+      var left = state.at - 2000;
+      var right = state.at + state.len + 2000;
+      var seen = {};
+
+      for (var i = 0; i < state.notes.length; i++) {
+        var n = state.notes[i];
+        if (n.t > right || n.t + n.hold < left) continue;
+        seen[n.id] = true;
+        var el = noteEls[n.id];
+        if (!el) {
+          el = document.createElement('div');
+          el.className = 'cn';
+          el.setAttribute('data-id', String(n.id));
+          var bar = document.createElement('span');
+          bar.className = 'bar';
+          var head = document.createElement('span');
+          head.className = 'head';
+          var grip = document.createElement('span');
+          grip.className = 'grip';
+          el.appendChild(bar);
+          el.appendChild(head);
+          el.appendChild(grip);
+          noteEls[n.id] = el;
+        }
+        if (el.parentNode !== rows[n.lane]) rows[n.lane].appendChild(el);
+        el.style.left = ((n.t - state.at) * ppx).toFixed(1) + 'px';
+        el.style.setProperty('--hold', Math.max(0, n.hold * ppx).toFixed(1) + 'px');
+        if (el.classList.contains('hold') !== (n.hold > 0)) el.classList.toggle('hold', n.hold > 0);
+        el.classList.toggle('sel', isSelected(n.id));
+      }
+
+      Object.keys(noteEls).forEach(function (id) {
+        if (seen[id]) return;
+        if (noteEls[id].parentNode) noteEls[id].parentNode.removeChild(noteEls[id]);
+        delete noteEls[id];
+      });
+    }
+
+    function draw() {
+      var now = audio.paused ? cursor : audio.currentTime * 1000;
+      if (!audio.paused) {
+        cursor = now;
+        var maxAt = Math.max(0, durationMs() - state.len);
+        state.at = Math.min(maxAt, Math.max(0, now - state.len * 0.28));
+      }
+      var ppx = pxPerMs();
+      playhead.style.left = ((now - state.at) * ppx).toFixed(1) + 'px';
+
+      // The drawn grid is the actual snap grid, so a recorded note always sits
+      // on a line instead of between them.
+      var stepMs = snapStep() || BEAT / 4;
+      var stepPx = stepMs * ppx;
+      if (stepPx > 6) {
+        grid.style.backgroundImage =
+          'repeating-linear-gradient(90deg, rgba(255,255,255,0.075) 0 1px, rgba(255,255,255,0) 1px ' +
+          stepPx.toFixed(2) + 'px)';
+        grid.style.backgroundPositionX = (-(state.at % stepMs) * ppx).toFixed(1) + 'px';
+      } else {
+        grid.style.backgroundImage = 'none';
+      }
+
+      drawNotes();
+
+      if (now !== -1) clockEl.textContent = fmtMs(now / 1000) + ' / ' + fmtMs(durationMs() / 1000);
+
+      var bucket = Math.floor(state.at / (state.len <= 4000 ? 250 : 500));
+      if (bucket !== lastRuler) {
+        lastRuler = bucket;
+        drawRuler();
+      }
+
+      requestAnimationFrame(draw);
+    }
+
+    // ------------------------------------------------------------- meta panel
+    function refreshMeta() {
+      var notes = state.notes;
+      countEl.textContent = String(notes.length);
+      var holds = 0;
+      for (var h = 0; h < notes.length; h++) if (notes[h].hold > 0) holds++;
+      holdsEl.textContent = String(holds);
+
+      var peak = 0;
+      for (var i = 0, j = 0; i < notes.length; i++) {
+        while (notes[i].t - notes[j].t > 1000) j++;
+        if (i - j + 1 > peak) peak = i - j + 1;
+      }
+      npsEl.textContent = String(peak);
+
+      var tight = 0, same = 0, overlap = 0;
+      for (var k = 1; k < notes.length; k++) {
+        if (notes[k].t - notes[k - 1].t < 120) tight++;
+      }
+      var lastByLane = {};
+      for (var q = 0; q < notes.length; q++) {
+        var n = notes[q];
+        var prev = lastByLane[n.lane];
+        if (prev) {
+          if (n.t - prev.t < 250) same++;
+          if (prev.hold && prev.t + prev.hold > n.t - 80) overlap++;
+        }
+        lastByLane[n.lane] = n;
+      }
+
+      var lines = [];
+      if (tight) lines.push(tight + ' notes under 120 ms apart');
+      if (same) lines.push(same + ' same-lane notes under 250 ms apart');
+      if (overlap) lines.push(overlap + ' holds running into the next note');
+      warnEl.textContent = '';
+      if (!lines.length) {
+        var ok = document.createElement('span');
+        ok.className = 'ok';
+        ok.textContent = notes.length ? 'playable spacing' : 'empty chart';
+        warnEl.appendChild(ok);
+      } else {
+        lines.forEach(function (line) {
+          var item = document.createElement('span');
+          item.textContent = '· ' + line;
+          warnEl.appendChild(item);
+        });
+      }
+    }
+
+    function rowsOut() {
+      return state.notes.map(function (n) {
+        return [Math.round(n.t), n.lane, Math.round(n.hold)];
+      });
+    }
+
+    function toast(message) {
+      toastEl.textContent = message;
+      toastEl.classList.add('show');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(function () { toastEl.classList.remove('show'); }, 2200);
+    }
+
+    function autosave() {
+      clearTimeout(saveTimer);
+      saveTimer = setTimeout(function () {
+        try {
+          localStorage.setItem(DRAFT, JSON.stringify({
+            id: state.id, name: state.name, stars: state.stars, notes: rowsOut()
+          }));
+        } catch (e) { /* a full disk just means no draft */ }
+      }, 400);
+    }
+
+    // ---------------------------------------------------------------- library
+    function loadLib() {
+      try {
+        var raw = localStorage.getItem(LIB);
+        var list = raw ? JSON.parse(raw) : [];
+        return Array.isArray(list) ? list : [];
+      } catch (e) { return []; }
+    }
+
+    function writeLib(list) {
+      try { localStorage.setItem(LIB, JSON.stringify(list)); } catch (e) {}
+    }
+
+    function renderLib() {
+      var list = loadLib();
+      libEl.textContent = '';
+      if (!list.length) {
+        var empty = document.createElement('p');
+        empty.className = 'note';
+        empty.textContent = 'nothing saved yet';
+        libEl.appendChild(empty);
+        return;
+      }
+      list.forEach(function (entry) {
+        var row = document.createElement('div');
+        row.className = 'lib-row';
+
+        var open = document.createElement('button');
+        open.type = 'button';
+        open.textContent = entry.name;
+        open.addEventListener('click', function () { loadChart(entry); });
+
+        var stars = document.createElement('span');
+        stars.className = 'stars';
+        stars.textContent = (entry.stars >= 3 ? '★★★' : '★★') + ' · ' + (entry.notes ? entry.notes.length : 0);
+
+        var kill = document.createElement('button');
+        kill.type = 'button';
+        kill.className = 'kill';
+        kill.textContent = '×';
+        kill.title = 'delete';
+        kill.addEventListener('click', function () {
+          writeLib(loadLib().filter(function (item) { return item.id !== entry.id; }));
+          if (state.id === entry.id) state.id = null;
+          renderLib();
+        });
+
+        row.appendChild(open);
+        row.appendChild(stars);
+        row.appendChild(kill);
+        libEl.appendChild(row);
+      });
+    }
+
+    function loadChart(entry) {
+      state.id = entry.id;
+      state.name = entry.name;
+      state.stars = entry.stars >= 3 ? 3 : 2;
+      state.notes = (entry.notes || []).map(function (r) {
+        return { id: nextId++, t: r[0], lane: r[1], hold: r[2] || 0 };
+      });
+      state.notes.sort(byT);
+      state.sel = [];
+      state.undo.length = 0;
+      state.redo.length = 0;
+      noteEls = {};
+      grid.querySelectorAll('.cn').forEach(function (el) { el.remove(); });
+      nameInput.value = state.name;
+      starsSel.value = String(state.stars);
+      refreshMeta();
+      autosave();
+      toast('loaded “' + state.name + '”');
+    }
+
+    function saveChart() {
+      var entry = {
+        id: state.id || ('c' + Date.now()),
+        name: (state.name || 'untitled').slice(0, 40),
+        stars: state.stars >= 3 ? 3 : 2,
+        notes: rowsOut(),
+        at: Date.now()
+      };
+      state.id = entry.id;
+      var list = loadLib();
+      var replaced = false;
+      for (var i = 0; i < list.length; i++) {
+        if (list[i].id === entry.id) { list[i] = entry; replaced = true; }
+      }
+      if (!replaced) list.unshift(entry);
+      writeLib(list);
+      renderLib();
+      toast('saved “' + entry.name + '”');
+    }
+
+    // ------------------------------------------------------------ game bridge
+    function applyToGame() {
+      if (!state.notes.length) { toast('nothing to send'); return; }
+      var id = state.stars >= 3 ? 'bad-apple-hard' : 'bad-apple-normal';
+      try { localStorage.setItem(OVERRIDE + id, JSON.stringify(rowsOut())); } catch (e) { return; }
+      toast('game now plays this as ' + (state.stars >= 3 ? '3 stars' : '2 stars'));
+    }
+
+    function resetGame() {
+      try {
+        localStorage.removeItem(OVERRIDE + 'bad-apple-normal');
+        localStorage.removeItem(OVERRIDE + 'bad-apple-hard');
+      } catch (e) {}
+      toast('game charts back to stock');
+    }
+
+    function testPlay() {
+      if (!state.notes.length) { toast('nothing to play'); return; }
+      try {
+        sessionStorage.setItem('bias.testChart', JSON.stringify({ stars: state.stars, notes: rowsOut() }));
+      } catch (e) { return; }
+      location.href = 'index.html';
+    }
+
+    // -------------------------------------------------------------- interface
+    playBtn.addEventListener('click', togglePlay);
+
+    var recOn = true;
+    var recBtn = document.getElementById('rec');
+    recBtn.addEventListener('click', function () {
+      recOn = !recOn;
+      recBtn.textContent = recOn ? 'rec on' : 'rec off';
+      recBtn.classList.toggle('off', !recOn);
+      recBtn.setAttribute('aria-pressed', recOn ? 'true' : 'false');
+      blurInputs();
+      statusEl.textContent = recOn
+        ? 'rec on — ' + labelFor(binds[0]) + ' ' + labelFor(binds[1]) + ' ' + labelFor(binds[2]) + ' ' + labelFor(binds[3]) + ' place notes at the playhead'
+        : 'rec off — keys no longer place notes';
+    });
+
+    snapSel.addEventListener('change', function () {
+      state.snapMode = snapSel.value;
+    });
+
+    zoomSel.addEventListener('change', function () {
+      state.len = Number(zoomSel.value) || 6000;
+      lastRuler = -1;
+    });
+
+    nameInput.addEventListener('input', function () {
+      state.name = nameInput.value.trim() || 'untitled';
+      autosave();
+    });
+
+    starsSel.addEventListener('change', function () {
+      state.stars = Number(starsSel.value) === 3 ? 3 : 2;
+      autosave();
+    });
+
+    grid.addEventListener('contextmenu', function (e) {
+      e.preventDefault();
+      var el = e.target.closest ? e.target.closest('.cn') : null;
+      if (el) removeNote(Number(el.getAttribute('data-id')));
+    });
+
+    // Shift-dragging the canvas is a selection box: every note its rectangle
+    // touches joins the pick as the box grows.
+    function startMarquee(e) {
+      var rect = grid.getBoundingClientRect();
+      var box = document.createElement('div');
+      box.className = 'marquee';
+      grid.appendChild(box);
+      marquee = { x0: e.clientX - rect.left, y0: e.clientY - rect.top, box: box };
+      moveMarquee(e);
+    }
+
+    function moveMarquee(e) {
+      var rect = grid.getBoundingClientRect();
+      var x1 = clamp(e.clientX - rect.left, 0, rect.width);
+      var y1 = clamp(e.clientY - rect.top, 0, rect.height);
+      var left = Math.min(marquee.x0, x1);
+      var top = Math.min(marquee.y0, y1);
+      var w = Math.abs(x1 - marquee.x0);
+      var h = Math.abs(y1 - marquee.y0);
+      marquee.box.style.left = left + 'px';
+      marquee.box.style.top = top + 'px';
+      marquee.box.style.width = w + 'px';
+      marquee.box.style.height = h + 'px';
+      var box = {
+        l: rect.left + left,
+        t: rect.top + top,
+        r: rect.left + left + w,
+        b: rect.top + top + h
+      };
+      var found = [];
+      state.notes.forEach(function (n) {
+        var el = noteEls[n.id];
+        if (!el) return;
+        var head = el.querySelector('.head') || el;
+        var r = head.getBoundingClientRect();
+        if (r.left + r.width < box.l || r.left > box.r) return;
+        if (r.top + r.height < box.t || r.top > box.b) return;
+        found.push(n.id);
+      });
+      state.sel = found;
+      statusEl.textContent = found.length ? pickCount() : 'drag the box over notes';
+    }
+
+    function endMarquee() {
+      if (!marquee) return;
+      if (marquee.box.parentNode) marquee.box.parentNode.removeChild(marquee.box);
+      marquee = null;
+      statusEl.textContent = state.sel.length
+        ? pickCount() + ' · shift-click adds · del removes · arrows nudge'
+        : 'nothing picked';
+    }
+
+    grid.addEventListener('pointerdown', function (e) {
+      if (e.button !== 0) return;
+      blurInputs();
+      var el = e.target.closest ? e.target.closest('.cn') : null;
+      if (el) {
+        var note = noteById(Number(el.getAttribute('data-id')));
+        if (!note) return;
+        // Shift adds or drops one note; a plain click keeps a group that is
+        // already picked so the whole thing can be dragged at once.
+        if (e.shiftKey) {
+          toggleSelected(note.id);
+          e.preventDefault();
+          return;
+        }
+        if (!isSelected(note.id)) state.sel = [note.id];
+        drag = {
+          id: note.id,
+          mode: e.target.classList.contains('grip') ? 'hold' : 'move',
+          x0: e.clientX,
+          y0: e.clientY,
+          t0: note.t,
+          h0: note.hold,
+          lane0: note.lane,
+          group: selected().map(function (n) {
+            return { id: n.id, t: n.t, lane: n.lane, hold: n.hold };
+          }),
+          moved: false,
+          before: snapshot()
+        };
+        e.preventDefault();
+        return;
+      }
+      var row = e.target.closest ? e.target.closest('.row') : null;
+      if (!row) return;
+      // On empty canvas a press is held back: let go without moving and it
+      // drops a note, drag it and it becomes a selection box instead.
+      // While the song is playing a click is a live hit, so the spot is the
+      // playhead rather than wherever in the lane the pointer landed.
+      pending = {
+        lane: Number(row.getAttribute('data-lane')),
+        t: audio.paused ? timeAt(e.clientX) : audio.currentTime * 1000,
+        x0: e.clientX,
+        y0: e.clientY
+      };
+      e.preventDefault();
+    });
+
+    window.addEventListener('pointermove', function (e) {
+      if (pending) {
+        if (Math.abs(e.clientX - pending.x0) > 4 || Math.abs(e.clientY - pending.y0) > 4) {
+          var x0 = pending.x0;
+          var y0 = pending.y0;
+          pending = null;
+          startMarquee({ clientX: x0, clientY: y0 });
+          moveMarquee(e);
+        }
+        return;
+      }
+      if (marquee) { moveMarquee(e); return; }
+      if (drag) {
+        var note = noteById(drag.id);
+        if (!note) { drag = null; return; }
+        var dx = e.clientX - drag.x0;
+        if (Math.abs(dx) > 2 || Math.abs(e.clientY - drag.y0) > 2) drag.moved = true;
+        if (drag.mode === 'move') {
+          var delta = snapTime(drag.t0 + dx / pxPerMs()) - drag.t0;
+          if (drag.group.length > 1) {
+            // The pick moves as one piece: the shift is clamped once so no
+            // note in it leaves the lanes or the start of the song.
+            var laneDelta = laneAt(e.clientY) - drag.lane0;
+            var lo = 3;
+            var hi = 0;
+            var minT = Infinity;
+            drag.group.forEach(function (g) {
+              lo = Math.min(lo, g.lane);
+              hi = Math.max(hi, g.lane);
+              minT = Math.min(minT, g.t);
+            });
+            laneDelta = clamp(laneDelta, -lo, 3 - hi);
+            delta = Math.max(delta, -minT);
+            drag.group.forEach(function (g) {
+              var other = noteById(g.id);
+              if (!other) return;
+              other.t = Math.max(0, snapTime(g.t + delta));
+              other.lane = clamp(g.lane + laneDelta, 0, 3);
+            });
+          } else {
+            note.lane = laneAt(e.clientY);
+            note.t = Math.max(0, snapTime(drag.t0 + dx / pxPerMs()));
+          }
+          state.notes.sort(byT);
+        } else {
+          note.hold = snapLen(drag.h0 + dx / pxPerMs());
+          // Dragging a grip stretches every picked hold by the same amount.
+          var extra = note.hold - drag.h0;
+          if (drag.group.length > 1) {
+            drag.group.forEach(function (g) {
+              if (g.id === drag.id) return;
+              var other = noteById(g.id);
+              if (other) other.hold = Math.max(0, snapLen(g.hold + extra));
+            });
+          }
+        }
+        selected().forEach(clampHold);
+        refreshMeta();
+        return;
+      }
+      if (scrubbing) seekTo(timeAt(e.clientX));
+    });
+
+    window.addEventListener('pointerup', function () {
+      if (pending) {
+        var spot = pending;
+        pending = null;
+        var made = addNote(spot.t, spot.lane);
+        statusEl.textContent = made
+          ? 'click · note at ' + fmtMs(made.t / 1000)
+          : 'click · already a note there';
+      }
+      if (marquee) endMarquee();
+      if (drag) {
+        if (drag.moved) {
+          state.undo.push(drag.before);
+          if (state.undo.length > 60) state.undo.shift();
+          state.redo.length = 0;
+        }
+        drag = null;
+        autosave();
+      }
+      scrubbing = false;
+    });
+
+    ruler.addEventListener('pointerdown', function (e) {
+      if (e.button !== 0) return;
+      blurInputs();
+      scrubbing = true;
+      seekTo(timeAt(e.clientX));
+    });
+
+    document.querySelector('header').addEventListener('pointerdown', blurInputs);
+
+    // One recorder for both inputs: a chart key, a pad click, or a click in a
+    // lane all end up here, so they behave the same way.
+    function stampLane(lane) {
+      rows[lane].classList.add('hit');
+      if (pads[lane]) pads[lane].classList.add('on');
+      setTimeout(function () {
+        rows[lane].classList.remove('hit');
+        if (pads[lane]) pads[lane].classList.remove('on');
+      }, 110);
+      if (!recOn) {
+        statusEl.textContent = 'rec is off — press REC to place notes';
+        return null;
+      }
+      // Live recording: the hit is stamped where the song is right now, so you
+      // can chart by playing along instead of drawing.
+      var at = audio.paused ? cursor : audio.currentTime * 1000;
+      var note = addNote(at, lane);
+      if (!note) {
+        statusEl.textContent = labelFor(binds[lane]) + ' · already a note there';
+        return null;
+      }
+      statusEl.textContent = labelFor(binds[lane]) + ' · note at ' + fmtMs(note.t / 1000);
+      // Parked on the timeline? Step the line on so the next hit is the next
+      // note instead of landing on top of the one just placed.
+      if (audio.paused) {
+        cursor = clamp(note.t + (snapStep() || 120), 0, durationMs());
+        state.at = clamp(cursor - state.len * 0.28, 0, Math.max(0, durationMs() - state.len));
+        lastRuler = -1;
+      }
+      return note;
+    }
+
+    document.addEventListener('keydown', function (e) {
+      var tag = (e.target.tagName || '').toLowerCase();
+      if (tag === 'input' || tag === 'textarea') return;
+      // A dropdown has no text to protect, so a lane key frees it and records.
+      if (tag === 'select') e.target.blur();
+
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
+        e.preventDefault();
+        if (e.shiftKey) redo(); else undo();
+        return;
+      }
+
+      // Z sends the line back to the chart's first note.
+      if (e.key === 'z' || e.key === 'Z') {
+        e.preventDefault();
+        seekTo(state.notes.length ? state.notes[0].t : 0);
+        return;
+      }
+
+      if (e.key === ' ') { e.preventDefault(); togglePlay(); return; }
+
+      // Lane keys are checked before the arrows, so a chart key that happens
+      // to be an arrow key still records instead of scrubbing.
+      var key = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+      var lane = key !== ' ' ? binds.indexOf(key) : -1;
+      if (lane !== -1) {
+        e.preventDefault();
+        stampLane(lane);
+        return;
+      }
+
+      // Any other single character is a mistyped chart key: say which keys work.
+      if (e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) {
+        statusEl.textContent = '"' + e.key + '" is not a chart key — use ' +
+          labelFor(binds[0]) + ' ' + labelFor(binds[1]) + ' ' + labelFor(binds[2]) + ' ' + labelFor(binds[3]);
+      }
+
+      if (e.key === 'Delete' || e.key === 'Backspace') {
+        if (!state.sel.length) return;
+        e.preventDefault();
+        removeSelected();
+        return;
+      }
+
+      if (e.key === 'Escape') { state.sel = []; return; }
+
+      if (e.key === 'Home') { e.preventDefault(); seekTo(0); return; }
+      if (e.key === 'End') { e.preventDefault(); seekTo(durationMs()); return; }
+
+      if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+        e.preventDefault();
+        var dir = e.key === 'ArrowRight' ? 1 : -1;
+        var picked = selected();
+        if (picked.length) {
+          pushUndo();
+          picked.forEach(function (n) {
+            n.t = Math.max(0, n.t + dir * (snapStep() || 10));
+          });
+          state.notes.sort(byT);
+          picked.forEach(clampHold);
+          refreshMeta();
+          autosave();
+          statusEl.textContent = 'nudged ' + picked.length + (picked.length === 1 ? ' note' : ' notes');
+        } else {
+          seekTo(audio.currentTime * 1000 + dir * 1000);
+        }
+        return;
+      }
+    });
+
+    document.getElementById('test').addEventListener('click', testPlay);
+    document.getElementById('apply').addEventListener('click', applyToGame);
+    document.getElementById('reset').addEventListener('click', resetGame);
+    document.getElementById('save').addEventListener('click', saveChart);
+    document.getElementById('export').addEventListener('click', function () {
+      textEl.value = JSON.stringify(rowsOut());
+      textEl.focus();
+      textEl.select();
+      try {
+        if (navigator.clipboard) navigator.clipboard.writeText(textEl.value);
+      } catch (e) {}
+      toast('exported ' + state.notes.length + ' notes');
+    });
+    document.getElementById('import').addEventListener('click', function () {
+      var raw = textEl.value.trim();
+      if (!raw) { toast('paste chart data first'); return; }
+      var parsed;
+      try { parsed = JSON.parse(raw); } catch (e) { toast('that is not json'); return; }
+      if (!Array.isArray(parsed)) { toast('expected a list of notes'); return; }
+      var notes = [];
+      parsed.forEach(function (item) {
+        if (Array.isArray(item) && item.length >= 2) {
+          notes.push({ id: nextId++, t: Number(item[0]) || 0, lane: clamp(Number(item[1]) || 0, 0, 3), hold: Number(item[2]) || 0 });
+        } else if (item && typeof item === 'object' && 't' in item) {
+          notes.push({ id: nextId++, t: Number(item.t) || 0, lane: clamp(Number(item.lane) || 0, 0, 3), hold: Number(item.hold) || 0 });
+        }
+      });
+      if (!notes.length) { toast('no notes in that data'); return; }
+      notes.sort(byT);
+      pushUndo();
+      state.notes = notes;
+      state.sel = [];
+      noteEls = {};
+      grid.querySelectorAll('.cn').forEach(function (el) { el.remove(); });
+      refreshMeta();
+      autosave();
+      toast('loaded ' + notes.length + ' notes');
+    });
+
+    document.getElementById('new').addEventListener('click', function () {
+      if (state.notes.length && !window.confirm('start a blank chart? the current one stays saved in the library')) return;
+      state.id = null;
+      state.name = 'untitled';
+      state.stars = 2;
+      state.notes = [];
+      state.sel = [];
+      state.undo.length = 0;
+      state.redo.length = 0;
+      noteEls = {};
+      grid.querySelectorAll('.cn').forEach(function (el) { el.remove(); });
+      nameInput.value = state.name;
+      starsSel.value = '2';
+      refreshMeta();
+      autosave();
+    });
+
+    // ------------------------------------------------------------------- boot
+    audio.addEventListener('ended', function () { playBtn.textContent = 'play'; });
+    audio.addEventListener('loadedmetadata', function () { lastRuler = -1; });
+
+    var draft = null;
+    try { draft = localStorage.getItem(DRAFT); } catch (e) {}
+    if (draft) {
+      try {
+        var d = JSON.parse(draft);
+        state.id = d.id || null;
+        state.name = d.name || 'untitled';
+        state.stars = d.stars >= 3 ? 3 : 2;
+        state.notes = (d.notes || []).map(function (r) {
+          return { id: nextId++, t: r[0], lane: r[1], hold: r[2] || 0 };
+        });
+        state.notes.sort(byT);
+      } catch (e) { /* a corrupt draft is just a blank chart */ }
+    }
+
+    nameInput.value = state.name;
+    starsSel.value = String(state.stars);
+    renderLib();
+    refreshMeta();
+    draw();
+    setTimeout(function () { lastRuler = -1; }, 60);
+    window.addEventListener('resize', function () { lastRuler = -1; });
+  })();
+</script>
+</body>
+</html>

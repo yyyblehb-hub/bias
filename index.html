@@ -1,0 +1,2970 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>BIAS — rhythm game</title>
+<style>
+  /* Self-hosted so the menu never waits on a font CDN.
+     Cinzel (Natanael Gama, SIL OFL) is the only face the game uses. */
+  @font-face {
+    font-family: "Cinzel";
+    src: url("assets/fonts/cinzel.woff2") format("woff2");
+    font-weight: 400 900;
+    font-style: normal;
+    font-display: swap;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  html, body {
+    height: 100%;
+    overflow: hidden;
+  }
+
+  body {
+    font-family: "Cinzel", "Times New Roman", serif;
+    background: #000;
+    color: #fff;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* The one background: art behind the menu, faded in after the gate. */
+  .main-bg {
+    position: fixed;
+    inset: 0;
+    background: #000 url("assets/main-bg.webp") center center / cover no-repeat;
+    opacity: 0;
+    transition: opacity 1.2s ease;
+    pointer-events: none;
+  }
+
+  body.settled .main-bg {
+    opacity: 1;
+  }
+
+  /* Settings can switch the art off: black only, menus and game alike. */
+  body.no-bg {
+    background: #000;
+  }
+
+  body.no-bg .main-bg {
+    display: none;
+  }
+
+  .scrim {
+    position: fixed;
+    inset: 0;
+    background: radial-gradient(ellipse at 50% 45%, rgba(0,0,0,0.30) 0%, rgba(0,0,0,0.10) 55%, rgba(0,0,0,0.40) 100%);
+    pointer-events: none;
+  }
+
+  .menu {
+    position: fixed;
+    inset: 0;
+  }
+
+  /* Panel block is dead centre; title floats just above it */
+  .frame-wrap {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    width: min(336px, 68vw);
+  }
+
+  /* Typed by JS a letter at a time, so it must not reflow the panel. */
+  .title {
+    position: absolute;
+    bottom: calc(100% + clamp(20px, 3.4vh, 34px));
+    left: 50%;
+    transform: translateX(-50%);
+    font-family: "Cinzel", "Times New Roman", serif;
+    font-size: clamp(34px, 3.9vw, 54px);
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    line-height: 1.1;
+    white-space: nowrap;
+    min-height: 1.1em;
+    text-transform: uppercase;
+    text-shadow: 3px 3px 0 rgba(0, 0, 0, 0.85), 0 0 18px rgba(0, 0, 0, 0.6);
+  }
+
+  .panel {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 12px;
+    background: rgba(9, 8, 11, 0.55);
+    border-radius: 16px;
+    box-shadow: 0 14px 44px rgba(0, 0, 0, 0.6);
+    opacity: 0;
+    transition: opacity 0.5s ease;
+  }
+
+  body.entered .panel {
+    opacity: 1;
+  }
+
+  .panel button {
+    width: 100%;
+    padding: clamp(15px, 2.2vh, 19px) 10px;
+    background: rgba(22, 20, 24, 0.9);
+    border: 2px solid rgba(0, 0, 0, 0.75);
+    border-radius: 9px;
+    color: #fff;
+    font-family: "Cinzel", "Times New Roman", serif;
+    font-size: clamp(18px, 1.32vw, 22px);
+    font-weight: 700;
+    letter-spacing: 0.01em;
+    text-transform: uppercase;
+    text-shadow: 1px 1px 0 rgba(0, 0, 0, 0.5);
+    cursor: default;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .panel button.primary {
+    background: #3a3a3a;
+    border-color: rgba(255, 255, 255, 0.1);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  }
+
+  /* ---------------------------------------------------------------
+     PC only. Phones and tablets get a black screen: the game assumes
+     a keyboard, and leaderboards can't be shared across both inputs.
+     --------------------------------------------------------------- */
+  .mobile-block {
+    display: none;
+    position: fixed;
+    inset: 0;
+    z-index: 10;
+    background: #000;
+  }
+
+  @media (max-width: 900px), (pointer: coarse) {
+    body { background: #000; }
+    .scrim, .menu, .start-gate { display: none; }
+    .mobile-block { display: block; }
+  }
+
+  /* The boot gate: black screen, one click to go fullscreen + unlock audio. */
+  .start-gate {
+    position: fixed;
+    inset: 0;
+    z-index: 20;
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    padding-bottom: 8vh;
+    background: #000;
+    cursor: pointer;
+    opacity: 1;
+    transition: opacity 0.28s ease;
+  }
+
+  .start-gate span {
+    font-size: clamp(9px, 0.72vw, 11px);
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: #d8d6d2;
+    opacity: 0.5;
+  }
+
+  body.entered .start-gate,
+  .start-gate.gone {
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  /* ------------------------------------------------------------ overlays */
+  .overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 15;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    background: rgba(0, 0, 0, 0.72);
+  }
+
+  .overlay.open {
+    display: flex;
+  }
+
+  .card {
+    width: min(520px, 86vw);
+    max-height: 78vh;
+    overflow-y: auto;
+    padding: 22px;
+    background: rgba(9, 8, 11, 0.92);
+    border-radius: 16px;
+    box-shadow: 0 14px 44px rgba(0, 0, 0, 0.6);
+    font-family: "Cinzel", "Times New Roman", serif;
+  }
+
+  .card h2 {
+    margin-bottom: 16px;
+    font-size: clamp(20px, 1.7vw, 26px);
+    font-weight: 700;
+    letter-spacing: 0.03em;
+    text-align: center;
+    text-transform: uppercase;
+  }
+
+  /* Leaderboard: same black board and row cards as the other tabs. */
+  .lb-shell {
+    gap: 12px;
+  }
+
+  .lb-rows {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    padding-right: 4px;
+  }
+
+  .lb-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    flex: 0 0 auto;
+    min-height: 52px;
+    padding: 0 18px;
+    background: #050505;
+    border: 1px solid #1f1f1f;
+    border-radius: 9px;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.028);
+    font-size: clamp(12px, 0.9vw, 15px);
+    letter-spacing: 0.04em;
+  }
+
+  .lb-row .who {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    color: #d6d6d6;
+  }
+
+  .lb-row .val {
+    flex: none;
+    color: #ffffff;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .lb-row.me {
+    background: #0b0b0b;
+    border-color: #ffffff;
+  }
+
+  .lb-row.me .who {
+    color: #ffffff;
+  }
+
+  .empty {
+    padding: 4px 0 14px;
+    text-align: center;
+    font-size: 14px;
+    color: rgba(255, 255, 255, 0.55);
+  }
+
+  .field {
+    display: flex;
+    gap: 8px;
+  }
+
+  .field input {
+    flex: 1;
+    min-width: 0;
+    padding: 12px 14px;
+    background: rgba(22, 20, 24, 0.9);
+    border: 2px solid rgba(0, 0, 0, 0.75);
+    border-radius: 9px;
+    color: #fff;
+    font-family: inherit;
+    font-size: clamp(14px, 1.05vw, 17px);
+    outline: none;
+  }
+
+  .field input:focus {
+    border-color: #8a8a8a;
+  }
+
+  .card button {
+    padding: clamp(12px, 1.7vh, 15px) 18px;
+    background: #3a3a3a;
+    border: 2px solid rgba(255, 255, 255, 0.1);
+    border-radius: 9px;
+    color: #fff;
+    font-family: inherit;
+    font-size: clamp(13px, 1vw, 16px);
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    text-transform: uppercase;
+    cursor: pointer;
+  }
+
+  .card button.ghost {
+    width: 100%;
+    background: rgba(22, 20, 24, 0.9);
+    border-color: rgba(0, 0, 0, 0.75);
+  }
+
+  /* Achievement board + song select, styled after the reference game. */
+  .ach-shell {
+    font-family: "Cinzel", "Times New Roman", serif;
+    color: #f2f2f2;
+  }
+
+  /* Optional film grain over every board ("pixel static"), off by default
+     and switched on from Settings > Backgrounds. */
+  body.grain .ach-shell::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    pointer-events: none;
+    border-radius: inherit;
+    opacity: 0.13;
+    mix-blend-mode: screen;
+    background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='180' height='180'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/><feColorMatrix type='saturate' values='0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
+    background-size: 180px 180px;
+  }
+
+  /* Proportions and colours read off the reference panel at 1600x900:
+     panel 1142x707 centred, 2-column card grid (328px cards, 78px tall)
+     beside a 425px detail pane. */
+  .ach-shell {
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    width: min(1142px, 92vw);
+    height: min(707px, 84vh);
+    padding: 14px 14px 16px;
+    background: #000000;
+    border: 1px solid #1c1c1c;
+    border-radius: 11px;
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.025), 0 18px 70px rgba(0, 0, 0, 0.95);
+    /* The reference panel sits 72px from the top, not dead centre. */
+    margin-bottom: 50px;
+  }
+
+  .ach-header {
+    display: grid;
+    grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr);
+    column-gap: 24px;
+    align-items: start;
+    margin-bottom: 10px;
+  }
+
+  .ach-header .close-btn {
+    grid-column: 1;
+    grid-row: 1 / span 2;
+    justify-self: end;
+    align-self: start;
+    margin-top: 4px;
+  }
+
+  .ach-header h2 {
+    grid-column: 1;
+    grid-row: 1;
+    font-size: clamp(18px, 1.65vw, 26px);
+    font-weight: 500;
+    letter-spacing: -0.004em;
+    text-transform: uppercase;
+    text-align: left;
+  }
+
+  .ach-count {
+    grid-column: 1;
+    grid-row: 2;
+    margin-top: 5px;
+    font-size: clamp(11px, 0.82vw, 13px);
+    letter-spacing: 0.02em;
+    text-transform: uppercase;
+    color: #9a9a9a;
+  }
+
+  .close-btn {
+    flex: none;
+    width: 80px;
+    height: 38px;
+    background: #000000;
+    border: 1px solid #ffffff;
+    border-radius: 6px;
+    color: #fff;
+    font: 500 clamp(11px, 0.82vw, 13px)/1 "Cinzel", serif;
+    letter-spacing: 0.03em;
+    text-transform: uppercase;
+    cursor: pointer;
+  }
+
+  .ach-body {
+    display: grid;
+    grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr);
+    gap: 24px;
+    flex: 1;
+    min-height: 0;
+  }
+
+  .ach-left {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+  }
+
+  .ach-grid {
+    display: grid;
+    flex: 1;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px 16px;
+    align-content: start;
+    overflow-y: auto;
+    padding-right: 4px;
+  }
+
+  .ach-body.solo {
+    grid-template-columns: 1fr;
+  }
+
+  .ach-grid .empty {
+    display: grid;
+    grid-column: 1 / -1;
+    place-items: center;
+    min-height: 300px;
+    font-size: clamp(11px, 0.82vw, 13px);
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: #5c5c5c;
+  }
+
+  .ach-card {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    height: 78px;
+    padding: 12px;
+    background: #050505;
+    border: 1px solid #1f1f1f;
+    border-radius: 9px;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.028);
+    color: #fff;
+    font-family: inherit;
+    text-align: left;
+    cursor: pointer;
+  }
+
+  .ach-card.got { border-color: #ffffff; }
+  .ach-card.selected { border-color: #8a8a8a; }
+
+  .badge {
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: 52px;
+    height: 52px;
+    border-radius: 50%;
+    background: #0a0a0a;
+    border: 1px solid #2a2a2a;
+    font-size: 20px;
+    filter: grayscale(1);
+    opacity: 0.8;
+  }
+
+  .ach-card.got .badge {
+    filter: none;
+    opacity: 1;
+    border-color: #ffffff;
+  }
+
+  .ach-card .meta {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .ach-card .name {
+    display: block;
+    font-size: clamp(13px, 0.94vw, 15px);
+    font-weight: 500;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+
+  .ach-card .prog {
+    display: block;
+    margin-top: 4px;
+    font-size: clamp(10px, 0.75vw, 12px);
+    color: #7d7d7d;
+  }
+
+  .ach-card .tag {
+    flex: none;
+    font-size: clamp(10px, 0.75vw, 12px);
+    letter-spacing: 0.02em;
+    text-transform: uppercase;
+    color: #ffffff;
+  }
+
+  .ach-card.locked .tag {
+    color: #5c5c5c;
+  }
+
+  .ach-detail {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    overflow-y: auto;
+    padding: 26px 22px;
+    background: #030303;
+    border: 1px solid #1c1c1c;
+    border-radius: 9px;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.028);
+    text-align: center;
+  }
+
+  .ach-detail .badge {
+    width: 112px;
+    height: 112px;
+    margin-bottom: 16px;
+    font-size: 44px;
+  }
+
+  .ach-detail h3 {
+    font-size: clamp(16px, 1.25vw, 20px);
+    font-weight: 500;
+  }
+
+  .ach-state {
+    margin-top: 6px;
+    font-size: clamp(11px, 0.82vw, 13px);
+    letter-spacing: 0.02em;
+    text-transform: uppercase;
+    color: #6e6e6e;
+  }
+
+  .ach-state.got { color: #ffffff; }
+
+  .ach-desc {
+    margin-top: 12px;
+    font-size: clamp(11px, 0.82vw, 13px);
+    color: #909090;
+  }
+
+  .ach-bar {
+    width: 100%;
+    height: 14px;
+    margin-top: 20px;
+    overflow: hidden;
+    background: #171717;
+    border-radius: 7px;
+  }
+
+  .ach-bar span {
+    display: block;
+    width: 0;
+    height: 100%;
+    background: #ffffff;
+    border-radius: 7px;
+    transition: width 0.25s ease;
+  }
+
+  .ach-progress {
+    margin-top: 8px;
+    font-size: clamp(11px, 0.82vw, 13px);
+    color: #909090;
+  }
+
+  /* Settings: same board, palette and grain as the achievements tab. */
+  .set-body {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    padding-right: 4px;
+  }
+
+  .set-block {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin-bottom: 8px;
+  }
+
+  .set-title {
+    font-size: clamp(11px, 0.82vw, 13px);
+    font-weight: 500;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: #6e6e6e;
+  }
+
+  /* The four lanes sit side by side as equal wide boxes: lane name on top,
+     the bound key in brackets underneath, like the arcade keybind row. */
+  .set-rows {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 12px;
+  }
+
+  .set-row.key-row {
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    height: auto;
+    min-height: clamp(58px, 4.2vw, 70px);
+    padding: 10px 16px;
+    text-align: center;
+  }
+
+  .key-row .set-key {
+    display: block;
+    min-width: 0;
+    height: auto;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    font-size: clamp(14px, 1.1vw, 17px);
+    line-height: 1;
+    letter-spacing: 0.06em;
+  }
+
+  .key-row.listening .set-key {
+    border: 0;
+    font-size: clamp(11px, 0.82vw, 13px);
+    letter-spacing: 0.12em;
+    color: #9a9a9a;
+  }
+
+  .set-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    width: 100%;
+    height: 68px;
+    padding: 0 18px;
+    background: #050505;
+    border: 1px solid #1f1f1f;
+    border-radius: 9px;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.028);
+    color: #f2f2f2;
+    font-family: inherit;
+    font-size: clamp(13px, 0.94vw, 15px);
+    text-align: left;
+    cursor: pointer;
+  }
+
+  .set-label {
+    letter-spacing: 0.02em;
+  }
+
+  .set-value {
+    font-size: clamp(11px, 0.82vw, 13px);
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: #ffffff;
+  }
+
+  .set-row[aria-pressed="false"] {
+    border-color: #141414;
+  }
+
+  .set-row[aria-pressed="false"] .set-value {
+    color: #5c5c5c;
+  }
+
+  .set-key {
+    display: grid;
+    place-items: center;
+    min-width: 58px;
+    height: 34px;
+    padding: 0 12px;
+    border: 1px solid #2a2a2a;
+    border-radius: 6px;
+    font-size: clamp(11px, 0.82vw, 13px);
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: #f2f2f2;
+  }
+
+  .set-row.listening {
+    border-color: #ffffff;
+  }
+
+  .set-row:hover {
+    border-color: #3a3a3a;
+  }
+
+  .set-row:active {
+    background: #0b0b0b;
+  }
+
+  .set-row.listening:hover {
+    border-color: #ffffff;
+  }
+
+  /* Song select: the same black board as the achievements and settings
+     screens, with the info card on the left and the chart list beside it. */
+  .song-shell {
+    gap: 12px;
+  }
+
+  .song-tabs {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 10px;
+  }
+
+  /* Flat grey, the same tone the grain static averages out to — no texture. */
+  .song-tab {
+    height: 40px;
+    padding: 0 10px;
+    background: #1c1c1c;
+    border: 1px solid #333333;
+    border-radius: 9px;
+    color: #c4c4c4;
+    font-family: inherit;
+    font-size: clamp(11px, 0.82vw, 13px);
+    letter-spacing: 0.06em;
+    cursor: pointer;
+  }
+
+  .song-tab.on {
+    background: #2a2a2a;
+    border-color: #ffffff;
+    color: #ffffff;
+  }
+
+  .song-tab[disabled] {
+    background: #151515;
+    border-color: #262626;
+    color: #6b6b6b;
+    cursor: default;
+  }
+
+  /* The info tab always sits on the left, empty. Picking a chart (its cover
+     grows) is what fills it with that song's details. */
+  .song-body {
+    display: grid;
+    grid-template-columns: 302px minmax(0, 1fr);
+    column-gap: 12px;
+    flex: 1;
+    min-height: 0;
+  }
+
+  .song-info {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    min-width: 0;
+    padding: 16px;
+    overflow-y: auto;
+    background: #050505;
+    border: 1px solid #1f1f1f;
+    border-radius: 9px;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.028);
+  }
+
+  .song-info h3 {
+    font-size: clamp(15px, 1.15vw, 19px);
+    font-weight: 500;
+    letter-spacing: 0.01em;
+    color: #f2f2f2;
+  }
+
+  .song-by {
+    font-size: clamp(11px, 0.82vw, 13px);
+    color: #8a8a8a;
+  }
+
+  .song-info .set-title {
+    margin-top: 10px;
+  }
+
+  /* Star difficulty is the chart's own rating: printed, never picked. */
+  .star-read {
+    margin: 6px 0 0;
+    font-family: "Segoe UI Symbol", "Noto Sans Symbols 2", "DejaVu Sans", sans-serif;
+    font-size: clamp(12px, 0.95vw, 15px);
+    letter-spacing: 0.2em;
+    color: #f2f2f2;
+  }
+
+  .info-line {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 12px;
+    font-size: clamp(11px, 0.8vw, 13px);
+    letter-spacing: 0.02em;
+    color: #a6a6a6;
+  }
+
+  .info-line b {
+    font-weight: 500;
+    color: #f2f2f2;
+  }
+
+  .song-list {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    min-height: 0;
+    padding: 12px;
+    overflow-y: auto;
+    background: #030303;
+    border: 1px solid #1c1c1c;
+    border-radius: 9px;
+  }
+
+  /* One row per song, cover art behind the title. Hovering lifts the row:
+     it grows, nudging the rows under it down, and its art brightens. */
+  .song-row {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: center;
+    flex: 0 0 auto;
+    width: 100%;
+    height: clamp(64px, 6vw, 92px);
+    padding: 0 20px;
+    overflow: hidden;
+    background: #050505;
+    border: 1px solid #1f1f1f;
+    border-radius: 9px;
+    color: #f2f2f2;
+    font-family: inherit;
+    text-align: left;
+    cursor: pointer;
+    transition: height 0.3s cubic-bezier(0.2, 0.7, 0.3, 1),
+                border-color 0.22s ease;
+  }
+
+  .song-row::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(90deg, rgba(0,0,0,0.94) 0%, rgba(0,0,0,0.6) 40%, rgba(0,0,0,0.08) 76%, rgba(0,0,0,0.4) 100%);
+  }
+
+  .song-art {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    filter: grayscale(1) contrast(1.06) brightness(0.6);
+    transition: filter 0.28s ease, transform 0.5s ease;
+  }
+
+  /* The chart difficulty: a tiny star button per chart, under the title on
+     the cover. The chosen one sits on a dark plate; the other is plain. */
+  .song-diff {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    gap: 5px;
+    margin-top: 5px;
+  }
+
+  .diff-btn {
+    padding: 2px 7px 3px;
+    background: rgba(0, 0, 0, 0.3);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    border-radius: 5px;
+    color: #9c9c9c;
+    font-family: "Segoe UI Symbol", "Noto Sans Symbols 2", "DejaVu Sans", sans-serif;
+    font-size: clamp(9px, 0.7vw, 11px);
+    letter-spacing: 0.16em;
+    line-height: 1.15;
+    cursor: pointer;
+    text-shadow: 0 1px 4px rgba(0, 0, 0, 0.95);
+    transition: background 0.18s ease, border-color 0.18s ease, color 0.18s ease;
+  }
+
+  .diff-btn:hover {
+    border-color: rgba(255, 255, 255, 0.55);
+    color: #e8e8e8;
+  }
+
+  .diff-btn.on {
+    background: #000000;
+    border-color: #ffffff;
+    color: #ffffff;
+    cursor: default;
+  }
+
+  .song-row-name {
+    position: relative;
+    z-index: 1;
+    display: block;
+    font-size: clamp(13px, 1.05vw, 17px);
+    letter-spacing: 0.01em;
+  }
+
+  .song-row:hover,
+  .song-row:focus-visible,
+  .song-row.on {
+    height: clamp(80px, 7.6vw, 118px);
+    border-color: #ffffff;
+    outline: none;
+  }
+
+  .song-row:hover .song-art,
+  .song-row:focus-visible .song-art,
+  .song-row.on .song-art {
+    filter: grayscale(1) contrast(1.1) brightness(0.78);
+    transform: scale(1.04);
+  }
+
+  .song-list .empty {
+    display: grid;
+    place-items: center;
+    min-height: 160px;
+    font-size: clamp(12px, 1vw, 14px);
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: rgba(255, 255, 255, 0.45);
+  }
+
+  /* ------------------------------------------------------------ gameplay
+     Measured off the reference clip (1920×992): maroon side panels, the song
+     video filling the middle pane, four lanes floating over it, keys on the
+     hit line at 70% height, health bar hugging the left lane, score and the
+     judgement tally on the right. */
+  .game {
+    --u: calc(100vw / 1920);
+    --v: calc(100vh / 992);
+    --band: calc(453 * var(--u));
+    --hit: 70.6%;
+    position: fixed;
+    inset: 0;
+    z-index: 14;
+    display: none;
+    background: #000000;
+    color: #f2f2f2;
+    font-family: "Cinzel", "Times New Roman", serif;
+    user-select: none;
+  }
+
+  .game.on { display: block; }
+
+  /* The menu gets out of the way while a chart runs. */
+  body.playing .menu,
+  body.playing .scrim { display: none; }
+
+  /* Black sheet used when a song is picked: it covers the song select, then
+     lifts again once the lanes are up, so the swap never snaps. */
+  .fade {
+    position: fixed;
+    inset: 0;
+    z-index: 80;
+    background: #000000;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 320ms ease;
+  }
+
+  .fade.on { opacity: 1; pointer-events: auto; }
+
+  /* YouTube-fullscreen sizing: the clip fills the screen at its own shape —
+     scaled up until it touches two edges, black bars on the other two, never
+     stretched. */
+  .game-video {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    z-index: 0;
+    background: #000;
+    filter: brightness(0.55) contrast(1.02);
+    /* Scenery only: no selecting, dragging or right-click menu on the clip. */
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-user-drag: none;
+  }
+
+  .game-back {
+    position: absolute;
+    z-index: 6;
+    top: calc(78 * var(--v));
+    left: calc(20 * var(--u));
+    padding: calc(8 * var(--v)) calc(20 * var(--u));
+    background: #0d0d0d;
+    border: calc(2 * var(--u)) solid #2a2a2a;
+    border-radius: calc(8 * var(--u));
+    color: #cfcfcf;
+    font-family: inherit;
+    font-weight: 700;
+    font-size: calc(17 * var(--u));
+    letter-spacing: 0.04em;
+    cursor: pointer;
+  }
+
+  .game-back:hover { background: #151515; }
+
+  .game-stage {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 50%;
+    transform: translateX(-50%);
+    width: var(--band);
+    z-index: 2;
+  }
+
+  /* Lane dividers run the whole height of the screen, as in the reference. */
+  .game-stage::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-right: calc(2 * var(--u)) solid rgba(255, 255, 255, 0.18);
+    background: repeating-linear-gradient(
+      90deg,
+      rgba(255, 255, 255, 0.18) 0 calc(2 * var(--u)),
+      transparent calc(2 * var(--u)) 25%
+    );
+    pointer-events: none;
+  }
+
+  .game-top { display: contents; }
+
+  .game-time {
+    position: absolute;
+    z-index: 3;
+    top: calc(22 * var(--v));
+    left: 50%;
+    transform: translateX(-50%);
+    font-size: calc(30 * var(--u));
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    color: #f2f2f2;
+    text-shadow: 0 calc(2 * var(--v)) 0 rgba(0, 0, 0, 0.7);
+  }
+
+  .game-acc {
+    position: absolute;
+    z-index: 3;
+    top: calc(62 * var(--v));
+    left: 50%;
+    transform: translateX(-50%);
+    white-space: nowrap;
+    font-size: calc(20 * var(--u));
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    color: #f2f2f2;
+    text-shadow:
+      0 calc(2 * var(--v)) 0 rgba(0, 0, 0, 0.9),
+      0 0 calc(10 * var(--u)) rgba(0, 0, 0, 0.8);
+  }
+
+  .game-lanes {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: var(--hit);
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .lane {
+    position: relative;
+    overflow: hidden;
+    background: rgba(255, 255, 255, 0.045);
+  }
+
+  /* Notes are big rounded diamonds with a thick contrasting edge, exactly the
+     weight the reference uses. Bad Apple!! is monochrome, so the two lane
+     colours are black and white instead of red and black. */
+  .note {
+    position: absolute;
+    left: 50%;
+    width: calc(58 * var(--u));
+    height: calc(58 * var(--u));
+    margin-left: calc(-29 * var(--u));
+    border-radius: calc(9 * var(--u));
+    background: #050505;
+    border: calc(5 * var(--u)) solid #f2f2f2;
+    transform: translateY(-50%) rotate(45deg);
+    box-shadow: 0 0 calc(16 * var(--u)) rgba(0, 0, 0, 0.45);
+  }
+
+  .lane:nth-child(even) .note {
+    background: #f2f2f2;
+    border-color: #050505;
+  }
+
+  /* Hold body: a bar hanging off its head, shrinking into the key row. */
+  .hold {
+    position: absolute;
+    left: 50%;
+    width: calc(20 * var(--u));
+    margin-left: calc(-10 * var(--u));
+    border-radius: calc(10 * var(--u));
+    background: rgba(242, 242, 242, 0.3);
+    border: calc(2 * var(--u)) solid rgba(242, 242, 242, 0.55);
+    box-sizing: border-box;
+    pointer-events: none;
+  }
+
+  .lane:nth-child(even) .hold {
+    background: rgba(5, 5, 5, 0.42);
+    border-color: rgba(242, 242, 242, 0.42);
+  }
+
+  .game-keys {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: var(--hit);
+    transform: translateY(-50%);
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .game-key {
+    justify-self: center;
+    display: grid;
+    place-items: center;
+    width: calc(49 * var(--u));
+    height: calc(49 * var(--u));
+    border: calc(3 * var(--u)) solid #2a2a2a;
+    background: #050505;
+    border-radius: calc(7 * var(--u));
+    transform: rotate(45deg);
+  }
+
+  /* The two accent lanes carry a white edge, the other two stay dark. */
+  .game-key:nth-child(odd) { border-color: #cfcfcf; }
+
+  .game-key.pressed {
+    background: #f2f2f2;
+    border-color: #f2f2f2;
+  }
+
+  .game-key.pressed span { color: #050505; }
+
+  .game-key span {
+    transform: rotate(-45deg);
+    font-size: calc(20 * var(--u));
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    color: #fff;
+  }
+
+  /* The apple: for one stretch of the song a big white apple drops into the
+     screen and bounces around under its own weight. Touching it with the
+     pointer kicks it back up; the lanes keep running underneath it. */
+  .apple-layer {
+    position: absolute;
+    inset: 0;
+    z-index: 5;
+    overflow: hidden;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 220ms ease;
+  }
+
+  .apple-layer.on { opacity: 1; }
+
+  .apple {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: calc(178 * var(--u));
+    height: calc(178 * var(--u));
+    will-change: transform;
+    filter: drop-shadow(0 0 calc(28 * var(--u)) rgba(255, 255, 255, 0.22));
+  }
+
+  .apple svg { display: block; width: 100%; height: 100%; }
+
+  .apple.bop svg { animation: apple-bop 260ms cubic-bezier(0.2, 0.9, 0.3, 1); }
+
+  @keyframes apple-bop {
+    0% { transform: scale(1); }
+    34% { transform: scale(1.22) rotate(-4deg); }
+    100% { transform: scale(1); }
+  }
+
+  .game-health {
+    position: absolute;
+    z-index: 3;
+    left: calc(686 * var(--u));
+    top: calc(118 * var(--v));
+    width: calc(18 * var(--u));
+    height: calc(672 * var(--v));
+    border-radius: calc(9 * var(--u));
+    background: rgba(0, 0, 0, 0.5);
+    overflow: hidden;
+  }
+
+  .game-health i {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 100%;
+    background: #5f8a5f;
+    box-shadow: 0 0 calc(14 * var(--u)) rgba(95, 138, 95, 0.5);
+    transition: height 0.18s ease;
+  }
+
+  .game-health-pct {
+    position: absolute;
+    z-index: 3;
+    left: calc(695 * var(--u));
+    top: calc(84 * var(--v));
+    transform: translateX(-50%);
+    white-space: nowrap;
+    font-size: calc(20 * var(--u));
+    font-weight: 700;
+    letter-spacing: 0.03em;
+    color: #fff;
+    text-shadow: 0 calc(2 * var(--v)) 0 rgba(0, 0, 0, 0.75);
+  }
+
+  .game-score {
+    position: absolute;
+    z-index: 3;
+    top: calc(30 * var(--v));
+    right: calc(80 * var(--u));
+    white-space: nowrap;
+    font-size: calc(26 * var(--u));
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    color: #f2f2f2;
+    text-shadow: 0 calc(2 * var(--v)) 0 rgba(0, 0, 0, 0.75);
+  }
+
+  .game-score b {
+    margin-left: calc(16 * var(--u));
+    font-weight: 700;
+    font-size: calc(26 * var(--u));
+    color: #f2f2f2;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .game-judges {
+    position: absolute;
+    z-index: 3;
+    top: calc(112 * var(--v));
+    right: calc(84 * var(--u));
+    display: grid;
+    gap: calc(9 * var(--v));
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    text-align: right;
+    font-size: calc(20 * var(--u));
+    font-weight: 700;
+    letter-spacing: 0.03em;
+    text-transform: uppercase;
+    font-variant-numeric: tabular-nums;
+    text-shadow: 0 calc(2 * var(--v)) 0 rgba(0, 0, 0, 0.75);
+  }
+
+  .game-judges b { font-weight: 700; }
+  .game-judges b::before { content: ": "; }
+
+  .j-perfect { color: #9db7c6; }
+  .j-great { color: #b6c2a0; }
+  .j-bad { color: #b08458; }
+  .j-miss { color: #a05555; }
+
+  .game-count {
+    position: absolute;
+    z-index: 4;
+    top: 40%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    font-size: calc(72 * var(--u));
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    color: #f2f2f2;
+    text-shadow: 0 calc(4 * var(--v)) 0 rgba(0, 0, 0, 0.7);
+    opacity: 0;
+    transition: opacity 0.2s ease;
+    pointer-events: none;
+  }
+
+  .game-count.show { opacity: 1; }
+
+  .judge-pop {
+    position: absolute;
+    z-index: 4;
+    top: 42%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    font-size: calc(44 * var(--u));
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    text-shadow:
+      calc(3 * var(--u)) 0 0 #05050a,
+      calc(-3 * var(--u)) 0 0 #05050a,
+      0 calc(3 * var(--u)) 0 #05050a,
+      0 calc(-3 * var(--u)) 0 #05050a,
+      0 calc(4 * var(--v)) 0 #05050a,
+      0 0 calc(14 * var(--u)) rgba(0, 0, 0, 0.85);
+    opacity: 0;
+    will-change: transform, opacity;
+    pointer-events: none;
+    white-space: nowrap;
+  }
+
+  /* Every judgement snaps in, sits for a beat, then gets out of the way fast
+     enough that the next one can zoom in on top of it. */
+  .judge-pop.show {
+    animation: judge-zoom 520ms cubic-bezier(0.18, 0.89, 0.28, 1) forwards;
+  }
+
+  @keyframes judge-zoom {
+    0% { opacity: 0; transform: translate(-50%, -50%) scale(0.45); }
+    11% { opacity: 1; transform: translate(-50%, -50%) scale(1.16); }
+    24% { transform: translate(-50%, -50%) scale(1); }
+    60% { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+    100% { opacity: 0; transform: translate(-50%, -50%) scale(0.9); }
+  }
+  .judge-pop.perfect { color: #9db7c6; }
+  .judge-pop.great { color: #b6c2a0; }
+  .judge-pop.bad { color: #b08458; }
+  .judge-pop.miss { color: #a05555; }
+
+  /* Results, styled after the reference's "Track failed" card. */
+  .game-result {
+    position: absolute;
+    inset: 0;
+    z-index: 5;
+    display: none;
+    place-items: center;
+    background: rgba(14, 2, 8, 0.55);
+  }
+
+  .game-result.show { display: grid; }
+
+  /* The card rises in from below the screen instead of appearing. */
+  .game-result.show .result-card {
+    animation: result-rise 540ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+
+  @keyframes result-rise {
+    0% { opacity: 0; transform: translateY(62vh) scale(0.96); }
+    100% { opacity: 1; transform: translateY(0) scale(1); }
+  }
+
+  .result-card {
+    width: calc(700 * var(--u));
+    padding: calc(34 * var(--v)) calc(42 * var(--u)) calc(40 * var(--v));
+    background: rgba(5, 5, 5, 0.95);
+    border: calc(2 * var(--u)) solid #2a2a2a;
+    border-radius: calc(18 * var(--u));
+    text-align: center;
+    backdrop-filter: blur(4px);
+  }
+
+  .result-title {
+    font-size: calc(36 * var(--u));
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    color: #a05555;
+  }
+
+  .result-card.clear .result-title { color: #b6c2a0; }
+
+  .result-sub {
+    margin-top: calc(8 * var(--v));
+    font-size: calc(17 * var(--u));
+    color: #8f8f8f;
+  }
+
+  .result-score {
+    margin-top: calc(26 * var(--v));
+    font-size: calc(46 * var(--u));
+    font-weight: 700;
+    color: #f2f2f2;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .result-acc-label {
+    margin-top: calc(14 * var(--v));
+    font-size: calc(17 * var(--u));
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: #8f8f8f;
+  }
+
+  .result-acc-value {
+    margin-top: calc(2 * var(--v));
+    font-size: calc(34 * var(--u));
+    font-weight: 700;
+    color: #c8bd94;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .result-tiers {
+    margin-top: calc(24 * var(--v));
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: calc(10 * var(--u));
+  }
+
+  .result-tier {
+    flex: 0 0 calc((100% - 30 * var(--u)) / 4);
+    padding: calc(10 * var(--v)) calc(4 * var(--u));
+    background: rgba(8, 8, 10, 0.72);
+    border: calc(2 * var(--u)) solid currentColor;
+    border-radius: calc(8 * var(--u));
+    font-size: calc(15 * var(--u));
+    font-weight: 700;
+    letter-spacing: 0.03em;
+    text-transform: uppercase;
+  }
+
+  .result-tier b {
+    display: block;
+    margin-top: calc(6 * var(--v));
+    font-size: calc(20 * var(--u));
+    color: #f2f2f2;
+  }
+
+  .result-combo {
+    margin-top: calc(20 * var(--v));
+    font-size: calc(17 * var(--u));
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: #8f8f8f;
+  }
+
+  .result-combo b {
+    margin-left: calc(10 * var(--u));
+    font-size: calc(22 * var(--u));
+    color: #f2f2f2;
+  }
+
+  .result-actions {
+    margin-top: calc(26 * var(--v));
+    display: flex;
+    justify-content: center;
+    gap: calc(18 * var(--u));
+  }
+
+  .result-btn {
+    padding: calc(12 * var(--v)) calc(46 * var(--u));
+    border: none;
+    border-radius: calc(9 * var(--u));
+    font-family: inherit;
+    font-weight: 700;
+    font-size: calc(22 * var(--u));
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    cursor: pointer;
+  }
+
+  .result-btn.retry {
+    background: #f2f2f2;
+    color: #050505;
+  }
+
+  .result-btn.continue {
+    background: #0d0d0d;
+    border: calc(1 * var(--u)) solid #2a2a2a;
+    color: #cfcfcf;
+  }
+
+  .result-btn:hover { filter: brightness(1.12); }
+
+  /* Overlays and the HUD belong to the PC screen only. */
+  @media (max-width: 900px), (pointer: coarse) {
+    .overlay, .overlay.open, .game, .game.on { display: none; }
+  }
+</style>
+</head>
+<body>
+  <div class="main-bg"></div>
+  <div class="scrim"></div>
+  <div class="mobile-block" aria-hidden="true"></div>
+
+  <main class="menu">
+    <div class="frame-wrap">
+      <h1 class="title" id="title" aria-label="Welcome"></h1>
+
+      <div class="panel">
+        <button type="button" class="primary" id="btn-play">Play</button>
+        <button type="button" id="btn-settings">Settings</button>
+        <button type="button" id="btn-leaderboard">Leaderboard</button>
+        <button type="button" id="btn-achievements">Achievements</button>
+      </div>
+    </div>
+  </main>
+
+  <div class="start-gate" id="gate" role="button" tabindex="0" aria-label="Click to start">
+    <span>click to start</span>
+  </div>
+
+  <!-- Name has to be set before Play opens a round. -->
+  <div class="overlay" id="name-overlay">
+    <div class="card">
+      <h2>Your name</h2>
+      <form class="field" id="name-form">
+        <input id="name-input" maxlength="16" placeholder="type a name" autocomplete="off" spellcheck="false" aria-label="Your name">
+        <button type="submit">Ok</button>
+      </form>
+    </div>
+  </div>
+
+  <div class="overlay" id="lb-overlay">
+    <div class="ach-shell lb-shell">
+      <div class="ach-header">
+        <h2>Leaderboard</h2>
+        <button type="button" class="close-btn" data-close>Close</button>
+      </div>
+      <div class="lb-rows" id="lb-rows"></div>
+    </div>
+  </div>
+
+  <div class="overlay" id="song-overlay">
+    <div class="ach-shell song-shell">
+      <div class="ach-header">
+        <h2>Select a song</h2>
+        <button type="button" class="close-btn" data-close>Close</button>
+      </div>
+      <div class="song-tabs">
+        <button type="button" class="song-tab on">Official</button>
+        <button type="button" class="song-tab" disabled>Leaderboard</button>
+        <button type="button" class="song-tab" disabled>Duel</button>
+      </div>
+      <div class="song-body">
+        <aside class="song-info" id="song-info"></aside>
+        <div class="song-list" id="song-list"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="overlay" id="ach-overlay">
+    <div class="ach-shell">
+      <div class="ach-header">
+        <h2>Achievements</h2>
+        <p class="ach-count"><span id="ach-unlocked">0</span> / <span id="ach-total">0</span> unlocked</p>
+        <button type="button" class="close-btn" data-close>Close</button>
+      </div>
+      <div class="ach-body">
+        <div class="ach-left">
+          <div class="ach-grid" id="ach-rows"></div>
+        </div>
+        <aside class="ach-detail">
+          <span class="badge" id="ach-detail-badge">?</span>
+          <h3 id="ach-detail-name">&nbsp;</h3>
+          <p class="ach-state" id="ach-detail-state">locked</p>
+          <p class="ach-desc" id="ach-detail-desc"></p>
+          <div class="ach-bar"><span id="ach-detail-fill"></span></div>
+          <p class="ach-progress" id="ach-detail-progress">0 / 1</p>
+        </aside>
+      </div>
+    </div>
+  </div>
+
+  <div class="overlay" id="set-overlay">
+    <div class="ach-shell set-shell">
+      <div class="ach-header">
+        <h2>Settings</h2>
+        <button type="button" class="close-btn" data-close>Close</button>
+      </div>
+      <div class="set-body">
+        <section class="set-block">
+          <div class="set-rows" id="bind-rows"></div>
+        </section>
+        <section class="set-block">
+          <h3 class="set-title">Backgrounds</h3>
+          <button type="button" class="set-row" id="bg-toggle" aria-pressed="true">
+            <span class="set-label">Background art</span>
+            <span class="set-value" id="bg-state">on</span>
+          </button>
+          <button type="button" class="set-row" id="grain-toggle" aria-pressed="false">
+            <span class="set-label">Panel grain</span>
+            <span class="set-value" id="grain-state">off</span>
+          </button>
+        </section>
+      </div>
+    </div>
+  </div>
+
+  <div class="fade" id="fade" aria-hidden="true"></div>
+
+  <section class="game" id="game" aria-hidden="true">
+    <video class="game-video" id="chart-video" playsinline preload="auto" muted disablepictureinpicture controlslist="nodownload noplaybackrate"></video>
+    <audio class="game-audio" id="chart-audio" preload="auto"></audio>
+    <button type="button" class="game-back" id="game-back">Back</button>
+    <div class="game-stage">
+      <div class="game-top">
+        <div class="game-time" id="game-time">0:00</div>
+        <div class="game-acc" id="game-acc">accuracy 100.00%</div>
+      </div>
+      <div class="game-lanes" id="game-lanes">
+        <div class="lane" data-lane="0"></div>
+        <div class="lane" data-lane="1"></div>
+        <div class="lane" data-lane="2"></div>
+        <div class="lane" data-lane="3"></div>
+      </div>
+      <div class="game-keys" id="game-keys"></div>
+    </div>
+    <div class="apple-layer" id="apple-layer">
+      <div class="apple" id="apple">
+        <svg viewBox="0 0 120 120" aria-hidden="true">
+          <path d="M60 34c-12-16-36-18-44 0-10 20-4 52 14 70 10 10 20 8 30 2 10 6 20 8 30-2 18-18 24-50 14-70-8-18-32-16-44 0z"
+                fill="#f2f2f2" stroke="#050505" stroke-width="3" stroke-linejoin="round"/>
+          <path d="M60 34c0-8-2-17-6-24" fill="none" stroke="#f2f2f2" stroke-width="7" stroke-linecap="round"/>
+          <path d="M63 21c10-9 24-10 30-6-4 8-16 14-28 12z" fill="#f2f2f2" stroke="#050505" stroke-width="3" stroke-linejoin="round"/>
+        </svg>
+      </div>
+    </div>
+    <div class="game-health"><i id="game-health-fill"></i></div>
+    <div class="game-health-pct" id="game-health-pct">100%</div>
+    <div class="game-score">score<b id="game-score">0</b></div>
+    <ul class="game-judges">
+      <li class="j-perfect">perfect <b id="j-perfect">0</b></li>
+      <li class="j-great">great <b id="j-great">0</b></li>
+      <li class="j-bad">bad <b id="j-bad">0</b></li>
+      <li class="j-miss">miss <b id="j-miss">0</b></li>
+    </ul>
+    <div class="game-count" id="game-count">GO!</div>
+    <div class="judge-pop" id="judge-pop"></div>
+    <div class="game-result" id="game-result"></div>
+  </section>
+
+  <audio id="theme-track" src="assets/theme.m4a" preload="none" loop></audio>
+
+  <script>
+    (function () {
+      var gate = document.getElementById('gate');
+      var audio = null;
+      var entered = false;
+
+      // One shared AudioContext for the whole session, resumed inside the click
+      // so later music/SFX never hit the browser's autoplay block.
+      function unlockAudio() {
+        var Ctx = window.AudioContext || window.webkitAudioContext;
+        if (!Ctx) return;
+        try {
+          if (!audio) audio = new Ctx();
+          if (audio.state === 'suspended') audio.resume();
+          var buf = audio.createBuffer(1, 1, 22050);
+          var src = audio.createBufferSource();
+          src.buffer = buf;
+          src.connect(audio.destination);
+          src.start(0);
+          window.AUDIO = audio;
+        } catch (e) { /* audio is optional, never block the menu */ }
+      }
+
+      // Must run inside the click handler; browsers refuse otherwise. It can
+      // still fail (embedded preview frames), so failure is not fatal.
+      function goFullscreen() {
+        var el = document.documentElement;
+        var req = el.requestFullscreen || el.webkitRequestFullscreen || el.msRequestFullscreen;
+        if (!req) return;
+        try {
+          var p = req.call(el);
+          if (p && typeof p.catch === 'function') p.catch(function () {});
+        } catch (e) { /* ignore */ }
+      }
+
+      var HEADLINE = 'WELCOME';
+      var headline = document.getElementById('title');
+      var typing = false;
+
+      function typeHeadline() {
+        if (typing) return;
+        typing = true;
+        var i = 0;
+        (function step() {
+          headline.textContent = HEADLINE.slice(0, i);
+          if (i++ >= HEADLINE.length) return;
+          setTimeout(step, 105);
+        })();
+      }
+
+      // The menu theme loops from the first click; there is no intro clip.
+      var theme = document.getElementById('theme-track');
+
+      function startTheme() {
+        if (!theme) return;
+        try {
+          theme.currentTime = 0;
+          theme.volume = 0;
+          var p = theme.play();
+          if (p && typeof p.catch === 'function') p.catch(function () {});
+          var steps = 24, i = 0;
+          var id = setInterval(function () {
+            i++;
+            try { theme.volume = Math.min(1, i / steps); } catch (e) {}
+            if (i >= steps) clearInterval(id);
+          }, 50);
+        } catch (e) { /* silent theme is better than a broken menu */ }
+      }
+
+      function enter() {
+        if (entered) return;
+        entered = true;
+        unlockAudio();
+        goFullscreen();
+        gate.classList.add('gone');
+        setTimeout(function () { gate.style.display = 'none'; }, 320);
+
+        document.body.classList.add('settled');
+        startTheme();
+
+        // Black screen clears first, then the panel fades in and the headline
+        // types itself out.
+        setTimeout(function () {
+          document.body.classList.add('entered');
+          typeHeadline();
+        }, 220);
+      }
+
+      // ------------------------------------------------ name, scores, boards
+      var KEY_USER = 'bias.user';
+      var KEY_SCORES = 'bias.scores';
+      var KEY_STATS = 'bias.stats';
+      var KEY_ACH = 'bias.ach';
+
+      function read(key, fallback) {
+        try {
+          var raw = localStorage.getItem(key);
+          return raw ? JSON.parse(raw) : fallback;
+        } catch (e) { return fallback; }
+      }
+
+      function write(key, value) {
+        try { localStorage.setItem(key, JSON.stringify(value)); } catch (e) {}
+      }
+
+      var user = read(KEY_USER, null);
+      var scores = read(KEY_SCORES, []);
+      var stats = read(KEY_STATS, { rounds: 0, last: 0, best: 0 });
+      var unlocked = read(KEY_ACH, []);
+
+      // Empty for now: the list fills in once the game has things to award.
+      var ACHIEVEMENTS = [];
+
+      // How far along an achievement is right now (0..target).
+      function achProgress(a) {
+        if (a.id === 'named') return user ? 1 : 0;
+        if (a.id === 'ten') return Math.min(stats.rounds, 10);
+        if (a.id === 'first') return Math.min(stats.rounds, 1);
+        return unlocked.indexOf(a.id) !== -1 ? 1 : 0;
+      }
+
+      var nameOverlay = document.getElementById('name-overlay');
+      var lbOverlay = document.getElementById('lb-overlay');
+      var achOverlay = document.getElementById('ach-overlay');
+      var lbRows = document.getElementById('lb-rows');
+      var achRows = document.getElementById('ach-rows');
+      var nameForm = document.getElementById('name-form');
+      var nameInput = document.getElementById('name-input');
+      var songOverlay = document.getElementById('song-overlay');
+      var setOverlay = document.getElementById('set-overlay');
+      var bindRows = document.getElementById('bind-rows');
+      var bgToggle = document.getElementById('bg-toggle');
+      var bgState = document.getElementById('bg-state');
+      var grainToggle = document.getElementById('grain-toggle');
+      var grainState = document.getElementById('grain-state');
+      var achUnlockedCount = document.getElementById('ach-unlocked');
+      var achTotalCount = document.getElementById('ach-total');
+      var detailBadge = document.getElementById('ach-detail-badge');
+      var detailName = document.getElementById('ach-detail-name');
+      var detailState = document.getElementById('ach-detail-state');
+      var detailDesc = document.getElementById('ach-detail-desc');
+      var detailFill = document.getElementById('ach-detail-fill');
+      var detailProgress = document.getElementById('ach-detail-progress');
+      var achBody = document.querySelector('.ach-body');
+      var achDetailPanel = document.querySelector('.ach-detail');
+      var selectedAch = null;
+
+      function ranked() {
+        return scores.slice().sort(function (a, b) {
+          return b.pct - a.pct || a.at - b.at;
+        });
+      }
+
+      function renderLeaderboard() {
+        var rows = ranked();
+        lbRows.textContent = '';
+        if (!rows.length) {
+          var empty = document.createElement('p');
+          empty.className = 'empty';
+          empty.textContent = 'no scores yet';
+          lbRows.appendChild(empty);
+          return;
+        }
+        rows.forEach(function (entry, i) {
+          var row = document.createElement('div');
+          row.className = 'lb-row' + (entry.name === user ? ' me' : '');
+          var who = document.createElement('span');
+          who.className = 'who';
+          who.textContent = (i + 1) + '. ' + entry.name;
+          var val = document.createElement('span');
+          val.className = 'val';
+          val.textContent = Math.round(entry.pct) + '%';
+          row.appendChild(who);
+          row.appendChild(val);
+          lbRows.appendChild(row);
+        });
+      }
+
+      // ------------------------------------------------ song select: the charts
+      // Covers are local files in assets/; add a chart by adding an entry.
+      var SONGS = [
+        {
+          id: 'bad-apple',
+          name: 'Bad Apple!!',
+          artist: 'nomico',
+          bpm: 139,
+          length: '3:39',
+          art: 'assets/bad-apple.webp',
+          bg: 'assets/bad-apple-bg.webp?v=2',
+          audio: 'assets/bad-apple.mp3',
+          video: 'assets/bad-apple-silent.mp4',
+          pick: 0,
+          charts: [
+            { stars: 2, chart: 'bad-apple-normal', notes: 522 },
+            { stars: 3, chart: 'bad-apple-hard', notes: 760 }
+          ]
+        }
+      ];
+
+      var songList = document.getElementById('song-list');
+      var songInfo = document.getElementById('song-info');
+      var songBody = document.querySelector('.song-body');
+
+      function starGlyphs(n) {
+        var out = '';
+        for (var i = 0; i < n; i++) out += '★';
+        return out;
+      }
+
+      // The picked difficulty is copied onto the song, so the run itself only
+      // ever reads song.stars / song.chart / song.notes.
+      function pickChart(song, i) {
+        var c = song.charts[i] || song.charts[0];
+        song.pick = song.charts.indexOf(c);
+        song.stars = c.stars;
+        song.chart = c.chart;
+        song.notes = c.notes;
+      }
+
+      SONGS.forEach(function (song) { pickChart(song, song.pick || 0); });
+
+      function infoLine(label, value) {
+        var line = document.createElement('p');
+        line.className = 'info-line';
+        var key = document.createElement('span');
+        key.textContent = label;
+        var val = document.createElement('b');
+        val.textContent = value;
+        line.appendChild(key);
+        line.appendChild(val);
+        return line;
+      }
+
+      function renderSongInfo(song) {
+        songInfo.textContent = '';
+        if (!song) return;
+
+        var title = document.createElement('h3');
+        title.textContent = song.name;
+        var by = document.createElement('p');
+        by.className = 'song-by';
+        by.textContent = song.artist;
+
+        var infoTitle = document.createElement('h4');
+        infoTitle.className = 'set-title';
+        infoTitle.textContent = 'Song info';
+
+        songInfo.appendChild(title);
+        songInfo.appendChild(by);
+        songInfo.appendChild(infoTitle);
+        songInfo.appendChild(infoLine('BPM', String(song.bpm)));
+        songInfo.appendChild(infoLine('Length', song.length));
+        songInfo.appendChild(infoLine('Notes', song.notes == null ? '—' : String(song.notes)));
+
+        var starTitle = document.createElement('h4');
+        starTitle.className = 'set-title';
+        starTitle.textContent = 'Star difficulty';
+        var starRead = document.createElement('p');
+        starRead.className = 'star-read';
+        starRead.textContent = starGlyphs(song.stars);
+        songInfo.appendChild(starTitle);
+        songInfo.appendChild(starRead);
+      }
+
+      // Picking a chart fills the info panel and slides it in from the list side.
+      function selectSong(song, row) {
+        renderSongInfo(song);
+        songBody.classList.add('sel');
+        var rows = songList.querySelectorAll('.song-row');
+        for (var i = 0; i < rows.length; i++) rows[i].classList.toggle('on', rows[i] === row);
+      }
+
+      function clearSelection() {
+        songBody.classList.remove('sel');
+        renderSongInfo(null);
+        var rows = songList.querySelectorAll('.song-row');
+        for (var i = 0; i < rows.length; i++) rows[i].classList.remove('on');
+      }
+
+      function renderSongs() {
+        songList.textContent = '';
+        clearSelection();
+        if (!SONGS.length) {
+          var empty = document.createElement('p');
+          empty.className = 'empty';
+          empty.textContent = 'no songs yet';
+          songList.appendChild(empty);
+          renderSongInfo(null);
+          return;
+        }
+
+        SONGS.forEach(function (song) {
+          var row = document.createElement('div');
+          row.className = 'song-row';
+          row.setAttribute('role', 'button');
+          row.setAttribute('tabindex', '0');
+          row.setAttribute('data-id', song.id);
+
+          var art = document.createElement('img');
+          art.className = 'song-art';
+          art.src = song.art;
+          art.alt = '';
+
+          var name = document.createElement('span');
+          name.className = 'song-row-name';
+          name.textContent = song.name + ' - ' + song.artist;
+
+          // One tiny button per chart: the chosen rating sits on a dark plate.
+          var diff = document.createElement('span');
+          diff.className = 'song-diff';
+          song.charts.forEach(function (c, i) {
+            var btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'diff-btn' + (i === song.pick ? ' on' : '');
+            btn.setAttribute('aria-pressed', i === song.pick ? 'true' : 'false');
+            btn.textContent = starGlyphs(c.stars);
+            btn.addEventListener('click', function (e) {
+              // Picking a rating is not starting the song.
+              e.stopPropagation();
+              if (song.pick === i) return;
+              pickChart(song, i);
+              var kids = diff.children;
+              for (var k = 0; k < kids.length; k++) {
+                kids[k].classList.toggle('on', k === i);
+                kids[k].setAttribute('aria-pressed', k === i ? 'true' : 'false');
+              }
+              selectSong(song, row);
+            });
+            diff.appendChild(btn);
+          });
+
+          row.appendChild(art);
+          row.appendChild(name);
+          row.appendChild(diff);
+          row.addEventListener('mouseenter', function () { selectSong(song, row); });
+          row.addEventListener('focus', function () { selectSong(song, row); });
+          row.addEventListener('click', function () { startGame(song); });
+          row.addEventListener('keydown', function (e) {
+            if (e.target !== row) return;
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault();
+              startGame(song);
+            }
+          });
+          songList.appendChild(row);
+        });
+      }
+
+      // Slides back out only once the pointer (or focus) leaves the whole
+      // board, so shrinking the list never flicks the panel on and off.
+      songBody.addEventListener('mouseleave', clearSelection);
+      songBody.addEventListener('focusout', function (e) {
+        if (!songBody.contains(e.relatedTarget)) clearSelection();
+      });
+
+      // ------------------------------------------------------- gameplay
+      // Three judgements and a miss, nothing in between; the last entry is the
+      // miss fallback. Scores are the 1-star values: 1000 for a perfect, 500
+      // for the middle one, 100 for a blunder, then scaled by star level.
+      var JUDGE = [
+        { name: 'perfect', window: 50, score: 1000, acc: 100, health: 3 },
+        { name: 'great', window: 120, score: 500, acc: 75, health: 1 },
+        { name: 'bad', window: 180, score: 100, acc: 25, health: -2.5 },
+        { name: 'miss', window: 1e9, score: 0, acc: 0, health: -10 }
+      ];
+      var HIT_WINDOW = JUDGE[JUDGE.length - 2].window;
+      var JUDGE_NAMES = JUDGE.map(function (j) { return j.name; });
+
+      // 1 star is slow and forgiving, 9 stars is fast, tight and punishing.
+      function starTuning(star) {
+        var t = (star - 1) / 8;
+        return {
+          approach: Math.round(1250 - 640 * t),
+          windowScale: 1.6 - 1.05 * t,
+          scoreScale: star,
+          penaltyScale: 0.8 + 0.55 * t,
+          healScale: 1 - 0.35 * t
+        };
+      }
+
+      // Charts baked from assets/bad-apple.mp3: [ms from audio start, lane 0-3,
+      // hold length in ms]. They were built from the spectral-flux onsets of
+      // the song, so every note sits on a sound you can hear.
+      var CHART_DATA = {
+        'bad-apple-normal': [[1367,0,950],[1587,1,0],[2029,2,0],[2470,3,0],[2783,3,0],[3108,2,0],[3329,1,0],[3770,0,0],[4200,0,0],[4629,2,0],[4850,1,0],[5070,3,0],[5512,1,0],[5941,3,0],[6255,2,0],[6475,0,0],[6812,2,0],[7241,0,0],[7683,3,0],[8101,1,0],[8321,3,0],[8542,1,0],[8983,0,0],[9424,2,0],[9738,0,0],[9958,1,0],[10283,2,0],[10724,3,0],[11073,3,0],[11363,2,0],[11584,1,0],[11804,0,0],[12025,0,0],[12466,2,0],[12895,1,0],[13221,3,0],[13546,1,0],[13766,3,0],[14207,2,0],[14649,0,0],[15276,2,0],[15508,0,0],[15833,3,0],[16146,1,0],[16378,3,0],[16704,1,0],[17017,0,0],[17249,2,0],[17574,0,0],[17888,1,0],[18108,2,0],[18329,3,0],[18550,3,0],[18979,2,0],[19200,1,0],[19420,0,0],[19850,0,0],[20070,2,0],[20291,1,0],[20721,3,0],[21046,1,0],[21371,3,0],[21591,2,0],[22021,0,0],[22241,2,0],[22462,0,0],[22787,3,0],[23112,1,0],[23333,3,0],[23658,1,0],[23971,0,0],[24204,2,0],[24529,0,0],[24842,1,0],[25074,2,0],[25504,3,0],[25945,3,0],[26270,2,0],[26584,1,0],[26816,0,0],[27141,0,0],[27454,2,0],[27675,1,0],[27896,3,0],[28116,1,0],[28464,3,0],[28755,2,0],[29045,0,0],[29405,2,0],[29625,0,0],[29846,3,0],[30276,1,0],[30496,3,0],[30717,1,0],[31146,0,0],[31367,2,780],[31588,0,0],[32017,1,0],[32447,2,0],[32888,3,0],[33225,3,0],[33538,2,0],[33759,1,0],[34084,0,0],[34409,0,0],[34629,2,0],[34954,1,0],[35280,3,0],[35709,1,0],[35941,3,0],[36371,2,0],[36684,0,0],[37009,2,0],[37242,0,0],[37555,3,0],[37880,1,0],[38112,3,0],[38426,1,0],[38751,0,0],[38983,2,0],[39413,0,0],[39842,1,0],[40063,2,0],[40283,3,0],[40713,3,0],[41154,2,0],[41584,1,0],[42025,0,0],[42373,0,0],[42663,2,0],[42954,1,0],[43639,3,0],[43975,1,0],[44196,3,0],[44521,2,0],[44835,0,0],[45067,2,0],[45392,0,0],[45705,3,0],[45937,1,0],[46367,3,0],[46808,1,0],[47238,0,0],[47679,2,0],[47992,0,0],[48318,1,0],[48538,2,0],[48979,3,0],[49409,3,0],[49850,2,0],[50280,1,0],[50721,0,0],[51150,0,0],[51592,2,0],[52021,1,0],[52462,3,0],[52892,1,0],[53321,3,0],[53763,2,0],[54192,0,0],[54633,2,0],[54947,0,0],[55713,3,0],[56143,1,0],[56584,3,0],[57013,1,0],[57234,0,0],[57559,2,0],[57884,0,0],[58116,1,0],[58546,2,0],[58975,3,0],[59301,3,0],[59626,2,0],[59846,1,0],[60276,0,0],[60496,0,0],[60717,2,0],[61042,1,0],[61367,3,0],[61588,1,950],[61913,3,0],[62226,2,0],[62458,0,0],[62784,2,0],[63097,0,0],[63318,3,0],[63538,1,0],[63759,3,0],[64200,1,0],[64839,0,0],[65071,2,0],[65500,0,0],[65930,1,0],[66150,2,0],[66371,3,0],[66812,3,0],[67126,2,0],[67451,1,0],[67671,0,0],[67996,0,0],[68321,2,0],[68542,1,0],[68983,3,0],[69413,1,0],[70051,3,0],[70493,2,0],[71154,0,0],[71596,2,0],[72234,0,0],[72455,3,0],[72884,1,0],[73105,3,0],[73325,1,0],[73964,0,0],[74196,2,0],[74626,0,0],[74846,1,0],[75276,2,0],[75496,3,0],[75717,3,0],[75938,2,0],[76367,1,0],[77017,0,0],[77238,0,0],[77459,2,0],[77888,1,0],[78109,3,0],[78759,1,0],[78979,3,0],[79618,2,0],[79850,0,0],[80280,2,0],[80500,0,0],[80721,3,0],[81151,1,0],[81580,3,0],[81801,1,0],[82230,0,0],[82462,2,0],[82892,0,0],[83322,1,0],[83542,2,0],[84111,3,0],[84401,3,0],[84692,2,0],[85086,1,0],[85713,0,0],[86584,0,0],[87455,2,0],[88325,1,0],[89196,3,0],[89974,1,0],[90427,3,0],[90938,2,0],[92668,0,942],[93527,2,0],[93910,0,0],[94409,3,0],[94862,1,0],[97892,3,0],[98763,1,0],[101363,0,0],[102455,2,0],[103105,0,0],[103500,1,0],[104115,2,0],[104417,3,0],[104846,3,0],[106309,2,0],[106588,1,0],[107668,0,0],[108329,0,0],[108910,2,0],[109189,1,0],[110059,3,0],[110837,1,0],[111360,3,0],[111789,2,0],[112230,0,0],[112672,2,0],[112892,0,0],[113217,3,0],[113531,1,0],[113763,3,0],[114076,1,0],[114401,0,0],[114634,2,0],[114947,0,0],[115272,1,0],[115504,2,0],[115934,3,0],[116375,3,0],[116700,2,0],[117014,1,0],[117234,0,0],[117559,0,0],[117884,2,0],[118105,1,0],[118430,3,0],[118755,1,0],[118976,3,0],[119405,2,0],[119626,0,0],[119847,2,0],[120172,0,0],[120497,3,0],[120717,1,0],[121042,3,0],[121367,1,0],[121588,0,0],[121913,2,0],[122227,0,0],[122459,1,0],[122888,2,780],[123330,3,0],[123643,3,0],[123968,2,0],[124200,1,0],[124514,0,0],[124839,0,0],[125059,2,0],[125385,1,0],[125710,3,0],[126000,1,0],[126290,3,0],[126580,2,0],[126813,0,0],[127138,2,0],[127463,0,0],[127683,3,0],[128124,1,0],[128554,3,0],[128879,1,0],[129193,0,0],[129425,2,0],[129854,0,0],[130296,1,0],[130632,2,0],[130946,3,0],[131166,3,0],[131596,2,0],[132037,1,0],[132362,0,0],[132676,0,0],[132896,2,0],[133117,1,0],[133337,3,0],[133779,1,0],[134208,3,0],[134638,2,0],[134858,0,0],[135079,2,0],[135508,0,0],[135834,3,0],[136159,1,0],[136379,3,0],[136809,1,0],[137029,0,0],[137250,2,0],[137575,0,0],[137900,1,0],[138121,2,0],[138446,3,0],[138690,3,0],[138991,2,0],[139642,1,0],[140210,0,0],[140501,0,0],[140942,2,0],[141174,1,0],[141604,3,0],[142033,1,0],[142463,3,0],[142683,2,0],[142904,0,0],[143345,2,0],[143763,0,0],[143984,3,0],[144204,1,0],[144425,3,0],[144645,1,0],[145075,0,0],[145400,2,0],[145725,0,0],[145946,1,0],[146271,2,0],[146596,3,0],[146817,3,0],[147258,2,0],[147687,1,0],[148128,0,0],[148558,0,0],[148872,2,0],[149197,1,0],[149429,3,0],[149858,1,0],[150300,3,0],[150729,2,0],[151159,0,0],[151600,2,0],[152029,0,0],[152250,3,0],[152471,1,0],[153109,3,950],[153550,1,0],[153980,0,0],[154421,2,0],[154851,0,0],[155083,1,0],[155512,2,0],[155838,3,0],[156163,3,0],[156383,2,0],[156708,1,0],[157033,0,0],[157254,0,0],[157683,2,0],[158125,1,0],[158450,3,0],[158763,1,0],[158995,3,0],[159309,2,0],[159634,0,0],[159866,2,0],[160180,0,0],[160505,3,0],[160725,1,0],[161166,3,0],[161608,1,0],[161921,0,0],[162246,2,0],[162467,0,0],[162896,1,0],[163117,2,0],[163338,3,0],[163663,3,0],[163988,2,0],[164208,1,0],[164638,0,0],[164858,0,0],[165079,2,0],[165509,1,0],[165950,3,0],[166275,1,0],[166519,3,0],[166821,2,0],[167250,0,0],[167749,2,0],[168562,0,0],[169003,3,0],[169433,1,0],[169862,3,0],[170513,1,0],[170942,0,0],[171372,2,0],[171592,0,0],[171813,1,0],[172033,2,0],[172684,3,0],[172904,3,0],[173345,2,0],[173775,1,0],[174204,0,0],[174425,0,0],[174855,2,0],[175284,1,0],[175505,3,0],[176387,1,0],[176701,3,0],[177026,2,0],[177246,0,0],[177687,2,0],[178338,0,0],[178767,3,0],[178999,1,0],[179429,3,0],[179859,1,0],[180300,0,0],[180729,2,0],[181809,0,0],[182262,1,0],[182494,2,0],[183133,3,0],[183678,3,950],[184224,2,0],[184444,1,0],[184874,0,0],[185176,0,0],[185536,2,0],[185965,1,0],[186616,3,0],[186941,1,0],[187486,3,0],[187811,2,0],[188821,0,0],[189158,2,0],[190099,0,0],[190528,3,0],[190749,1,0],[191178,3,0],[191399,1,0],[192154,0,0],[192595,2,0],[192920,0,0],[193570,1,0],[193976,2,0],[194220,3,0],[194441,3,0],[194766,2,0],[197842,1,0],[198284,0,0],[198574,0,0],[199050,2,0],[201325,1,0],[204646,3,0],[204878,1,0],[206178,3,0],[206620,2,0],[207490,0,0],[207931,2,0],[208361,0,0]],
+        'bad-apple-hard': [[1367,0,950],[1587,1,0],[1796,2,0],[2029,3,0],[2238,3,0],[2470,2,0],[2667,1,0],[2888,0,0],[3108,0,0],[3329,2,0],[3538,1,0],[3770,3,0],[3979,1,0],[4200,3,0],[4409,2,0],[4629,0,0],[4850,2,0],[5070,0,0],[5279,3,0],[5512,1,0],[5709,3,0],[5941,1,0],[6150,0,0],[6371,2,0],[6580,0,0],[6812,1,0],[7021,2,0],[7241,3,0],[7450,3,0],[7683,2,0],[7892,1,0],[8101,0,0],[8321,0,0],[8542,2,0],[8751,1,0],[8983,3,0],[9192,1,0],[9424,3,0],[9621,2,0],[9842,0,0],[10063,2,0],[10283,0,0],[10492,3,0],[10724,1,0],[10933,3,0],[11154,1,0],[11363,0,0],[11584,2,0],[11804,0,0],[12025,1,0],[12234,2,0],[12466,3,0],[12675,3,0],[12895,2,0],[13104,1,0],[13325,0,0],[13546,0,0],[13766,2,0],[13975,1,0],[14207,3,0],[14405,1,0],[14649,3,0],[14846,2,0],[15276,0,0],[15508,2,0],[15717,0,0],[15937,3,0],[16146,1,0],[16378,3,0],[16587,1,0],[16820,0,0],[17017,2,0],[17249,0,0],[17458,1,0],[17679,2,0],[17888,3,0],[18108,3,0],[18329,2,0],[18550,1,0],[18759,0,0],[18979,0,0],[19200,2,0],[19420,1,0],[19629,3,0],[19850,1,0],[20070,3,0],[20291,2,0],[20500,0,0],[20721,2,0],[20930,0,0],[21162,3,0],[21371,1,0],[21591,3,0],[21800,1,0],[22021,0,0],[22241,2,0],[22462,0,0],[22671,1,0],[22903,2,0],[23112,3,0],[23333,3,0],[23542,2,0],[23762,1,0],[23971,0,0],[24204,0,0],[24413,2,0],[24645,1,0],[24842,3,0],[25074,1,0],[25283,3,0],[25504,2,0],[25713,0,0],[25945,2,0],[26154,0,0],[26375,3,0],[26584,1,0],[26816,3,0],[27025,1,0],[27245,0,0],[27454,2,0],[27675,0,0],[27896,1,0],[28116,2,0],[28325,3,0],[28615,3,0],[28906,2,0],[29196,1,0],[29405,0,0],[29625,0,0],[29846,2,0],[30055,1,0],[30276,3,0],[30496,1,0],[30717,3,0],[30926,2,0],[31146,0,0],[31367,2,950],[31588,0,0],[31797,3,0],[32017,1,0],[32226,3,0],[32447,1,0],[32656,0,0],[32888,2,0],[33097,0,0],[33329,1,0],[33538,2,0],[33759,3,0],[33968,3,0],[34200,2,0],[34409,1,0],[34629,0,0],[34838,0,0],[35071,2,0],[35280,1,0],[35488,3,0],[35709,1,0],[35941,3,0],[36150,2,0],[36371,0,0],[36580,2,0],[36800,0,0],[37009,3,0],[37242,1,0],[37451,3,0],[37671,1,0],[37880,0,0],[38112,2,0],[38321,0,0],[38542,1,0],[38751,2,0],[38983,3,0],[39192,3,0],[39413,2,0],[39622,1,0],[39842,0,0],[40063,0,0],[40283,2,0],[40492,1,0],[40713,3,0],[40922,1,0],[41154,3,0],[41363,2,0],[41584,0,0],[41793,2,0],[42025,0,0],[42234,3,0],[42524,1,0],[42814,3,0],[43105,1,0],[43325,0,0],[43534,2,0],[43755,0,0],[43975,1,0],[44196,2,0],[44405,3,0],[44637,3,0],[44835,2,0],[45067,1,0],[45276,0,0],[45496,0,0],[45705,2,0],[45937,1,0],[46146,3,0],[46367,1,0],[46576,3,0],[46808,2,0],[47017,0,0],[47238,2,0],[47447,0,0],[47679,3,0],[47888,1,0],[48109,3,0],[48318,1,0],[48538,0,0],[48747,2,0],[48979,0,0],[49188,1,0],[49409,2,0],[49618,3,0],[49850,3,0],[50059,2,0],[50280,1,0],[50489,0,0],[50721,0,0],[50930,2,0],[51150,1,0],[51359,3,0],[51592,1,0],[51800,3,0],[52021,2,0],[52230,0,0],[52462,2,0],[52660,0,0],[52892,3,0],[53101,1,0],[53321,3,0],[53530,1,0],[53763,0,0],[54192,2,0],[54633,0,0],[54947,1,0],[55713,2,0],[56143,3,0],[56584,3,0],[57013,2,0],[57234,1,0],[57443,0,0],[57675,0,0],[57884,2,0],[58116,1,0],[58325,3,0],[58546,1,0],[58755,3,0],[58975,2,0],[59184,0,0],[59417,2,0],[59626,0,0],[59846,3,0],[60055,1,0],[60276,3,0],[60496,1,0],[60717,0,0],[60926,2,0],[61147,0,0],[61367,1,791],[61588,2,0],[61785,3,0],[62017,3,0],[62226,2,0],[62458,1,0],[62667,0,0],[62888,0,0],[63097,2,0],[63318,1,0],[63538,3,0],[63759,1,0],[64200,3,0],[64397,2,0],[64839,0,0],[65071,2,0],[65280,0,0],[65500,3,0],[65709,1,0],[65930,3,0],[66150,1,0],[66371,0,0],[66580,2,0],[66812,0,0],[67010,1,0],[67230,2,0],[67451,3,0],[67671,3,0],[67880,2,0],[68101,1,0],[68321,0,0],[68542,0,0],[68751,2,0],[68983,1,0],[69181,3,0],[69413,1,0],[69622,3,0],[69842,2,0],[70051,0,0],[70342,2,0],[71154,0,0],[71363,3,0],[71596,1,0],[71793,3,0],[72025,1,0],[72234,0,0],[72455,2,0],[72664,0,0],[72884,1,0],[73105,2,0],[73325,3,0],[73534,3,0],[73767,2,0],[73964,1,0],[74196,0,0],[74405,0,0],[74626,2,0],[74846,1,0],[75276,3,0],[75496,1,0],[75717,3,0],[75938,2,0],[76147,0,0],[76367,2,0],[76576,0,0],[76808,3,0],[77017,1,0],[77238,3,0],[77459,1,0],[77888,0,0],[78109,2,0],[78759,0,0],[78979,1,0],[79188,2,0],[79421,3,0],[79618,3,0],[79850,2,0],[80059,1,0],[80280,0,0],[80500,0,0],[80721,2,0],[80930,1,0],[81151,3,0],[81360,1,0],[81580,3,0],[81801,2,0],[82230,0,0],[82462,2,0],[82660,0,0],[82892,3,0],[83101,1,0],[83322,3,0],[83542,1,0],[84111,0,0],[84401,2,0],[84692,0,0],[85086,1,0],[85713,2,0],[86363,3,0],[86584,3,0],[87455,2,0],[88325,1,0],[89196,0,0],[89974,0,0],[90427,2,0],[90938,1,0],[92668,3,0],[93132,1,950],[93527,3,0],[93910,2,0],[94409,0,0],[94862,2,0],[96151,0,0],[97463,3,0],[97892,1,0],[98357,3,0],[98763,1,0],[98972,0,0],[99622,2,0],[100168,0,0],[100713,1,0],[101363,2,0],[102455,3,0],[103105,3,0],[103500,2,0],[104115,1,0],[104417,0,0],[104846,0,0],[106042,2,0],[106309,1,0],[106588,3,0],[107459,1,0],[107668,3,0],[108329,2,0],[108910,0,0],[109189,2,0],[109409,0,0],[110059,3,0],[110837,1,0],[111267,3,0],[111789,1,0],[112230,0,0],[112672,2,0],[112892,0,0],[113101,1,0],[113322,2,0],[113531,3,0],[113763,3,0],[113972,2,0],[114193,1,0],[114401,0,0],[114634,0,0],[114843,2,0],[115063,1,0],[115272,3,0],[115504,1,0],[115713,3,0],[115934,2,0],[116143,0,0],[116375,2,0],[116584,0,0],[116805,3,0],[117014,1,0],[117234,3,0],[117443,1,0],[117676,0,0],[117884,2,0],[118105,0,0],[118314,1,0],[118546,2,0],[118755,3,0],[118976,3,0],[119185,2,0],[119405,1,0],[119626,0,0],[119847,0,0],[120056,2,0],[120288,1,0],[120497,3,0],[120717,1,0],[120926,3,0],[121159,2,0],[121367,0,0],[121588,2,0],[121797,0,0],[122029,3,0],[122227,1,0],[122459,3,0],[122668,1,0],[122888,0,0],[123097,2,0],[123330,0,950],[123539,1,0],[123759,2,0],[123968,3,0],[124200,3,0],[124409,2,0],[124630,1,0],[124839,0,0],[125059,0,0],[125268,2,0],[125501,1,0],[125710,3,0],[126000,1,0],[126290,3,0],[126580,2,0],[126813,0,0],[127138,2,0],[127463,0,0],[127683,3,0],[127892,1,0],[128124,3,0],[128333,1,0],[128554,0,0],[128763,2,0],[129007,0,0],[129193,1,0],[129425,2,0],[129634,3,0],[129854,3,0],[130063,2,0],[130296,1,0],[130505,0,0],[130737,0,0],[130946,2,0],[131166,1,0],[131375,3,0],[131596,1,0],[131805,3,0],[132037,2,0],[132246,0,0],[132467,2,0],[132676,0,0],[132896,3,0],[133117,1,0],[133337,3,0],[133546,1,0],[133779,0,0],[134092,2,0],[134417,0,0],[134638,1,0],[134858,2,0],[135079,3,0],[135288,3,0],[135508,2,0],[135717,1,0],[135950,0,0],[136159,0,0],[136379,2,0],[136588,1,0],[136809,3,0],[137029,1,0],[137250,3,0],[137459,2,0],[137691,0,0],[137900,2,0],[138121,0,0],[138330,3,0],[138550,1,0],[138759,3,0],[138991,1,0],[139642,0,0],[140071,2,0],[140269,0,0],[140501,1,0],[140733,2,0],[140942,3,0],[141174,3,0],[141371,2,0],[141604,1,0],[141813,0,0],[142033,0,0],[142242,2,0],[142463,1,0],[142683,3,0],[142904,1,0],[143113,3,0],[143345,2,0],[143543,0,0],[143763,2,0],[143984,0,0],[144204,3,0],[144425,1,0],[144645,3,0],[144854,1,0],[145075,0,0],[145284,2,0],[145516,0,0],[145725,1,0],[145946,2,0],[146155,3,0],[146387,3,0],[146596,2,0],[146817,1,0],[147026,0,0],[147258,0,0],[147455,2,0],[147687,1,0],[147896,3,0],[148128,1,0],[148337,3,0],[148558,2,0],[148767,0,0],[148988,2,0],[149197,0,0],[149429,3,0],[149638,1,0],[149858,3,0],[150067,1,0],[150300,0,0],[150509,2,0],[150729,0,0],[150938,1,0],[151159,2,0],[151379,3,0],[151600,3,0],[151809,2,0],[152029,1,0],[152250,0,0],[152471,0,0],[152680,2,0],[153109,1,0],[153550,3,0],[153980,1,950],[154421,3,0],[154642,2,0],[154851,0,0],[155083,2,0],[155292,0,0],[155512,3,0],[155721,1,0],[155954,3,0],[156163,1,0],[156383,0,0],[156592,2,0],[156824,0,0],[157033,1,0],[157254,2,0],[157463,3,0],[157683,3,0],[157892,2,0],[158125,1,0],[158334,0,0],[158554,0,0],[158763,2,0],[158995,1,0],[159193,3,0],[159425,1,0],[159634,3,0],[159866,2,0],[160075,0,0],[160296,2,0],[160505,0,0],[160725,3,0],[160934,1,0],[161166,3,0],[161608,1,0],[161805,0,0],[162037,2,0],[162246,0,0],[162467,1,0],[162676,2,0],[162896,3,0],[163117,3,0],[163338,2,0],[163547,1,0],[163779,0,0],[163988,0,0],[164208,2,0],[164417,1,0],[164638,3,0],[164858,1,0],[165079,3,0],[165288,2,0],[165509,0,0],[165718,2,0],[165950,0,0],[166124,3,0],[166379,1,0],[166588,3,0],[166821,1,0],[167030,0,0],[167250,2,0],[167459,0,0],[167749,1,0],[168040,2,0],[168562,3,0],[168771,3,0],[169003,2,0],[169201,1,0],[169433,0,0],[169642,0,0],[169862,2,0],[170071,1,0],[170513,3,0],[170733,1,0],[170942,3,0],[171163,2,0],[171372,0,0],[171592,2,0],[171813,0,0],[172033,3,0],[172242,1,0],[172475,3,0],[172684,1,0],[172904,0,0],[173113,2,0],[173345,0,0],[173554,1,0],[173775,2,0],[173984,3,0],[174204,3,0],[174425,2,0],[174634,1,0],[174855,0,0],[175284,0,0],[175505,2,0],[175679,1,0],[175946,3,0],[176155,1,0],[176387,3,0],[176596,2,0],[176817,0,0],[177026,2,0],[177246,0,0],[177455,3,0],[177687,1,0],[177896,3,0],[178338,1,0],[178547,0,0],[178767,2,0],[178999,0,0],[179208,1,0],[179429,2,0],[179638,3,0],[179859,3,0],[180068,2,0],[180300,1,0],[180509,0,0],[180729,0,0],[180938,2,0],[181170,1,0],[181809,3,0],[182262,1,0],[182494,3,0],[183133,2,0],[183458,0,0],[183678,2,0],[184224,0,950],[184444,3,0],[184874,1,0],[185176,3,0],[185536,1,0],[185745,0,0],[185965,2,0],[186174,0,0],[186616,1,0],[186941,2,0],[187161,3,0],[187486,3,0],[187707,2,0],[188821,1,0],[189100,0,0],[189448,0,0],[190099,2,0],[190389,1,0],[190633,3,0],[190888,1,0],[191178,3,0],[191399,2,0],[191945,0,0],[192154,2,0],[192490,0,0],[192920,3,0],[193570,1,0],[193976,3,0],[194220,1,0],[194441,0,0],[194650,2,0],[197842,0,0],[198284,1,0],[198574,2,0],[199050,3,0],[200304,3,0],[201325,2,0],[204646,1,0],[204878,0,0],[206178,0,0],[206620,2,0],[206829,1,0],[207490,3,0],[207931,1,0],[208361,3,0],[209000,2,0],[210091,0,0]]
+      };
+
+      var CHART = {
+        bpm: 139,
+        fallback: 219000
+      };
+
+      function chartNotes(song) {
+        var rows = CHART_DATA[song.chart] || [];
+        return rows.map(function (r) {
+          return { t: r[0], lane: r[1], hold: r[2] || 0, done: false, el: null, tailEl: null };
+        });
+      }
+
+      var gameEl = document.getElementById('game');
+      var fadeEl = document.getElementById('fade');
+
+      // The black sheet that carries the song select into the chart.
+      function fadeUp() {
+        // Two frames so the covered screen is painted before it lifts.
+        requestAnimationFrame(function () {
+          requestAnimationFrame(function () { fadeEl.classList.remove('on'); });
+        });
+      }
+
+      var gameLanes = document.getElementById('game-lanes');
+      var gameTimeEl = document.getElementById('game-time');
+      var gameAccEl = document.getElementById('game-acc');
+      var gameScoreEl = document.getElementById('game-score');
+      var gameKeys = document.getElementById('game-keys');
+      var gameCount = document.getElementById('game-count');
+      var gameResult = document.getElementById('game-result');
+      var healthFill = document.getElementById('game-health-fill');
+      var healthPct = document.getElementById('game-health-pct');
+      var judgePop = document.getElementById('judge-pop');
+      var judgeCounters = {};
+      var keyEls = [];
+      var lastSync = 0;
+      JUDGE_NAMES.forEach(function (name) {
+        judgeCounters[name] = document.getElementById('j-' + name);
+      });
+
+      var run = null;
+      var runFrame = 0;
+      var audioCtx = null;
+      var chartVideo = document.getElementById('chart-video');
+      var chartAudio = document.getElementById('chart-audio');
+
+      // The clip is part of the scenery, so the browser menu never opens over
+      // the gameplay screen (the result layer sits on top of the video, so the
+      // guard has to live on the whole screen, not just the element).
+      chartVideo.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+      chartVideo.addEventListener('dragstart', function (e) { e.preventDefault(); });
+      gameEl.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+
+      function clockText(ms) {
+        var total = Math.max(0, Math.round(ms / 1000));
+        var m = Math.floor(total / 60);
+        var s = total % 60;
+        return m + ':' + (s < 10 ? '0' + s : s);
+      }
+
+      function accuracy() {
+        if (!run || !run.judged) return 100;
+        return run.accSum / run.judged;
+      }
+
+      function tone(freq, gain, length) {
+        try {
+          if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+          var o = audioCtx.createOscillator();
+          var g = audioCtx.createGain();
+          o.type = 'triangle';
+          o.frequency.value = freq;
+          o.connect(g);
+          g.connect(audioCtx.destination);
+          var t0 = audioCtx.currentTime;
+          g.gain.setValueAtTime(gain, t0);
+          g.gain.exponentialRampToValueAtTime(0.0001, t0 + length);
+          o.start(t0);
+          o.stop(t0 + length + 0.02);
+        } catch (e) { /* no audio device, the game still runs */ }
+      }
+
+      function popJudge(name) {
+        judgePop.textContent = name.toUpperCase() + '!';
+        judgePop.className = 'judge-pop ' + name;
+        // Drop the class, reflow, add it back, so the zoom replays on every
+        // judgement instead of the animation being swallowed mid-run.
+        void judgePop.offsetWidth;
+        judgePop.classList.add('show');
+      }
+
+      function refreshHud() {
+        gameScoreEl.textContent = String(run.score);
+        gameAccEl.textContent = 'accuracy ' + accuracy().toFixed(2) + '%';
+        healthFill.style.height = Math.max(0, Math.min(100, run.health)) + '%';
+        healthPct.textContent = Math.round(Math.max(0, Math.min(100, run.health))) + '%';
+        Object.keys(judgeCounters).forEach(function (k) {
+          judgeCounters[k].textContent = String(run.counts[k]);
+        });
+      }
+
+      function judgeNote(note, j) {
+        note.done = true;
+        if (note.el) {
+          note.el.remove();
+          note.el = null;
+        }
+        // A hold keeps its tail after the head lands; a miss drops it.
+        if (note.hold && j.name !== 'miss') {
+          run.hold = { lane: note.lane, end: note.t + note.hold, tailEl: note.tailEl };
+        } else if (note.tailEl) {
+          note.tailEl.remove();
+          note.tailEl = null;
+        }
+        run.score += Math.round(j.score * run.tune.scoreScale);
+        run.judged += 1;
+        run.accSum += j.acc;
+        run.counts[j.name] += 1;
+        var health = j.health < 0 ? j.health * run.tune.penaltyScale : j.health * run.tune.healScale;
+        run.health = Math.max(0, Math.min(100, run.health + health));
+        if (j.name === 'miss') {
+          run.combo = 0;
+        } else {
+          run.combo += 1;
+          if (run.combo > run.maxCombo) run.maxCombo = run.combo;
+        }
+        refreshHud();
+        popJudge(j.name);
+        tone({ perfect: 880, great: 700, bad: 420, miss: 170 }[j.name], 0.05, 0.1);
+        if (run.health <= 0) endGame(false);
+      }
+
+      // The song is the clock while it plays; without it the chart still runs
+      // off the high-resolution timer.
+      function clockMs() {
+        var media = run && run.media;
+        if (media && !media.paused && media.currentTime > 0) return media.currentTime * 1000;
+        return performance.now() - run.started;
+      }
+
+      // ---------------------------------------------------------- the apple
+      // From 1:52 a big white apple drops into the playfield for the rest of
+      // the chart. It falls under gravity and bounces off the screen edges;
+      // every time the pointer touches it, it is kicked back up. The chart
+      // keeps running the whole time — this rides on top of it.
+      var APPLE_SECTION = { from: 112000, to: 140000 };
+      var appleLayer = document.getElementById('apple-layer');
+      var appleEl = document.getElementById('apple');
+      var pointer = { x: -9999, y: -9999 };
+      var apple = null;
+
+      gameEl.addEventListener('pointermove', function (e) {
+        pointer.x = e.clientX;
+        pointer.y = e.clientY;
+      });
+
+      function appleStart() {
+        var box = appleEl.getBoundingClientRect();
+        var r = (box.width || 178) / 2;
+        apple = {
+          r: r,
+          x: window.innerWidth * 0.5,
+          y: window.innerHeight * 0.2,
+          vx: (Math.random() < 0.5 ? -1 : 1) * 210,
+          vy: -680,
+          last: performance.now(),
+          cool: 0
+        };
+        appleLayer.classList.add('on');
+        appleEl.style.transform = 'translate3d(' + (apple.x - r) + 'px,' + (apple.y - r) + 'px,0)';
+      }
+
+      function appleStop() {
+        apple = null;
+        appleLayer.classList.remove('on');
+        appleEl.classList.remove('bop');
+      }
+
+      function bopApple() {
+        appleEl.classList.remove('bop');
+        void appleEl.offsetWidth;
+        appleEl.classList.add('bop');
+      }
+
+      function tickApple(now) {
+        var active = now >= APPLE_SECTION.from && now < APPLE_SECTION.to;
+        if (!active) {
+          if (apple) appleStop();
+          return;
+        }
+        if (!apple) appleStart();
+
+        var stamp = performance.now();
+        var dt = Math.min(0.05, Math.max(0, (stamp - apple.last) / 1000));
+        apple.last = stamp;
+
+        var w = window.innerWidth;
+        var floor = window.innerHeight - apple.r - 6;
+
+        apple.vy += 2600 * dt;
+        apple.x += apple.vx * dt;
+        apple.y += apple.vy * dt;
+
+        // The whole point: the pointer pops it back into the air.
+        var dx = apple.x - pointer.x;
+        var dy = apple.y - pointer.y;
+        var reach = apple.r + 14;
+        if (stamp > apple.cool && dx * dx + dy * dy <= reach * reach) {
+          apple.vy = -Math.min(1450, Math.max(780, Math.abs(apple.vy) * 0.85 + 430));
+          apple.vx += dx * 2.4;
+          apple.cool = stamp + 150;
+          bopApple();
+        }
+
+        // Dropping under the key line is expensive: keeping it up is easy, so
+        // this is what the section actually costs you. It is thrown back up so
+        // the chart can carry on.
+        var lineY = window.innerHeight * 0.706;
+        if (apple.y > lineY) {
+          apple.y = lineY - apple.r * 1.1;
+          apple.vy = -900;
+          apple.vx += (Math.random() - 0.5) * 220;
+          apple.cool = stamp + 300;
+          if (run && !run.finished) {
+            run.score = Math.max(0, run.score - Math.round(6000 * run.tune.scoreScale));
+            refreshHud();
+            popJudge('miss');
+            tone(170, 0.05, 0.12);
+          }
+        }
+
+        if (apple.x < apple.r) { apple.x = apple.r; apple.vx = Math.abs(apple.vx) * 0.85; }
+        if (apple.x > w - apple.r) { apple.x = w - apple.r; apple.vx = -Math.abs(apple.vx) * 0.85; }
+        if (apple.y < apple.r) { apple.y = apple.r; apple.vy = Math.abs(apple.vy) * 0.8; }
+        if (apple.y > floor) {
+          apple.y = floor;
+          apple.vy = -Math.abs(apple.vy) * 0.62;
+          apple.vx *= 0.94;
+          // Never let it settle and sulk at the bottom.
+          if (Math.abs(apple.vy) < 260) apple.vy = -560;
+        }
+
+        appleEl.style.transform = 'translate3d(' +
+          (apple.x - apple.r).toFixed(1) + 'px,' + (apple.y - apple.r).toFixed(1) + 'px,0)';
+      }
+
+      function pressLane(lane) {
+        if (!run || run.finished) return;
+        var now = clockMs();
+        var scale = run.tune.windowScale;
+        var best = null;
+        var bestAbs = 1e9;
+        run.notes.forEach(function (n) {
+          if (n.done || n.lane !== lane) return;
+          var d = Math.abs(n.t - now);
+          if (d < bestAbs) { bestAbs = d; best = n; }
+        });
+        if (!best || bestAbs > HIT_WINDOW * scale) return;
+        for (var i = 0; i < JUDGE.length; i++) {
+          if (bestAbs <= JUDGE[i].window * scale) { judgeNote(best, JUDGE[i]); return; }
+        }
+      }
+
+      // The clip is scenery: let it run with the music and only nudge it back
+      // when the two drift apart (rare, and never mid-frame).
+      function syncVideo() {
+        var media = run && run.media;
+        var vid = run && run.videoEl;
+        if (!media || !vid) return;
+        if (vid.paused && !media.paused) {
+          try {
+            var p = vid.play();
+            if (p && typeof p.catch === 'function') p.catch(function () {});
+          } catch (e) {}
+        }
+        if (vid.readyState < 2) return;
+
+        // First time the clip has data: jump straight to the music and never
+        // seek again unless the two really drift apart. Repeated seeking throws
+        // away the buffer and freezes the picture.
+        if (!run.videoSynced) {
+          run.videoSynced = true;
+          try { vid.currentTime = media.currentTime % (vid.duration || media.duration || 1); } catch (e) {}
+          return;
+        }
+
+        var stamp = performance.now();
+        if (stamp - lastSync < 3000) return;
+        lastSync = stamp;
+        if (Math.abs(vid.currentTime - media.currentTime) <= 2) return;
+        try { vid.currentTime = media.currentTime % (vid.duration || media.duration || 1); } catch (e) {}
+      }
+
+      function tickGame() {
+        if (!run || run.finished) return;
+        syncVideo();
+        var now = clockMs();
+        var endAt = run.endAt;
+
+        gameTimeEl.textContent = clockText(endAt - now);
+
+        tickApple(now);
+
+        var approach = run.tune.approach;
+        var missAt = HIT_WINDOW * run.tune.windowScale;
+
+        run.notes.forEach(function (n) {
+          if (n.done) return;
+          var delta = n.t - now;
+          if (delta < -missAt) {
+            judgeNote(n, JUDGE[JUDGE.length - 1]);
+            return;
+          }
+          if (delta > approach) return;
+          if (!n.el) {
+            n.el = document.createElement('div');
+            n.el.className = 'note l' + n.lane;
+            if (n.hold) {
+              n.tailEl = document.createElement('div');
+              n.tailEl.className = 'hold l' + n.lane;
+              gameLanes.children[n.lane].appendChild(n.tailEl);
+            }
+            gameLanes.children[n.lane].appendChild(n.el);
+          }
+          var pct = 100 * (1 - delta / approach);
+          var headPct = Math.max(0, Math.min(100, pct));
+          n.el.style.top = headPct + '%';
+          if (n.tailEl) {
+            var tailPct = Math.max(0, Math.min(100, 100 * (1 - (delta + n.hold) / approach)));
+            n.tailEl.style.top = tailPct + '%';
+            n.tailEl.style.height = Math.max(0, headPct - tailPct) + '%';
+          }
+        });
+
+        // The held tail keeps shrinking until it reaches the keys.
+        if (run.hold) {
+          var tailLeft = Math.max(0, Math.min(100, 100 * (1 - (run.hold.end - now) / approach)));
+          if (run.hold.tailEl) {
+            run.hold.tailEl.style.top = tailLeft + '%';
+            run.hold.tailEl.style.height = (100 - tailLeft) + '%';
+          }
+          if (now >= run.hold.end) {
+            if (run.hold.tailEl) run.hold.tailEl.remove();
+            run.hold = null;
+          }
+        }
+
+        if (now > endAt) { endGame(true); return; }
+        runFrame = requestAnimationFrame(tickGame);
+      }
+
+      function buildKeyHints() {
+        gameKeys.textContent = '';
+        keyEls = [];
+        for (var i = 0; i < 4; i++) {
+          var key = document.createElement('div');
+          key.className = 'game-key';
+          var label = document.createElement('span');
+          label.textContent = keyLabel(binds[i]);
+          key.appendChild(label);
+          gameKeys.appendChild(key);
+          keyEls.push(key);
+        }
+      }
+
+      // The chart length comes from the song, so wait for its metadata before
+      // building the notes (a couple of seconds at worst).
+      function startGame(song) {
+        // Fade the song select out to black, then bring the chart in from it.
+        fadeEl.classList.add('on');
+        setTimeout(function () { enterSong(song); }, 320);
+      }
+
+      function enterSong(song) {
+        closeOverlay(songOverlay);
+        listening = -1;
+        if (theme) { try { theme.pause(); } catch (e) {} }
+
+        chartVideo.poster = song.bg || '';
+
+        if (!song.audio) { beginRun(song, CHART.fallback); return; }
+
+        try {
+          chartAudio.pause();
+          chartAudio.src = song.audio;
+          chartAudio.load();
+          chartVideo.pause();
+        } catch (e) { beginRun(song, CHART.fallback); return; }
+
+        var started = false;
+        var go = function () {
+          if (started) return;
+          started = true;
+          // The clip is loaded only once the music is ready, so the two files
+          // never fight over the connection.
+          try {
+            if (song.video) {
+              chartVideo.src = song.video;
+              chartVideo.load();
+            }
+          } catch (e) {}
+          var dur = isFinite(chartAudio.duration) && chartAudio.duration > 1
+            ? chartAudio.duration * 1000
+            : CHART.fallback;
+          beginRun(song, dur);
+        };
+        chartAudio.addEventListener('loadedmetadata', go, { once: true });
+        chartAudio.addEventListener('error', go, { once: true });
+        setTimeout(go, 4000);
+      }
+
+      function beginRun(song, duration) {
+        for (var l = 0; l < 4; l++) {
+          var lane = gameLanes.children[l];
+          while (lane.firstChild) lane.removeChild(lane.firstChild);
+        }
+        gameResult.className = 'game-result';
+        gameResult.innerHTML = '';
+        // A leftover judgement would replay its zoom the moment the game screen
+        // is shown again, so wipe it before the round starts.
+        judgePop.className = 'judge-pop';
+        judgePop.textContent = '';
+        buildKeyHints();
+        appleStop();
+
+        // The chart's own rating drives the tuning; 1 star if a song omits it.
+        var star = Math.min(9, Math.max(1, Math.round(song.stars || 1)));
+
+        var laneNotes = chartNotes(song);
+
+        run = {
+          song: song,
+          media: song.audio ? chartAudio : null,
+          videoEl: song.video ? chartVideo : null,
+          videoSynced: false,
+          tune: starTuning(star),
+          notes: laneNotes,
+          hold: null,
+          endAt: 0,
+          started: performance.now(),
+          score: 0,
+          judged: 0,
+          accSum: 0,
+          combo: 0,
+          maxCombo: 0,
+          health: 100,
+          finished: false,
+          nextBeat: 0,
+          counts: { perfect: 0, great: 0, bad: 0, miss: 0 }
+        };
+
+        var lastNote = run.notes[run.notes.length - 1];
+        run.endAt = lastNote ? lastNote.t + lastNote.hold + 1400 : (duration || CHART.fallback);
+
+        refreshHud();
+        gameTimeEl.textContent = clockText(run.endAt);
+        document.body.classList.add('playing');
+        gameEl.classList.add('on');
+        gameEl.setAttribute('aria-hidden', 'false');
+        fadeUp();
+        gameCount.textContent = 'GO!';
+        gameCount.classList.add('show');
+        setTimeout(function () { gameCount.classList.remove('show'); }, 850);
+        cancelAnimationFrame(runFrame);
+        runFrame = requestAnimationFrame(tickGame);
+
+        if (run.media) {
+          try {
+            run.media.currentTime = 0;
+            run.media.volume = 1;
+            var p = run.media.play();
+            if (p && typeof p.catch === 'function') p.catch(function () {});
+          } catch (e) { /* silent run is better than a broken screen */ }
+        }
+        if (run.videoEl) {
+          try {
+            run.videoEl.currentTime = 0;
+            var v = run.videoEl.play();
+            if (v && typeof v.catch === 'function') v.catch(function () {});
+          } catch (e) { /* the lanes do not need the clip */ }
+        }
+      }
+
+      function endGame(cleared) {
+        if (!run || run.finished) return;
+        run.finished = true;
+        run.hold = null;
+        cancelAnimationFrame(runFrame);
+        var acc = accuracy();
+        var song = run.song;
+        if (run.media) { try { run.media.pause(); } catch (e) {} }
+        if (run.videoEl) { try { run.videoEl.pause(); } catch (e) {} }
+        for (var l = 0; l < 4; l++) {
+          var lane = gameLanes.children[l];
+          while (lane.firstChild) lane.removeChild(lane.firstChild);
+        }
+        gameCount.classList.remove('show');
+        appleStop();
+
+        var tiers = 
+        JUDGE_NAMES.forEach(function (k) {
+          tiers += '<div class="result-tier j-' + k + '">' + k + '<b>' + run.counts[k] + '</b></div>';
+        });
+
+        gameResult.innerHTML =
+          '<div class="result-card' + (cleared ? ' clear' : '') + '">' +
+            '<div class="result-title">' + (cleared ? 'Track clear' : 'Track failed') + '</div>' +
+            '<div class="result-sub">' + (cleared ? 'Full chart, clean run' : 'Better luck next time') + '</div>' +
+            '<div class="result-score">' + run.score + '</div>' +
+            '<div class="result-acc-label">accuracy</div>' +
+            '<div class="result-acc-value">' + acc.toFixed(2) + '%</div>' +
+            '<div class="result-tiers">' + tiers + '</div>' +
+            '<div class="result-combo">max combo<b>' + run.maxCombo + '</b></div>' +
+            '<div class="result-actions">' +
+              '<button type="button" class="result-btn retry" id="result-retry">Retry</button>' +
+              '<button type="button" class="result-btn continue" id="result-continue">Continue</button>' +
+            '</div>' +
+          '</div>';
+        gameResult.classList.add('show');
+        document.getElementById('result-retry').addEventListener('click', function () { startGame(song); });
+        document.getElementById('result-continue').addEventListener('click', exitGame);
+        window.BIAS.reportRound(acc, 100);
+      }
+
+      function exitGame() {
+        cancelAnimationFrame(runFrame);
+        if (run) run.finished = true;
+        gameEl.classList.remove('on');
+        gameEl.setAttribute('aria-hidden', 'true');
+        document.body.classList.remove('playing');
+        try { chartAudio.pause(); } catch (e) {}
+        try { chartVideo.pause(); } catch (e) {}
+        gameCount.classList.remove('show');
+        appleStop();
+        for (var l = 0; l < 4; l++) {
+          var lane = gameLanes.children[l];
+          while (lane.firstChild) lane.removeChild(lane.firstChild);
+        }
+        run = null;
+        if (theme) { try { theme.play(); } catch (e) {} }
+        openOverlay(songOverlay);
+      }
+
+      document.getElementById('game-back').addEventListener('click', exitGame);
+
+      document.addEventListener('keydown', function (e) {
+        if (!run || run.finished) return;
+        if (e.key === 'Escape') { exitGame(); return; }
+        if (e.repeat) return;
+        var lane = binds.indexOf(e.key);
+        if (lane === -1) return;
+        e.preventDefault();
+        setKeyHeld(lane, true);
+        pressLane(lane);
+      });
+
+      // Dropping a hold before its tail lands breaks the combo.
+      function breakHold() {
+        if (!run || !run.hold) return;
+        var tail = run.hold.tailEl;
+        run.hold = null;
+        if (tail) tail.remove();
+        run.judged += 1;
+        run.counts.miss += 1;
+        run.combo = 0;
+        run.health = Math.max(0, run.health - 10 * run.tune.penaltyScale);
+        refreshHud();
+        popJudge('miss');
+        tone(170, 0.05, 0.1);
+        if (run.health <= 0) endGame(false);
+      }
+
+      document.addEventListener('keyup', function (e) {
+        var lane = binds.indexOf(e.key);
+        if (lane === -1) return;
+        setKeyHeld(lane, false);
+        if (run && run.hold && run.hold.lane === lane && clockMs() < run.hold.end - 90) breakHold();
+      });
+
+      window.addEventListener('blur', function () {
+        keyEls.forEach(function (el) { el.classList.remove('pressed'); });
+        if (run && run.hold) breakHold();
+      });
+
+      function achById(id) {
+        for (var i = 0; i < ACHIEVEMENTS.length; i++) {
+          if (ACHIEVEMENTS[i].id === id) return ACHIEVEMENTS[i];
+        }
+        return ACHIEVEMENTS[0];
+      }
+
+      function renderAchDetail() {
+        var a = achById(selectedAch);
+        if (!a) return;
+        var got = unlocked.indexOf(a.id) !== -1;
+        var have = achProgress(a);
+        detailBadge.textContent = a.glyph;
+        detailBadge.className = 'badge' + (got ? ' got' : '');
+        detailName.textContent = a.name;
+        detailState.textContent = got ? 'unlocked' : 'locked';
+        detailState.className = 'ach-state' + (got ? ' got' : '');
+        detailDesc.textContent = a.desc;
+        detailFill.style.width = Math.round((have / a.target) * 100) + '%';
+        detailProgress.textContent = have + ' / ' + a.target;
+      }
+
+      function renderAchievements() {
+        achRows.textContent = '';
+        var gotCount = 0;
+        for (var g = 0; g < ACHIEVEMENTS.length; g++) {
+          if (unlocked.indexOf(ACHIEVEMENTS[g].id) !== -1) gotCount++;
+        }
+        achUnlockedCount.textContent = gotCount;
+        achTotalCount.textContent = ACHIEVEMENTS.length;
+
+        if (!ACHIEVEMENTS.length) {
+          achBody.classList.add('solo');
+          achDetailPanel.style.display = 'none';
+          var none = document.createElement('p');
+          none.className = 'empty';
+          none.textContent = 'no achievements yet';
+          achRows.appendChild(none);
+          return;
+        }
+
+        achBody.classList.remove('solo');
+        achDetailPanel.style.display = '';
+
+        ACHIEVEMENTS.forEach(function (a) {
+          var got = unlocked.indexOf(a.id) !== -1;
+          var have = achProgress(a);
+
+          var card = document.createElement('button');
+          card.type = 'button';
+          card.className = 'ach-card' + (got ? ' got' : ' locked') +
+            (a.id === selectedAch ? ' selected' : '');
+          card.setAttribute('data-id', a.id);
+
+          var badge = document.createElement('span');
+          badge.className = 'badge';
+          badge.textContent = a.glyph;
+
+          var meta = document.createElement('span');
+          meta.className = 'meta';
+          var name = document.createElement('span');
+          name.className = 'name';
+          name.textContent = a.name;
+          var prog = document.createElement('span');
+          prog.className = 'prog';
+          prog.textContent = have + ' / ' + a.target;
+          meta.appendChild(name);
+          meta.appendChild(prog);
+
+          var tag = document.createElement('span');
+          tag.className = 'tag';
+          tag.textContent = got ? 'done' : 'locked';
+
+          card.appendChild(badge);
+          card.appendChild(meta);
+          card.appendChild(tag);
+          card.addEventListener('click', function () {
+            selectedAch = a.id;
+            renderAchievements();
+          });
+          achRows.appendChild(card);
+        });
+
+        renderAchDetail();
+      }
+
+      function unlock(id) {
+        if (unlocked.indexOf(id) !== -1) return;
+        unlocked.push(id);
+        write(KEY_ACH, unlocked);
+      }
+
+      function openOverlay(el) {
+        el.classList.add('open');
+      }
+
+      function closeOverlay(el) {
+        el.classList.remove('open');
+        // A key slot still waiting would block D F J K for the rest of the
+        // session, so closing the panel always drops it.
+        if (el === setOverlay) listening = -1;
+      }
+
+      function openName() {
+        nameInput.value = user || '';
+        openOverlay(nameOverlay);
+        nameInput.focus();
+        nameInput.select();
+      }
+
+      nameForm.addEventListener('submit', function (e) {
+        e.preventDefault();
+        var value = nameInput.value.trim().slice(0, 16);
+        if (!value) { nameInput.focus(); return; }
+        user = value;
+        write(KEY_USER, user);
+        unlock('named');
+        closeOverlay(nameOverlay);
+        renderLeaderboard();
+        openOverlay(songOverlay);
+      });
+
+      document.querySelectorAll('[data-close]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          closeOverlay(btn.closest('.overlay'));
+        });
+      });
+
+      [nameOverlay, lbOverlay, achOverlay, songOverlay, setOverlay].forEach(function (el) {
+        el.addEventListener('click', function (e) {
+          if (e.target === el && el !== nameOverlay) closeOverlay(el);
+        });
+      });
+
+      document.addEventListener('keydown', function (e) {
+        if (e.key !== 'Escape') return;
+        closeOverlay(lbOverlay);
+        closeOverlay(achOverlay);
+        closeOverlay(songOverlay);
+        closeOverlay(setOverlay);
+      });
+
+      document.getElementById('btn-play').addEventListener('click', function () {
+        if (!user) { openName(); return; }
+        renderSongs();
+        openOverlay(songOverlay);
+      });
+
+      document.getElementById('btn-leaderboard').addEventListener('click', function () {
+        renderLeaderboard();
+        openOverlay(lbOverlay);
+      });
+
+      document.getElementById('btn-achievements').addEventListener('click', function () {
+        renderAchievements();
+        openOverlay(achOverlay);
+      });
+
+      // ------------------------------------------- settings: keys + artwork
+      var KEY_BINDS = 'bias.binds';
+      var KEY_BG = 'bias.bg';
+      var KEY_GRAIN = 'bias.grain';
+      var DEFAULT_BINDS = ['d', 'f', 'j', 'k'];
+      var binds = read(KEY_BINDS, DEFAULT_BINDS);
+      if (!Array.isArray(binds) || binds.length !== 4) binds = DEFAULT_BINDS.slice();
+      // A key saved as "D" never matches the "d" a keydown reports.
+      binds = binds.map(function (k) {
+        return typeof k === 'string' && k.length === 1 ? k.toLowerCase() : k;
+      });
+      var bgOn = read(KEY_BG, true) !== false;
+      var grainOn = read(KEY_GRAIN, false) === true;
+      var listening = -1;
+
+      function keyLabel(k) {
+        if (k === ' ') return 'Space';
+        if (k === 'ArrowUp') return 'Up';
+        if (k === 'ArrowDown') return 'Down';
+        if (k === 'ArrowLeft') return 'Left';
+        if (k === 'ArrowRight') return 'Right';
+        if (k === 'Escape') return 'Esc';
+        return k.length === 1 ? k.toUpperCase() : k;
+      }
+
+      function applyBg() {
+        document.body.classList.toggle('no-bg', !bgOn);
+        bgToggle.setAttribute('aria-pressed', bgOn ? 'true' : 'false');
+        bgState.textContent = bgOn ? 'on' : 'off';
+      }
+
+      function applyGrain() {
+        document.body.classList.toggle('grain', grainOn);
+        grainToggle.setAttribute('aria-pressed', grainOn ? 'true' : 'false');
+        grainState.textContent = grainOn ? 'on' : 'off';
+      }
+
+      function renderBindRow(i) {
+        var row = document.createElement('button');
+        row.type = 'button';
+        row.className = 'set-row key-row' + (listening === i ? ' listening' : '');
+
+        var key = document.createElement('span');
+        key.className = 'set-key';
+        key.textContent = listening === i ? 'press a key' : '[ ' + keyLabel(binds[i]) + ' ]';
+
+        row.appendChild(key);
+        row.addEventListener('click', function () {
+          listening = listening === i ? -1 : i;
+          renderBinds();
+        });
+        bindRows.appendChild(row);
+      }
+
+      function renderBinds() {
+        bindRows.textContent = '';
+        for (var i = 0; i < 4; i++) renderBindRow(i);
+      }
+
+      // Capture phase: while a slot waits for a key, the press is swallowed so
+      // Escape cancels the rebind instead of closing the whole screen.
+      document.addEventListener('keydown', function (e) {
+        // Only swallow keys while the settings panel is actually open: a slot
+        // left waiting after the panel closed would eat every chart key.
+        if (listening === -1) return;
+        if (!setOverlay.classList.contains('open')) { listening = -1; return; }
+        e.preventDefault();
+        e.stopPropagation();
+        if (e.key === 'Escape' || e.key === 'Tab') {
+          listening = -1;
+          renderBinds();
+          return;
+        }
+        var k = e.key;
+        if (!k || k === 'Unidentified' || k === 'Dead') return;
+
+        var slot = listening;
+        var prev = binds[slot];
+        var other = binds.indexOf(k);
+        if (other !== -1 && other !== slot) binds[other] = prev;
+        binds[slot] = k;
+
+        listening = -1;
+        write(KEY_BINDS, binds);
+        renderBinds();
+      }, true);
+
+      bgToggle.addEventListener('click', function () {
+        bgOn = !bgOn;
+        write(KEY_BG, bgOn);
+        applyBg();
+      });
+
+      grainToggle.addEventListener('click', function () {
+        grainOn = !grainOn;
+        write(KEY_GRAIN, grainOn);
+        applyGrain();
+      });
+
+      document.getElementById('btn-settings').addEventListener('click', function () {
+        listening = -1;
+        renderBinds();
+        openOverlay(setOverlay);
+      });
+
+      applyBg();
+      applyGrain();
+      renderBinds();
+      renderSongs();
+
+      // ------------------------------------------------ chart creator hand-off
+      // The creator (an unlisted page) keeps its charts in this browser, so a
+      // saved chart silently stands in for the stock one at its star rating.
+      SONGS.forEach(function (song) {
+        song.charts.forEach(function (c) {
+          var rows = read('bias.chart.' + c.chart, null);
+          if (Array.isArray(rows) && rows.length) {
+            CHART_DATA[c.chart] = rows;
+            c.notes = rows.length;
+          }
+        });
+        pickChart(song, song.pick);
+      });
+
+      // "test play" in the creator asks for one run of the chart it is editing.
+      (function testRun() {
+        var raw = null;
+        try {
+          raw = sessionStorage.getItem('bias.testChart');
+          if (raw) sessionStorage.removeItem('bias.testChart');
+        } catch (e) { return; }
+        if (!raw) return;
+        var chart = null;
+        try { chart = JSON.parse(raw); } catch (e) { return; }
+        if (!chart || !chart.notes || !chart.notes.length) return;
+        CHART_DATA['test-chart'] = chart.notes;
+        var song = JSON.parse(JSON.stringify(SONGS[0]));
+        song.chart = 'test-chart';
+        song.stars = chart.stars >= 3 ? 3 : 2;
+        song.notes = chart.notes.length;
+        enter();
+        setTimeout(function () { startGame(song); }, 420);
+      })();
+
+      // Hook for the game code: report how a round went in percent terms.
+      window.BIAS = {
+        reportRound: function (correct, total) {
+          if (!total) return;
+          var pct = Math.max(0, Math.min(100, (correct / total) * 100));
+          stats.rounds += 1;
+          stats.last = pct;
+          stats.best = Math.max(stats.best, pct);
+          write(KEY_STATS, stats);
+
+          var name = user || 'player';
+          var entry = null;
+          for (var i = 0; i < scores.length; i++) {
+            if (scores[i].name === name) entry = scores[i];
+          }
+          if (entry) {
+            if (pct > entry.pct) { entry.pct = pct; entry.at = Date.now(); }
+          } else {
+            scores.push({ name: name, pct: pct, at: Date.now() });
+          }
+          write(KEY_SCORES, scores);
+
+          unlock('first');
+          if (pct >= 50) unlock('half');
+          if (pct >= 100) unlock('perfect');
+          if (stats.rounds >= 10) unlock('ten');
+          var top = ranked()[0];
+          if (top && top.name === name) unlock('leader');
+
+          renderLeaderboard();
+          return pct;
+        },
+        getUser: function () { return user; },
+        getStats: function () { return stats; }
+      };
+
+      gate.addEventListener('click', enter);
+      gate.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter' || e.key === ' ') enter();
+      });
+    })();
+  </script>
+</body>
+</html>

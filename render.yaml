@@ -1,0 +1,27 @@
+services:
+  # Single-page menu/game: plain HTML + CSS + JS, no build step.
+  - type: web
+    runtime: static
+    name: bias-rhythm-game
+    # No bundler, so nothing to build — publish the repo root.
+    buildCommand: ""
+    staticPublishPath: .
+    previews:
+      generation: automatic
+    headers:
+      # Art, fonts and (later) audio: cacheable for a week so repeat visits
+      # and repeat song plays don't spend outbound bandwidth.
+      - path: /assets/*
+        name: Cache-Control
+        value: public, max-age=604800
+      # Don't let a stale menu outlive a deploy.
+      - path: /*.html
+        name: Cache-Control
+        value: public, max-age=0, must-revalidate
+      # Static site hardening; cheap and harmless for a game page.
+      - path: /*
+        name: X-Content-Type-Options
+        value: nosniff
+      - path: /*
+        name: Referrer-Policy
+        value: no-referrer
