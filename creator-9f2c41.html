@@ -1482,6 +1482,24 @@
       return note;
     }
 
+    // A non-Latin keyboard reports a different e.key, so the physical key
+    // (e.code) is accepted as well and the chart keys keep working.
+    function laneForKey(e) {
+      var key = e.key && e.key.length === 1 ? e.key.toLowerCase() : (e.key || '');
+      if (key === ' ') return -1;
+      var lane = binds.indexOf(key);
+      if (lane !== -1) return lane;
+      var code = e.code ? String(e.code) : '';
+      if (!code) return -1;
+      for (var i = 0; i < 4; i++) {
+        var b = String(binds[i]).toLowerCase();
+        if (b === code.toLowerCase()) return i;
+        if (code.indexOf('Key') === 0 && b === code.slice(3).toLowerCase()) return i;
+        if (code.indexOf('Digit') === 0 && b === code.slice(5)) return i;
+      }
+      return -1;
+    }
+
     document.addEventListener('keydown', function (e) {
       var tag = (e.target.tagName || '').toLowerCase();
       if (tag === 'input' || tag === 'textarea') return;
@@ -1505,8 +1523,7 @@
 
       // Lane keys are checked before the arrows, so a chart key that happens
       // to be an arrow key still records instead of scrubbing.
-      var key = e.key.length === 1 ? e.key.toLowerCase() : e.key;
-      var lane = key !== ' ' ? binds.indexOf(key) : -1;
+      var lane = laneForKey(e);
       if (lane !== -1) {
         e.preventDefault();
         stampLane(lane);

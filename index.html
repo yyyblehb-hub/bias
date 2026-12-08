@@ -2583,11 +2583,30 @@
 
       document.getElementById('game-back').addEventListener('click', exitGame);
 
+      // The key the chart wants, or the physical key under it. A non-Latin
+      // keyboard reports a different e.key ("d" becomes a Cyrillic letter),
+      // but e.code still says KeyD, so the lanes keep working.
+      function laneFor(e) {
+        var key = e.key && e.key.length === 1 ? e.key.toLowerCase() : (e.key || '');
+        for (var i = 0; i < 4; i++) {
+          if (String(binds[i]).toLowerCase() === key) return i;
+        }
+        var code = e.code ? String(e.code) : '';
+        if (!code) return -1;
+        for (var j = 0; j < 4; j++) {
+          var b = String(binds[j]).toLowerCase();
+          if (b === code.toLowerCase()) return j;
+          if (code.indexOf('Key') === 0 && b === code.slice(3).toLowerCase()) return j;
+          if (code.indexOf('Digit') === 0 && b === code.slice(5)) return j;
+        }
+        return -1;
+      }
+
       document.addEventListener('keydown', function (e) {
         if (!run || run.finished) return;
         if (e.key === 'Escape') { exitGame(); return; }
         if (e.repeat) return;
-        var lane = binds.indexOf(e.key);
+        var lane = laneFor(e);
         if (lane === -1) return;
         e.preventDefault();
         setKeyHeld(lane, true);
@@ -2611,7 +2630,7 @@
       }
 
       document.addEventListener('keyup', function (e) {
-        var lane = binds.indexOf(e.key);
+        var lane = laneFor(e);
         if (lane === -1) return;
         setKeyHeld(lane, false);
         if (run && run.hold && run.hold.lane === lane && clockMs() < run.hold.end - 90) breakHold();
