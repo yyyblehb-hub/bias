@@ -1219,23 +1219,6 @@
     border-color: rgba(5, 5, 5, 0.8);
   }
 
-  .game.theme-verity .game-key { background: #050505; border-color: #ffd60a; }
-  .game.theme-verity .game-key span { color: #ffd60a; }
-  .game.theme-verity .game-key:nth-child(odd) { background: #ffd60a; border-color: #050505; }
-  .game.theme-verity .game-key:nth-child(odd) span { color: #050505; }
-
-  .game.theme-verity .game-key.pressed {
-    background: #050505;
-    border-color: #ffd60a;
-    box-shadow: 0 0 calc(16 * var(--u)) rgba(255, 214, 10, 0.55);
-  }
-  .game.theme-verity .game-key.pressed span { color: #ffd60a; }
-  .game.theme-verity .game-key:nth-child(odd).pressed {
-    background: #ffd60a;
-    border-color: #050505;
-  }
-  .game.theme-verity .game-key:nth-child(odd).pressed span { color: #050505; }
-
   .game-keys {
     position: absolute;
     left: 0;
@@ -2401,7 +2384,7 @@
       }
 
       // A copy of an older build reloads once, so nobody plays an old game.
-      var BUILD = 'r24';
+      var BUILD = 'r25';
 
       function checkBuild() {
         try {
