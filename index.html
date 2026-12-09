@@ -2076,10 +2076,44 @@
       var achDetailPanel = document.querySelector('.ach-detail');
       var selectedAch = null;
 
+      // The board lives on the relay, so every player sees one list. The copy
+      // in this browser is only the fallback for when the relay is down.
+      var SHARED = null;
+      var BOARD_URL = 'https://bias-relay.onrender.com/scores';
+
       function ranked() {
-        return scores.slice().sort(function (a, b) {
-          return (b.score || 0) - (a.score || 0) || b.pct - a.pct || a.at - b.at;
+        var list = SHARED && SHARED.length ? SHARED : scores;
+        return list.slice().sort(function (a, b) {
+          return (b.score || 0) - (a.score || 0) || (b.at || 0) - (a.at || 0);
         });
+      }
+
+      function readBoard(list) {
+        if (!Array.isArray(list)) return;
+        SHARED = list;
+        renderLeaderboard();
+      }
+
+      function loadBoard() {
+        try {
+          fetch(BOARD_URL, { cache: 'no-store' })
+            .then(function (r) { return r.json(); })
+            .then(readBoard)
+            .catch(function () {});
+        } catch (e) { /* the local copy still shows */ }
+      }
+
+      function sendScore(name, points, ceiling) {
+        try {
+          fetch(BOARD_URL, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ name: name, points: points, ceiling: ceiling })
+          })
+            .then(function (r) { return r.json(); })
+            .then(readBoard)
+            .catch(function () {});
+        } catch (e) { /* the local copy still shows */ }
       }
 
       // 1234567 -> 1,234,567
@@ -3161,8 +3195,11 @@
 
       document.getElementById('btn-leaderboard').addEventListener('click', function () {
         renderLeaderboard();
+        loadBoard();
         openOverlay(lbOverlay);
       });
+
+      loadBoard();
 
       document.getElementById('btn-achievements').addEventListener('click', function () {
         renderAchievements();
@@ -3478,6 +3515,7 @@
           }
           write(KEY_SCORES, scores);
 
+          sendScore(name, points, ceiling);
           renderLeaderboard();
           return pct;
         },

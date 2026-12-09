@@ -1,16 +1,32 @@
-// Tiny spectate relay: no dependencies, no accounts.
+// Tiny relay: no dependencies, no accounts.
 //
 //   POST /room/CODE          one JSON event, kept in memory and pushed out
 //   GET  /room/CODE/events   event stream (SSE) of everything in that room
+//   POST /scores             add one run to the shared leaderboard
+//   GET  /scores             the shared leaderboard, best first
 //
 // Rooms live in memory and are dropped two hours after the last use, so a
-// room code is only good for one session.
+// room code is only good for one session. The board lives in memory too, so it
+// starts again empty when the service restarts.
 const http = require('http');
 
 const PORT = process.env.PORT || 8787;
 const ROOM_TTL = 2 * 60 * 60 * 1000;
 const MAX_EVENTS = 4000;
 const rooms = new Map();
+const MAX_ROWS = 500;
+const board = new Map(); // name -> { name, score, max, at }
+
+function boardRows() {
+  return [...board.values()]
+    .sort((a, b) => b.score - a.score || a.name.localeCompare(b.name))
+    .slice(0, MAX_ROWS);
+}
+
+function clip(n) {
+  const v = Math.floor(Number(n) || 0);
+  return Math.max(0, Math.min(1e9, v));
+}
 
 function room(code) {
   let r = rooms.get(code);
@@ -44,6 +60,42 @@ const server = http.createServer((req, res) => {
   if (url.pathname === '/' || url.pathname === '/health') {
     res.writeHead(200, { 'Content-Type': 'text/plain' });
     return res.end('bias relay ok');
+  }
+
+  if (url.pathname === '/scores') {
+    if (req.method === 'GET') {
+      res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
+      return res.end(JSON.stringify(boardRows()));
+    }
+    if (req.method === 'POST') {
+      let body = '';
+      req.on('data', chunk => {
+        body += chunk;
+        if (body.length > 4000) req.destroy();
+      });
+      req.on('end', () => {
+        let data;
+        try {
+          data = JSON.parse(body);
+        } catch (e) {
+          res.writeHead(400, { 'Content-Type': 'text/plain' });
+          return res.end('bad json');
+        }
+        const name = String(data.name || '').trim().replace(/\s+/g, ' ').slice(0, 16);
+        if (!name) {
+          res.writeHead(400, { 'Content-Type': 'text/plain' });
+          return res.end('no name');
+        }
+        const entry = board.get(name) || { name, score: 0, max: 0, at: 0 };
+        entry.score += clip(data.points);
+        entry.max += clip(data.ceiling);
+        entry.at = Date.now();
+        board.set(name, entry);
+        res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
+        res.end(JSON.stringify(boardRows()));
+      });
+      return;
+    }
   }
 
   const m = url.pathname.match(/^\/room\/([A-Za-z0-9]{2,12})(\/events)?$/);
