@@ -2258,7 +2258,7 @@
       }
 
       // A copy of an older build reloads once, so nobody plays an old game.
-      var BUILD = 'r15';
+      var BUILD = 'r16';
 
       function checkBuild() {
         try {
@@ -2361,12 +2361,11 @@
           id: 'verity',
           name: "it's me, it's verity",
           artist: 'horror Skunx',
-          bpm: 0,
+          bpm: 126,
           length: '2:03',
           art: 'assets/verity.webp',
-          bg: 'assets/verity.webp',
-          audio: 'assets/verity.mp4',
-          video: 'assets/verity.mp4',
+          bg: 'assets/verity-bg.webp',
+          audio: 'assets/verity.mp3',
           charts: [
             { stars: 2, chart: 'verity-normal', notes: 0 }
           ]
@@ -2939,6 +2938,9 @@
         if (theme) { try { theme.pause(); } catch (e) {} }
 
         chartVideo.poster = song.bg || '';
+        if (!song.video) {
+          try { chartVideo.removeAttribute('src'); chartVideo.load(); } catch (e) {}
+        }
 
         if (!song.audio) { beginRun(song, CHART.fallback); return; }
 

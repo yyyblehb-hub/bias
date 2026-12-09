@@ -580,8 +580,8 @@
     // has to be buffered before a seek can land; preload "auto" does that.
     // Both songs live in the game; the picker swaps the clip and the chart id.
     var SONGS = [
-      { song: 'assets/bad-apple.mp3', chart: 'bad-apple-normal' },
-      { song: 'assets/verity.mp4', chart: 'verity-normal' }
+      { song: 'assets/bad-apple.mp3', chart: 'bad-apple-normal', bpm: 139 },
+      { song: 'assets/verity.mp3', chart: 'verity-normal', bpm: 126 }
     ];
     var songPick = 0;
 
@@ -1626,8 +1626,26 @@
       audio.src = SONGS[songPick].song;
       audio.preload = 'auto';
       try { audio.load(); } catch (err) {}
-      document.getElementById('new').click();
-      toast('song: ' + e.target.options[e.target.selectedIndex].text);
+      // The snap grid follows the tempo of the picked song, so notes land on
+      // the beat and never drift.
+      BPM = SONGS[songPick].bpm;
+      BEAT = 60000 / BPM;
+      // A blank chart for the new song, without the "are you sure" question.
+      state.id = null;
+      state.name = 'untitled';
+      state.stars = 2;
+      state.notes = [];
+      state.sel = [];
+      state.undo.length = 0;
+      state.redo.length = 0;
+      noteEls = {};
+      grid.querySelectorAll('.cn').forEach(function (el) { el.remove(); });
+      nameInput.value = state.name;
+      starsSel.value = '2';
+      refreshMeta();
+      autosave();
+      draw();
+      toast('song: ' + e.target.options[e.target.selectedIndex].text + ' · ' + BPM + ' BPM');
     });
 
     document.getElementById('new').addEventListener('click', function () {
