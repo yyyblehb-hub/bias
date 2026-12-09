@@ -475,6 +475,12 @@
 <body>
 <header>
   <span class="mark">bias <b>· chart creator</b></span>
+  <label class="field">song
+    <select id="song">
+      <option value="0" selected>Bad Apple!!</option>
+      <option value="1">it's me, it's verity</option>
+    </select>
+  </label>
   <button class="btn" id="play" type="button">play</button>
   <button class="btn rec" id="rec" type="button" aria-pressed="true" title="keys place notes live while the song plays">rec on</button>
   <span class="clock" id="clock">0:00.000 / 0:00.000</span>
@@ -572,7 +578,14 @@
 
     // The file is a plain asset with no byte-range support, so the whole clip
     // has to be buffered before a seek can land; preload "auto" does that.
-    var audio = new Audio('assets/bad-apple.mp3');
+    // Both songs live in the game; the picker swaps the clip and the chart id.
+    var SONGS = [
+      { song: 'assets/bad-apple.mp3', chart: 'bad-apple-normal' },
+      { song: 'assets/verity.mp4', chart: 'verity-normal' }
+    ];
+    var songPick = 0;
+
+    var audio = new Audio(SONGS[0].song);
     audio.preload = 'auto';
 
     var binds = ['d', 'f', 'j', 'k'];
@@ -1195,15 +1208,14 @@
     // ------------------------------------------------------------ game bridge
     function applyToGame() {
       if (!state.notes.length) { toast('nothing to send'); return; }
-      var id = state.stars >= 3 ? 'bad-apple-hard' : 'bad-apple-normal';
+      var id = SONGS[songPick].chart;
       try { localStorage.setItem(OVERRIDE + id, JSON.stringify(rowsOut())); } catch (e) { return; }
-      toast('game now plays this as ' + (state.stars >= 3 ? '3 stars' : '2 stars'));
+      toast('game now plays this as the chart of ' + document.getElementById('song').options[songPick].text);
     }
 
     function resetGame() {
       try {
-        localStorage.removeItem(OVERRIDE + 'bad-apple-normal');
-        localStorage.removeItem(OVERRIDE + 'bad-apple-hard');
+        for (var i = 0; i < SONGS.length; i++) localStorage.removeItem(OVERRIDE + SONGS[i].chart);
       } catch (e) {}
       toast('game charts back to stock');
     }
@@ -1606,6 +1618,16 @@
       refreshMeta();
       autosave();
       toast('loaded ' + notes.length + ' notes');
+    });
+
+    document.getElementById('song').addEventListener('change', function (e) {
+      songPick = Math.min(SONGS.length - 1, Math.max(0, parseInt(e.target.value, 10) || 0));
+      try { audio.pause(); } catch (err) {}
+      audio.src = SONGS[songPick].song;
+      audio.preload = 'auto';
+      try { audio.load(); } catch (err) {}
+      document.getElementById('new').click();
+      toast('song: ' + e.target.options[e.target.selectedIndex].text);
     });
 
     document.getElementById('new').addEventListener('click', function () {
