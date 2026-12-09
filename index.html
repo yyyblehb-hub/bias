@@ -2284,15 +2284,17 @@
       var HIT_WINDOW = JUDGE[JUDGE.length - 2].window;
       var JUDGE_NAMES = JUDGE.map(function (j) { return j.name; });
 
-      // 1 star is slow and forgiving, 9 stars is fast, tight and punishing.
+      // 1 star is slow and forgiving, 9 stars is fast and tight. Health works
+      // the same at every star: the level changes the chart and the speed, not
+      // what a miss costs.
       function starTuning(star) {
         var t = (star - 1) / 8;
         return {
           approach: Math.round(1250 - 640 * t),
           windowScale: 1.6 - 1.05 * t,
           scoreScale: star,
-          penaltyScale: 0.8 + 0.55 * t,
-          healScale: 1 - 0.35 * t
+          penaltyScale: 1,
+          healScale: 1
         };
       }
 
