@@ -2152,19 +2152,63 @@
         });
       }
 
+      var KEY_BOARD = 'bias.board';
+
+      // The relay forgets the board when it restarts, so every browser keeps a
+      // copy and puts back the rows the relay lost.
+      function mergeBoard(list) {
+        var byName = {};
+        function add(e) {
+          if (!e || !e.name) return;
+          var cur = byName[e.name];
+          if (!cur || (e.score || 0) > (cur.score || 0)) {
+            byName[e.name] = { name: e.name, score: e.score || 0, max: e.max || 0, at: e.at || 0 };
+          }
+        }
+        var cached = read(KEY_BOARD, []);
+        var i;
+        for (i = 0; i < cached.length; i++) add(cached[i]);
+        for (i = 0; i < list.length; i++) add(list[i]);
+        var out = [];
+        for (var key in byName) {
+          if (Object.prototype.hasOwnProperty.call(byName, key)) out.push(byName[key]);
+        }
+        out.sort(function (a, b) { return (b.score || 0) - (a.score || 0); });
+        write(KEY_BOARD, out);
+        return out;
+      }
+
+      function putBack(rows) {
+        try {
+          fetch(BOARD_URL, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ restore: rows.slice(0, 100) })
+          }).catch(function () {});
+        } catch (e) {}
+      }
+
       function readBoard(list) {
         if (!Array.isArray(list)) return;
-        SHARED = list;
+        var seen = {};
+        var i;
+        for (i = 0; i < list.length; i++) if (list[i] && list[i].name) seen[list[i].name] = 1;
+        SHARED = mergeBoard(list);
+        var gone = [];
+        for (i = 0; i < SHARED.length; i++) {
+          if (!seen[SHARED[i].name]) gone.push(SHARED[i]);
+        }
+        if (gone.length) putBack(gone);
         var note = document.getElementById('lb-note');
         if (note) {
-          note.textContent = 'shared board — ' + list.length +
-            (list.length === 1 ? ' player' : ' players');
+          note.textContent = 'shared board — ' + SHARED.length +
+            (SHARED.length === 1 ? ' player' : ' players');
         }
         renderLeaderboard();
       }
 
       // A copy of an older build reloads once, so nobody plays an old game.
-      var BUILD = 'r8';
+      var BUILD = 'r9';
 
       function checkBuild() {
         try {

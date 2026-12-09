@@ -87,6 +87,22 @@ const server = http.createServer((req, res) => {
           res.writeHead(400, { 'Content-Type': 'text/plain' });
           return res.end('bad json');
         }
+        if (Array.isArray(data.restore)) {
+          // A browser puts back rows it remembers after a restart. The best
+          // value wins, so nothing is counted twice.
+          for (const row of data.restore.slice(0, 100)) {
+            if (!row) continue;
+            const who = String(row.name || '').trim().replace(/\s+/g, ' ').slice(0, 16);
+            if (!who) continue;
+            const kept = board.get(who) || { name: who, score: 0, max: 0, at: 0 };
+            kept.score = Math.max(kept.score, clip(row.score));
+            kept.max = Math.max(kept.max, clip(row.max));
+            kept.at = Math.max(kept.at, clip(row.at));
+            board.set(who, kept);
+          }
+          res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
+          return res.end(JSON.stringify(boardRows()));
+        }
         const name = String(data.name || '').trim().replace(/\s+/g, ' ').slice(0, 16);
         if (!name) {
           res.writeHead(400, { 'Content-Type': 'text/plain' });
