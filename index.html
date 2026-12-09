@@ -1196,10 +1196,9 @@
 
   .mouse-title {
     position: absolute;
-    top: 3%;
-    left: 0;
-    right: 0;
-    text-align: center;
+    top: 12px;
+    left: 24px;
+    text-align: left;
     color: #9db7c6;
     font-size: clamp(10px, 0.8vw, 12px);
     letter-spacing: 0.3em;
@@ -1235,7 +1234,7 @@
   }
 
   .mouse-btn.left { left: 3%; }
-  .mouse-btn.right { right: 3%; }
+  .mouse-btn.right { left: 54%; }
 
   .game-keys { transition: opacity 180ms ease; }
   .game.mouse-mode .game-keys { opacity: 0; }
@@ -2227,7 +2226,7 @@
       }
 
       // A copy of an older build reloads once, so nobody plays an old game.
-      var BUILD = 'r10';
+      var BUILD = 'r11';
 
       function checkBuild() {
         try {
@@ -2696,6 +2695,19 @@
         if (gameEl) gameEl.classList.remove('mouse-mode');
         if (mouseLeftEl) mouseLeftEl.classList.remove('hit');
         if (mouseRightEl) mouseRightEl.classList.remove('hit');
+        if (gameKeys) gameKeys.style.opacity = '';
+      }
+
+      // The buttons sit over the two halves of the real lane area, so a button
+      // is always over the notes it plays.
+      function soloPlace() {
+        if (!gameLanes || !mouseLeftEl || !mouseRightEl) return;
+        var box = gameLanes.getBoundingClientRect();
+        var half = box.width / 2;
+        mouseLeftEl.style.left = box.left + 'px';
+        mouseLeftEl.style.width = half + 'px';
+        mouseRightEl.style.left = (box.left + half) + 'px';
+        mouseRightEl.style.width = half + 'px';
       }
 
       function soloFlash(el) {
@@ -2709,10 +2721,12 @@
         var active = now >= SOLO.from && now < SOLO.to;
         if (active === soloOn) return;
         soloOn = active;
+        if (active) soloPlace();
         if (gameEl) {
           if (active) gameEl.classList.add('mouse-mode');
           else gameEl.classList.remove('mouse-mode');
         }
+        if (gameKeys) gameKeys.style.opacity = active ? '0' : '';
         if (!active) {
           if (mouseLeftEl) mouseLeftEl.classList.remove('hit');
           if (mouseRightEl) mouseRightEl.classList.remove('hit');
