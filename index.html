@@ -1723,6 +1723,15 @@
   .j-bad { color: #b08458; }
   .j-miss { color: #a05555; }
 
+  /* The running combo sits under the four judgements, in full white. */
+  .j-combo {
+    margin-top: 6px;
+    padding-top: 6px;
+    border-top: 1px solid rgba(255, 255, 255, 0.14);
+    color: #f2f2f2;
+    font-weight: 700;
+  }
+
   .game-count {
     position: absolute;
     z-index: 4;
@@ -2093,6 +2102,7 @@
       <li class="j-great">great <b id="j-great">0</b></li>
       <li class="j-bad">bad <b id="j-bad">0</b></li>
       <li class="j-miss">miss <b id="j-miss">0</b></li>
+      <li class="j-combo" id="j-combo-row">combo <b id="j-combo">0</b></li>
     </ul>
     <div class="game-count" id="game-count">GO!</div>
     <div class="judge-pop" id="judge-pop"></div>
@@ -2380,7 +2390,7 @@
       }
 
       // A copy of an older build reloads once, so nobody plays an old game.
-      var BUILD = 'r22';
+      var BUILD = 'r23';
 
       function checkBuild() {
         try {
@@ -2840,6 +2850,7 @@
       var gameTimeEl = document.getElementById('game-time');
       var gameAccEl = document.getElementById('game-acc');
       var gameScoreEl = document.getElementById('game-score');
+      var comboEl = document.getElementById('j-combo');
       var gameKeys = document.getElementById('game-keys');
       var gameCount = document.getElementById('game-count');
       var gameResult = document.getElementById('game-result');
@@ -2895,6 +2906,7 @@
         Object.keys(judgeCounters).forEach(function (k) {
           judgeCounters[k].textContent = String(run.counts[k]);
         });
+        if (comboEl) comboEl.textContent = String(run.combo);
       }
 
       function judgeNote(note, j) {
