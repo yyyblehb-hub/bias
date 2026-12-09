@@ -1216,11 +1216,23 @@
     100% { transform: scale(1); }
   }
 
-  .spec-hint {
-    margin-bottom: 14px;
-    color: #b9b6b0;
-    font-size: clamp(12px, 0.95vw, 15px);
-    text-align: center;
+  .spec-head-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    margin-bottom: 16px;
+  }
+
+  .spec-head-row h2 {
+    margin-bottom: 0;
+  }
+
+  .spec-head-row .close-btn {
+    width: 38px;
+    padding: 0;
+    font-size: 20px;
+    line-height: 1;
   }
 
   .spec-code {
@@ -1712,8 +1724,10 @@
 
   <div class="overlay" id="spec-overlay">
     <div class="card">
-      <h2>Spectate</h2>
-      <p class="spec-hint">Create a room and send the code to a friend. Or type a friend's code to watch.</p>
+      <div class="spec-head-row">
+        <h2>Spectate</h2>
+        <button type="button" class="close-btn" data-close aria-label="Close">×</button>
+      </div>
       <button type="button" class="ghost" id="spec-create">Create a room</button>
       <div class="spec-code" id="spec-code">----</div>
       <form class="field" id="spec-form">
@@ -3217,7 +3231,7 @@
         spec.host = true;
         spec.on = true;
         specCodeEl.textContent = spec.code;
-        specStateEl.textContent = 'room open — send this code to your friend';
+        specStateEl.textContent = '';
       });
 
       document.getElementById('spec-form').addEventListener('submit', function (e) {
