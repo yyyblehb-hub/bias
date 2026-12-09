@@ -2385,7 +2385,7 @@
       }
 
       // A copy of an older build reloads once, so nobody plays an old game.
-      var BUILD = 'r28';
+      var BUILD = 'r29';
 
       function checkBuild() {
         try {
@@ -2591,7 +2591,7 @@
         {
           id: 'pancake',
           name: 'Pancake town [CAMEO]',
-          artist: 'CAMEO',
+          artist: '',
           bpm: 100,
           length: '0:10',
           art: 'assets/pancake.webp?v=2',
@@ -2656,7 +2656,7 @@
         infoTitle.textContent = 'Song info';
 
         songInfo.appendChild(title);
-        songInfo.appendChild(by);
+        if (song.artist) songInfo.appendChild(by);
         songInfo.appendChild(infoTitle);
         if (song.bpm) songInfo.appendChild(infoLine('BPM', String(song.bpm)));
         songInfo.appendChild(infoLine('Length', song.length));
@@ -2737,7 +2737,7 @@
 
           var name = document.createElement('span');
           name.className = 'song-row-name';
-          name.textContent = song.name + ' - ' + song.artist;
+          name.textContent = song.artist ? song.name + ' - ' + song.artist : song.name;
 
           // One tiny button per chart: the chosen rating sits on a dark plate.
           var diff = document.createElement('span');
