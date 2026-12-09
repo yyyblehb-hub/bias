@@ -2160,6 +2160,26 @@
         renderLeaderboard();
       }
 
+      // A copy of an older build reloads once, so nobody plays an old game.
+      var BUILD = 'r7';
+
+      function checkBuild() {
+        try {
+          fetch('version.txt?t=' + Date.now(), { cache: 'no-store' })
+            .then(function (r) { return r.text(); })
+            .then(function (v) {
+              v = v.trim();
+              if (v && v !== BUILD && !sessionStorage.getItem('bias.moved')) {
+                sessionStorage.setItem('bias.moved', '1');
+                location.reload();
+              }
+            })
+            .catch(function () {});
+        } catch (e) {}
+      }
+
+      setTimeout(checkBuild, 1200);
+
       function boardDown() {
         var note = document.getElementById('lb-note');
         if (note) note.textContent = 'this browser only — the board did not answer';
@@ -2991,6 +3011,14 @@
 
       function exitGame() {
         cancelAnimationFrame(runFrame);
+        // Left mid-level? The part that was played still goes to the board.
+        if (run && !run.finished) {
+          var done = Math.min(1, run.judged / (run.notes.length || 1));
+          var points = Math.max(0, Math.round(run.score * done));
+          if (points > 0) {
+            sendScore(user || 'player', points, Math.round(run.notes.length * 1000 * run.tune.scoreScale));
+          }
+        }
         if (run) run.finished = true;
         specSend({ t: 'stop' });
         gameEl.classList.remove('on');
