@@ -2025,8 +2025,6 @@
       // How far along an achievement is right now (0..target).
       function achProgress(a) {
         if (a.id === 'named') return user ? 1 : 0;
-        if (a.id === 'ten') return Math.min(stats.rounds, 10);
-        if (a.id === 'first') return Math.min(stats.rounds, 1);
         return unlocked.indexOf(a.id) !== -1 ? 1 : 0;
       }
 
@@ -2917,11 +2915,11 @@
         for (var i = 0; i < ACHIEVEMENTS.length; i++) {
           if (ACHIEVEMENTS[i].id === id) return ACHIEVEMENTS[i];
         }
-        return ACHIEVEMENTS[0];
+        return null;
       }
 
       function renderAchDetail() {
-        var a = achById(selectedAch);
+        var a = achById(selectedAch) || ACHIEVEMENTS[0];
         if (!a) return;
         var got = unlocked.indexOf(a.id) !== -1;
         var have = achProgress(a);
@@ -3433,13 +3431,6 @@
             scores.push({ name: name, score: points, max: ceiling, pct: pct, at: Date.now() });
           }
           write(KEY_SCORES, scores);
-
-          unlock('first');
-          if (pct >= 50) unlock('half');
-          if (pct >= 100) unlock('perfect');
-          if (stats.rounds >= 10) unlock('ten');
-          var top = ranked()[0];
-          if (top && top.name === name) unlock('leader');
 
           renderLeaderboard();
           return pct;
