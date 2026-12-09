@@ -2711,7 +2711,9 @@
         // the whole chart, so a clean clear keeps every point.
         var totalNotes = run.notes.length || 1;
         var completion = cleared ? 1 : Math.min(1, run.judged / totalNotes);
-        var finalScore = Math.max(0, Math.round(run.score * completion));
+        // Every clear also pays a flat award: 1,000 points per star.
+        var clearAward = cleared ? Math.round(1000 * run.tune.scoreScale) : 0;
+        var finalScore = Math.max(0, Math.round(run.score * completion)) + clearAward;
         specSend({ t: 'end', score: finalScore, acc: acc, counts: run.counts, maxCombo: run.maxCombo, cleared: !!cleared });
         if (run.media) { try { run.media.pause(); } catch (e) {} }
         if (run.videoEl) { try { run.videoEl.pause(); } catch (e) {} }
@@ -2736,6 +2738,8 @@
             '<div class="result-acc-value">' + acc.toFixed(2) + '%</div>' +
             '<div class="result-acc-label">completion</div>' +
             '<div class="result-acc-value">' + (completion * 100).toFixed(0) + '%</div>' +
+            '<div class="result-acc-label">clear award</div>' +
+            '<div class="result-acc-value">' + (clearAward ? '+' + commas(clearAward) : '0') + '</div>' +
             '<div class="result-tiers">' + tiers + '</div>' +
             '<div class="result-combo">max combo<b>' + run.maxCombo + '</b></div>' +
             '<div class="result-actions">' +
@@ -2746,7 +2750,7 @@
         gameResult.classList.add('show');
         document.getElementById('result-retry').addEventListener('click', function () { startGame(song); });
         document.getElementById('result-continue').addEventListener('click', exitGame);
-        window.BIAS.reportRound(acc, 100, finalScore, Math.round(run.notes.length * 1000 * run.tune.scoreScale));
+        window.BIAS.reportRound(acc, 100, finalScore, Math.round(run.notes.length * 1000 * run.tune.scoreScale) + clearAward);
       }
 
       function exitGame() {
