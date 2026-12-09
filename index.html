@@ -1199,13 +1199,13 @@
      field of its background. Lanes take the two colours in turn. */
   .game.theme-verity .note {
     background: #ffd60a;
-    border-color: #ffd60a;
+    border-color: #050505;
     box-shadow: none;
   }
 
   .game.theme-verity .lane:nth-child(even) .note {
     background: #050505;
-    border-color: #050505;
+    border-color: #ffd60a;
     box-shadow: none;
   }
 
@@ -1219,11 +1219,22 @@
     border-color: rgba(5, 5, 5, 0.8);
   }
 
-  .game.theme-verity .game-key { border-color: #c1121f; }
-  .game.theme-verity .game-key:nth-child(odd) { border-color: #ffd60a; }
+  .game.theme-verity .game-key { background: #050505; border-color: #ffd60a; }
   .game.theme-verity .game-key span { color: #ffd60a; }
-  .game.theme-verity .game-key.pressed { background: #ffd60a; border-color: #ffd60a; }
-  .game.theme-verity .game-key.pressed span { color: #c1121f; }
+  .game.theme-verity .game-key:nth-child(odd) { background: #ffd60a; border-color: #050505; }
+  .game.theme-verity .game-key:nth-child(odd) span { color: #050505; }
+
+  .game.theme-verity .game-key.pressed {
+    background: #050505;
+    border-color: #ffd60a;
+    box-shadow: 0 0 calc(16 * var(--u)) rgba(255, 214, 10, 0.55);
+  }
+  .game.theme-verity .game-key.pressed span { color: #ffd60a; }
+  .game.theme-verity .game-key:nth-child(odd).pressed {
+    background: #ffd60a;
+    border-color: #050505;
+  }
+  .game.theme-verity .game-key:nth-child(odd).pressed span { color: #050505; }
 
   .game-keys {
     position: absolute;
@@ -2390,7 +2401,7 @@
       }
 
       // A copy of an older build reloads once, so nobody plays an old game.
-      var BUILD = 'r23';
+      var BUILD = 'r24';
 
       function checkBuild() {
         try {
