@@ -2146,7 +2146,7 @@
       var BOARD_URL = 'https://bias-relay.onrender.com/scores';
 
       function ranked() {
-        var list = SHARED && SHARED.length ? SHARED : scores;
+        var list = SHARED !== null ? SHARED : scores;
         return list.slice().sort(function (a, b) {
           return (b.score || 0) - (a.score || 0) || (b.at || 0) - (a.at || 0);
         });
@@ -2156,12 +2156,15 @@
         if (!Array.isArray(list)) return;
         SHARED = list;
         var note = document.getElementById('lb-note');
-        if (note) note.textContent = 'shared board';
+        if (note) {
+          note.textContent = 'shared board — ' + list.length +
+            (list.length === 1 ? ' player' : ' players');
+        }
         renderLeaderboard();
       }
 
       // A copy of an older build reloads once, so nobody plays an old game.
-      var BUILD = 'r7';
+      var BUILD = 'r8';
 
       function checkBuild() {
         try {
@@ -3305,6 +3308,9 @@
       });
 
       loadBoard();
+      setInterval(function () {
+        if (lbOverlay.classList.contains('open')) loadBoard();
+      }, 4000);
 
       document.getElementById('btn-achievements').addEventListener('click', function () {
         renderAchievements();
