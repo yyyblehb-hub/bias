@@ -4,10 +4,13 @@
 //   GET  /room/CODE/events   event stream (SSE) of everything in that room
 //   POST /scores             add one run to the shared leaderboard
 //   GET  /scores             the shared leaderboard, best first
+//   POST /claim              take a name, once
+//   POST /runs               one cleared run, for a song's accuracy board
+//   GET  /runs?song=ID       that song's best 50 by accuracy
 //
 // Rooms live in memory and are dropped two hours after the last use, so a
-// room code is only good for one session. The board lives in memory too, so it
-// starts again empty when the service restarts.
+// room code is only good for one session. The boards live in memory too, so
+// they start again empty when the service restarts.
 const http = require('http');
 
 const PORT = process.env.PORT || 8787;
@@ -15,17 +18,65 @@ const ROOM_TTL = 2 * 60 * 60 * 1000;
 const MAX_EVENTS = 4000;
 const rooms = new Map();
 const MAX_ROWS = 500;
+const MAX_RUNS = 50;
+
+// The owner plays for fun: the name never takes a place on a board.
+const OWNER = 'sernik';
+// Names that only ever came from test runs.
+const BLOCKED = new Set(['me', 'bot', 'tester']);
+
 const board = new Map(); // name -> { name, score, max, at }
+const owners = new Map(); // name -> browser id that took it
+const runs = new Map(); // song + '\n' + name -> { name, song, acc, score, at }
 
 function boardRows() {
   return [...board.values()]
+    .filter(row => row.name.toLowerCase() !== OWNER)
     .sort((a, b) => b.score - a.score || a.name.localeCompare(b.name))
     .slice(0, MAX_ROWS);
+}
+
+function runRows(song) {
+  const out = [];
+  for (const row of runs.values()) {
+    if (row.song !== song) continue;
+    if (row.name.toLowerCase() === OWNER) continue;
+    out.push(row);
+  }
+  out.sort((a, b) => b.acc - a.acc || b.score - a.score || a.name.localeCompare(b.name));
+  return out.slice(0, MAX_RUNS);
+}
+
+function ownerRun(song) {
+  for (const row of runs.values()) {
+    if (row.song === song && row.name.toLowerCase() === OWNER) return row;
+  }
+  return null;
 }
 
 function clip(n) {
   const v = Math.floor(Number(n) || 0);
   return Math.max(0, Math.min(1e9, v));
+}
+
+function cleanName(v) {
+  return String(v || '').trim().replace(/\s+/g, ' ').slice(0, 16);
+}
+
+function cleanSong(v) {
+  return String(v || '').trim().toLowerCase().replace(/[^a-z0-9-]/g, '').slice(0, 32);
+}
+
+function json(res, code, body) {
+  res.writeHead(code, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
+  res.end(JSON.stringify(body));
+}
+
+// A name belongs to one browser. The first one to claim it keeps it.
+function nameFree(name, uid) {
+  const held = owners.get(name);
+  if (!held) return true;
+  return !!uid && held === uid;
 }
 
 function room(code) {
@@ -48,6 +99,24 @@ function line(ev) {
   return 'id: ' + ev.n + '\ndata: ' + JSON.stringify(ev) + '\n\n';
 }
 
+function body(req, res, limit, done) {
+  let raw = '';
+  req.on('data', chunk => {
+    raw += chunk;
+    if (raw.length > limit) req.destroy();
+  });
+  req.on('end', () => {
+    let data;
+    try {
+      data = JSON.parse(raw);
+    } catch (e) {
+      res.writeHead(400, { 'Content-Type': 'text/plain' });
+      return res.end('bad json');
+    }
+    done(data);
+  });
+}
+
 const server = http.createServer((req, res) => {
   cors(res);
   const url = new URL(req.url, 'http://relay');
@@ -64,59 +133,79 @@ const server = http.createServer((req, res) => {
 
   if (url.pathname === '/scores/reset' && req.method === 'POST') {
     board.clear();
-    res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
-    return res.end('[]');
+    runs.clear();
+    return json(res, 200, []);
+  }
+
+  // Take a name. One name, one player.
+  if (url.pathname === '/claim' && req.method === 'POST') {
+    return body(req, res, 2000, data => {
+      const name = cleanName(data.name);
+      const uid = String(data.uid || '').slice(0, 40);
+      if (!name) return json(res, 400, { ok: false, reason: 'empty' });
+      if (BLOCKED.has(name.toLowerCase())) return json(res, 409, { ok: false, reason: 'reserved' });
+      if (!uid) return json(res, 400, { ok: false, reason: 'no id' });
+      if (!nameFree(name, uid)) return json(res, 409, { ok: false, reason: 'taken' });
+      owners.set(name, uid);
+      return json(res, 200, { ok: true, name });
+    });
+  }
+
+  if (url.pathname === '/runs') {
+    if (req.method === 'GET') {
+      const song = cleanSong(url.searchParams.get('song'));
+      return json(res, 200, { rows: runRows(song), owner: ownerRun(song) });
+    }
+    if (req.method === 'POST') {
+      return body(req, res, 4000, data => {
+        const name = cleanName(data.name);
+        const song = cleanSong(data.song);
+        const uid = String(data.uid || '').slice(0, 40);
+        if (!name || !song) return json(res, 400, { ok: false, reason: 'empty' });
+        if (BLOCKED.has(name.toLowerCase())) return json(res, 409, { ok: false, reason: 'reserved' });
+        if (!nameFree(name, uid)) return json(res, 409, { ok: false, reason: 'taken' });
+        const acc = Math.max(0, Math.min(100, Number(data.acc) || 0));
+        const key = song + '\n' + name;
+        const kept = runs.get(key);
+        if (!kept || acc > kept.acc || (acc === kept.acc && clip(data.score) > kept.score)) {
+          runs.set(key, { name, song, acc, score: clip(data.score), at: Date.now() });
+        }
+        return json(res, 200, { ok: true, rows: runRows(song), owner: ownerRun(song) });
+      });
+    }
   }
 
   if (url.pathname === '/scores') {
-    if (req.method === 'GET') {
-      res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
-      return res.end(JSON.stringify(boardRows()));
-    }
+    if (req.method === 'GET') return json(res, 200, boardRows());
     if (req.method === 'POST') {
-      let body = '';
-      req.on('data', chunk => {
-        body += chunk;
-        if (body.length > 4000) req.destroy();
-      });
-      req.on('end', () => {
-        let data;
-        try {
-          data = JSON.parse(body);
-        } catch (e) {
-          res.writeHead(400, { 'Content-Type': 'text/plain' });
-          return res.end('bad json');
-        }
+      return body(req, res, 4000, data => {
         if (Array.isArray(data.restore)) {
           // A browser puts back rows it remembers after a restart. The best
           // value wins, so nothing is counted twice.
           for (const row of data.restore.slice(0, 100)) {
             if (!row) continue;
-            const who = String(row.name || '').trim().replace(/\s+/g, ' ').slice(0, 16);
-            if (!who) continue;
+            const who = cleanName(row.name);
+            if (!who || BLOCKED.has(who.toLowerCase())) continue;
             const kept = board.get(who) || { name: who, score: 0, max: 0, at: 0 };
             kept.score = Math.max(kept.score, clip(row.score));
             kept.max = Math.max(kept.max, clip(row.max));
             kept.at = Math.max(kept.at, Math.max(0, Math.min(1e15, Math.floor(Number(row.at) || 0))));
             board.set(who, kept);
           }
-          res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
-          return res.end(JSON.stringify(boardRows()));
+          return json(res, 200, boardRows());
         }
-        const name = String(data.name || '').trim().replace(/\s+/g, ' ').slice(0, 16);
-        if (!name) {
-          res.writeHead(400, { 'Content-Type': 'text/plain' });
-          return res.end('no name');
-        }
+        const name = cleanName(data.name);
+        const uid = String(data.uid || '').slice(0, 40);
+        if (!name) return json(res, 400, { ok: false, reason: 'empty' });
+        if (BLOCKED.has(name.toLowerCase())) return json(res, 409, { ok: false, reason: 'reserved' });
+        if (!nameFree(name, uid)) return json(res, 409, { ok: false, reason: 'taken' });
         const entry = board.get(name) || { name, score: 0, max: 0, at: 0 };
         entry.score += clip(data.points);
         entry.max += clip(data.ceiling);
         entry.at = Date.now();
         board.set(name, entry);
-        res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
-        res.end(JSON.stringify(boardRows()));
+        return json(res, 200, boardRows());
       });
-      return;
     }
   }
 
@@ -129,19 +218,7 @@ const server = http.createServer((req, res) => {
   const r = room(code);
 
   if (req.method === 'POST' && !m[2]) {
-    let body = '';
-    req.on('data', chunk => {
-      body += chunk;
-      if (body.length > 20000) req.destroy();
-    });
-    req.on('end', () => {
-      let data;
-      try {
-        data = JSON.parse(body);
-      } catch (e) {
-        res.writeHead(400, { 'Content-Type': 'text/plain' });
-        return res.end('bad json');
-      }
+    return body(req, res, 20000, data => {
       const ev = { n: r.events.length ? r.events[r.events.length - 1].n + 1 : 1, d: data };
       r.events.push(ev);
       if (r.events.length > MAX_EVENTS) r.events.splice(0, r.events.length - MAX_EVENTS);
@@ -152,7 +229,6 @@ const server = http.createServer((req, res) => {
       res.writeHead(204);
       res.end();
     });
-    return;
   }
 
   if (req.method === 'GET' && m[2]) {

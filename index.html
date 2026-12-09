@@ -771,7 +771,7 @@
      grows) is what fills it with that song's details. */
   .song-body {
     display: grid;
-    grid-template-columns: 302px minmax(0, 1fr);
+    grid-template-columns: 302px minmax(0, 1fr) 268px;
     column-gap: 12px;
     flex: 1;
     min-height: 0;
@@ -788,6 +788,60 @@
     border: 1px solid #1f1f1f;
     border-radius: 9px;
     box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.028);
+  }
+
+  /* The song's own board: its best 50 clears by accuracy, on the right. */
+  .song-board {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 0;
+    padding: 14px;
+    overflow-y: auto;
+    background: #050505;
+    border: 1px solid #1f1f1f;
+    border-radius: 9px;
+    opacity: 0;
+    transform: translateX(10px);
+    transition: opacity 220ms ease, transform 220ms ease;
+  }
+
+  .song-body.sel .song-board { opacity: 1; transform: none; }
+
+  .song-board .set-title { margin: 0 0 6px; }
+
+  .sb-row {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 3px 0;
+    border-bottom: 1px solid #141414;
+    font-size: clamp(11px, 0.82vw, 13px);
+    color: #d8d8d8;
+  }
+
+  .sb-row .who { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .sb-row .val { color: #f2f2f2; font-variant-numeric: tabular-nums; }
+  .sb-row.me .who { color: #ffd60a; }
+  .sb-empty { font-size: clamp(11px, 0.82vw, 13px); color: #6f6f6f; }
+
+  .sb-owner {
+    margin-top: 8px;
+    padding-top: 8px;
+    border-top: 1px solid #1f1f1f;
+    font-size: clamp(11px, 0.82vw, 13px);
+    color: #8a8a8a;
+  }
+
+  .sb-owner b { color: #f2f2f2; font-weight: 500; }
+  .sb-owner .tag { color: #ffd60a; }
+
+  .name-error {
+    min-height: 1.2em;
+    margin-top: 8px;
+    font-size: 12px;
+    color: #c1121f;
   }
 
   .song-info h3 {
@@ -1145,14 +1199,14 @@
      field of its background. Lanes take the two colours in turn. */
   .game.theme-verity .note {
     background: #ffd60a;
-    border-color: #c1121f;
-    box-shadow: 0 0 calc(18 * var(--u)) rgba(193, 18, 31, 0.4);
+    border-color: #ffd60a;
+    box-shadow: none;
   }
 
   .game.theme-verity .lane:nth-child(even) .note {
-    background: #c1121f;
-    border-color: #ffd60a;
-    box-shadow: 0 0 calc(18 * var(--u)) rgba(255, 214, 10, 0.35);
+    background: #050505;
+    border-color: #050505;
+    box-shadow: none;
   }
 
   .game.theme-verity .hold {
@@ -1161,8 +1215,8 @@
   }
 
   .game.theme-verity .lane:nth-child(even) .hold {
-    background: rgba(193, 18, 31, 0.34);
-    border-color: rgba(193, 18, 31, 0.8);
+    background: rgba(5, 5, 5, 0.5);
+    border-color: rgba(5, 5, 5, 0.8);
   }
 
   .game.theme-verity .game-key { border-color: #c1121f; }
@@ -1909,6 +1963,7 @@
         <input id="name-input" maxlength="16" placeholder="type a name" autocomplete="off" spellcheck="false" aria-label="Your name">
         <button type="submit">Ok</button>
       </form>
+      <p class="name-error" id="name-error"></p>
     </div>
   </div>
 
@@ -1937,6 +1992,7 @@
       <div class="song-body">
         <aside class="song-info" id="song-info"></aside>
         <div class="song-list" id="song-list"></div>
+        <aside class="song-board" id="song-board"></aside>
       </div>
     </div>
   </div>
@@ -2173,11 +2229,32 @@
         try { localStorage.setItem(key, JSON.stringify(value)); } catch (e) {}
       }
 
+      var KEY_UID = 'bias.uid';
+      // One browser, one id: a name belongs to the first browser that takes it.
+      var uid = read(KEY_UID, null);
+      if (!uid) {
+        uid = 'u' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
+        write(KEY_UID, uid);
+      }
+
+      // The owner plays for fun, so the name never takes a place on a board.
+      var OWNER_NAME = 'sernik';
+      // Names that only ever came from test runs.
+      var BLOCKED_NAMES = ['me', 'bot', 'tester'];
+
+      function blockedName(n) {
+        return BLOCKED_NAMES.indexOf(String(n || '').toLowerCase()) !== -1;
+      }
+
+      function isOwner(n) {
+        return String(n || '').toLowerCase() === OWNER_NAME;
+      }
+
       var user = read(KEY_USER, null);
       var scores = read(KEY_SCORES, []);
       // The board holds points now, so entries from the percent days go.
       scores = (Array.isArray(scores) ? scores : []).filter(function (e) {
-        return e && typeof e.score === 'number';
+        return e && typeof e.score === 'number' && !blockedName(e.name) && !isOwner(e.name);
       });
       var stats = read(KEY_STATS, { rounds: 0, last: 0, best: 0 });
       var unlocked = read(KEY_ACH, []);
@@ -2226,7 +2303,9 @@
       var BOARD_URL = 'https://bias-relay.onrender.com/scores';
 
       function ranked() {
-        var list = SHARED !== null ? SHARED : scores;
+        var list = (SHARED !== null ? SHARED : scores).filter(function (e) {
+          return e && !blockedName(e.name) && !isOwner(e.name);
+        });
         return list.slice().sort(function (a, b) {
           return (b.score || 0) - (a.score || 0) || (b.at || 0) - (a.at || 0);
         });
@@ -2239,7 +2318,7 @@
       function mergeBoard(list) {
         var byName = {};
         function add(e) {
-          if (!e || !e.name) return;
+          if (!e || !e.name || blockedName(e.name)) return;
           var cur = byName[e.name];
           if (!cur || (e.score || 0) > (cur.score || 0)) {
             byName[e.name] = { name: e.name, score: e.score || 0, max: e.max || 0, at: e.at || 0 };
@@ -2288,7 +2367,7 @@
       }
 
       // A copy of an older build reloads once, so nobody plays an old game.
-      var BUILD = 'r19';
+      var BUILD = 'r20';
 
       function checkBuild() {
         try {
@@ -2323,7 +2402,7 @@
 
       function sendScore(name, points, ceiling) {
         try {
-          var body = JSON.stringify({ name: name, points: points, ceiling: ceiling });
+          var body = JSON.stringify({ name: name, points: points, ceiling: ceiling, uid: uid });
           fetch(BOARD_URL, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: body })
             .then(function (r) { return r.json(); })
             .then(readBoard)
@@ -2367,6 +2446,94 @@
           row.appendChild(val);
           lbRows.appendChild(row);
         });
+      }
+
+      // Each song has its own board: the best 50 clears, by accuracy. It sits
+      // on the right of the list and fills in when a song is picked.
+      var RUNS_URL = 'https://bias-relay.onrender.com/runs';
+      var songBoardEl = document.getElementById('song-board');
+      var songBoardCache = {};
+      var songBoardSong = null;
+
+      function renderSongBoard(song, data) {
+        if (!songBoardEl) return;
+        if (!song || songBoardSong !== song.id) return;
+        songBoardEl.textContent = '';
+        var title = document.createElement('h4');
+        title.className = 'set-title';
+        title.textContent = 'Top 50 · accuracy';
+        songBoardEl.appendChild(title);
+        var rows = (data && data.rows) || [];
+        if (!rows.length) {
+          var empty = document.createElement('p');
+          empty.className = 'sb-empty';
+          empty.textContent = 'no clears yet';
+          songBoardEl.appendChild(empty);
+        }
+        rows.forEach(function (r, i) {
+          var row = document.createElement('div');
+          row.className = 'sb-row' + (r.name === user ? ' me' : '');
+          var who = document.createElement('span');
+          who.className = 'who';
+          who.textContent = (i + 1) + '. ' + r.name;
+          var val = document.createElement('span');
+          val.className = 'val';
+          val.textContent = Number(r.acc || 0).toFixed(2) + '%';
+          row.appendChild(who);
+          row.appendChild(val);
+          songBoardEl.appendChild(row);
+        });
+        var owner = data && data.owner;
+        if (owner) {
+          var line = document.createElement('p');
+          line.className = 'sb-owner';
+          var tag = document.createElement('span');
+          tag.className = 'tag';
+          tag.textContent = 'owner (unranked)';
+          line.appendChild(document.createTextNode(owner.name + ' — '));
+          line.appendChild(tag);
+          songBoardEl.appendChild(line);
+        }
+      }
+
+      function loadSongBoard(song) {
+        songBoardSong = song ? song.id : null;
+        if (!songBoardEl) return;
+        if (!song) { songBoardEl.textContent = ''; return; }
+        var cached = songBoardCache[song.id];
+        if (cached && Date.now() - cached.at < 8000) {
+          renderSongBoard(song, cached.data);
+          return;
+        }
+        renderSongBoard(song, { rows: [] });
+        try {
+          fetch(RUNS_URL + '?song=' + encodeURIComponent(song.id), { cache: 'no-store' })
+            .then(function (r) { return r.json(); })
+            .then(function (data) {
+              songBoardCache[song.id] = { at: Date.now(), data: data };
+              renderSongBoard(song, data);
+            })
+            .catch(function () {});
+        } catch (e) {}
+      }
+
+      // A cleared run goes to that song's board. The best accuracy per player
+      // is what stays.
+      function sendRun(song, acc, score) {
+        if (!song || !user) return;
+        try {
+          fetch(RUNS_URL, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ name: user, song: song.id, acc: acc, score: score, uid: uid })
+          })
+            .then(function (r) { return r.json(); })
+            .then(function (data) {
+              songBoardCache[song.id] = { at: Date.now(), data: data };
+              if (songBoardSong === song.id) renderSongBoard(song, data);
+            })
+            .catch(function () {});
+        } catch (e) {}
       }
 
       // ------------------------------------------------ song select: the charts
@@ -2472,6 +2639,7 @@
       // Picking a chart fills the info panel and slides it in from the list side.
       function selectSong(song, row) {
         renderSongInfo(song);
+        loadSongBoard(song);
         songBody.classList.add('sel');
         var rows = songList.querySelectorAll('.song-row');
         for (var i = 0; i < rows.length; i++) rows[i].classList.toggle('on', rows[i] === row);
@@ -2479,6 +2647,7 @@
 
       function clearSelection() {
         songBody.classList.remove('sel');
+        loadSongBoard(null);
         renderSongInfo(null);
         var rows = songList.querySelectorAll('.song-row');
         for (var i = 0; i < rows.length; i++) rows[i].classList.remove('on');
@@ -3134,6 +3303,7 @@
         document.getElementById('result-retry').addEventListener('click', function () { startGame(song); });
         document.getElementById('result-continue').addEventListener('click', exitGame);
         if (cleared) unlock('win');
+        if (cleared) sendRun(song, acc, finalScore);
         window.BIAS.reportRound(acc, 100, finalScore, Math.round(run.notes.length * 1000 * run.tune.scoreScale) + clearAward);
       }
 
@@ -3393,12 +3563,40 @@
         e.preventDefault();
         var value = nameInput.value.trim().slice(0, 16);
         if (!value) { nameInput.focus(); return; }
-        user = value;
-        write(KEY_USER, user);
-        unlock('named');
-        closeOverlay(nameOverlay);
-        renderLeaderboard();
-        openOverlay(songOverlay);
+        var err = document.getElementById('name-error');
+        if (err) err.textContent = '';
+        var settled = false;
+        var finish = function (ok, reason) {
+          if (settled) return;
+          settled = true;
+          if (!ok) {
+            if (err) {
+              err.textContent = reason === 'reserved'
+                ? 'that name is not allowed'
+                : 'that name is taken — pick another';
+            }
+            nameInput.focus();
+            return;
+          }
+          user = value;
+          write(KEY_USER, user);
+          unlock('named');
+          closeOverlay(nameOverlay);
+          renderLeaderboard();
+          openOverlay(songOverlay);
+        };
+        // A name belongs to one player: the relay keeps the first claim.
+        try {
+          fetch('https://bias-relay.onrender.com/claim', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ name: value, uid: uid })
+          })
+            .then(function (r) { return r.json(); })
+            .then(function (data) { finish(!!(data && data.ok), data && data.reason); })
+            .catch(function () { finish(true); });
+          setTimeout(function () { finish(true); }, 5000);
+        } catch (e2) { finish(true); }
       });
 
       document.querySelectorAll('[data-close]').forEach(function (btn) {
