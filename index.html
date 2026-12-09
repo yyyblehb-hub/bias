@@ -1959,8 +1959,13 @@
 
       function ranked() {
         return scores.slice().sort(function (a, b) {
-          return b.pct - a.pct || a.at - b.at;
+          return (b.score || 0) - (a.score || 0) || b.pct - a.pct || a.at - b.at;
         });
+      }
+
+      // 1234567 -> 1,234,567
+      function commas(n) {
+        return String(Math.round(n || 0)).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
       }
 
       function renderLeaderboard() {
@@ -1981,7 +1986,9 @@
           who.textContent = (i + 1) + '. ' + entry.name;
           var val = document.createElement('span');
           val.className = 'val';
-          val.textContent = Math.round(entry.pct) + '%';
+          val.textContent = entry.max
+            ? commas(entry.score) + ' / ' + commas(entry.max)
+            : Math.round(entry.pct) + '%';
           row.appendChild(who);
           row.appendChild(val);
           lbRows.appendChild(row);
@@ -2733,7 +2740,7 @@
         gameResult.classList.add('show');
         document.getElementById('result-retry').addEventListener('click', function () { startGame(song); });
         document.getElementById('result-continue').addEventListener('click', exitGame);
-        window.BIAS.reportRound(acc, 100);
+        window.BIAS.reportRound(acc, 100, run.score, Math.round(run.notes.length * 1000 * run.tune.scoreScale));
       }
 
       function exitGame() {
@@ -3258,9 +3265,11 @@
 
       // Hook for the game code: report how a round went in percent terms.
       window.BIAS = {
-        reportRound: function (correct, total) {
+        reportRound: function (correct, total, score, max) {
           if (!total) return;
           var pct = Math.max(0, Math.min(100, (correct / total) * 100));
+          var points = Math.max(0, Math.round(score || 0));
+          var ceiling = Math.max(0, Math.round(max || 0));
           stats.rounds += 1;
           stats.last = pct;
           stats.best = Math.max(stats.best, pct);
@@ -3272,9 +3281,14 @@
             if (scores[i].name === name) entry = scores[i];
           }
           if (entry) {
-            if (pct > entry.pct) { entry.pct = pct; entry.at = Date.now(); }
+            if (points > (entry.score || 0)) {
+              entry.score = points;
+              entry.max = ceiling;
+              entry.pct = pct;
+              entry.at = Date.now();
+            }
           } else {
-            scores.push({ name: name, pct: pct, at: Date.now() });
+            scores.push({ name: name, score: points, max: ceiling, pct: pct, at: Date.now() });
           }
           write(KEY_SCORES, scores);
 
