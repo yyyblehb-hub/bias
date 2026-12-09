@@ -2251,6 +2251,19 @@
       }
 
       var user = read(KEY_USER, null);
+
+      // A name already on this browser stays this browser's: claim it again so
+      // no other player can take it.
+      function claimName(name) {
+        if (!name) return;
+        try {
+          fetch('https://bias-relay.onrender.com/claim', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ name: name, uid: uid })
+          }).catch(function () {});
+        } catch (e) {}
+      }
       var scores = read(KEY_SCORES, []);
       // The board holds points now, so entries from the percent days go.
       scores = (Array.isArray(scores) ? scores : []).filter(function (e) {
@@ -2367,7 +2380,7 @@
       }
 
       // A copy of an older build reloads once, so nobody plays an old game.
-      var BUILD = 'r20';
+      var BUILD = 'r21';
 
       function checkBuild() {
         try {
@@ -2385,6 +2398,7 @@
       }
 
       setTimeout(checkBuild, 1200);
+      setTimeout(function () { claimName(user); }, 1500);
 
       function boardDown() {
         var note = document.getElementById('lb-note');

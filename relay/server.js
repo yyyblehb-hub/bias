@@ -134,6 +134,7 @@ const server = http.createServer((req, res) => {
   if (url.pathname === '/scores/reset' && req.method === 'POST') {
     board.clear();
     runs.clear();
+    owners.clear();
     return json(res, 200, []);
   }
 
