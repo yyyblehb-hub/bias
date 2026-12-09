@@ -1415,6 +1415,16 @@
     letter-spacing: 0.02em;
   }
 
+  .lb-note {
+    grid-column: 1;
+    grid-row: 1;
+    text-align: center;
+    color: #9db7c6;
+    font-size: clamp(10px, 0.78vw, 12px);
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+  }
+
   .spec-stage {
     position: relative;
     flex: 1 1 auto;
@@ -1821,6 +1831,7 @@
     <div class="ach-shell lb-shell">
       <div class="ach-header">
         <h2>Leaderboard</h2>
+        <p class="lb-note" id="lb-note">shared board</p>
         <button type="button" class="close-btn" data-close>Close</button>
       </div>
       <div class="lb-rows" id="lb-rows"></div>
@@ -2144,7 +2155,14 @@
       function readBoard(list) {
         if (!Array.isArray(list)) return;
         SHARED = list;
+        var note = document.getElementById('lb-note');
+        if (note) note.textContent = 'shared board';
         renderLeaderboard();
+      }
+
+      function boardDown() {
+        var note = document.getElementById('lb-note');
+        if (note) note.textContent = 'this browser only — the board did not answer';
       }
 
       function loadBoard() {
@@ -2152,20 +2170,25 @@
           fetch(BOARD_URL, { cache: 'no-store' })
             .then(function (r) { return r.json(); })
             .then(readBoard)
-            .catch(function () {});
+            .catch(boardDown);
         } catch (e) { /* the local copy still shows */ }
       }
 
       function sendScore(name, points, ceiling) {
         try {
-          fetch(BOARD_URL, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ name: name, points: points, ceiling: ceiling })
-          })
+          var body = JSON.stringify({ name: name, points: points, ceiling: ceiling });
+          fetch(BOARD_URL, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: body })
             .then(function (r) { return r.json(); })
             .then(readBoard)
-            .catch(function () {});
+            .catch(function () {
+              // One more try: the relay may have been asleep.
+              setTimeout(function () {
+                fetch(BOARD_URL, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: body })
+                  .then(function (r) { return r.json(); })
+                  .then(readBoard)
+                  .catch(boardDown);
+              }, 3000);
+            });
         } catch (e) { /* the local copy still shows */ }
       }
 

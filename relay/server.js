@@ -62,6 +62,12 @@ const server = http.createServer((req, res) => {
     return res.end('bias relay ok');
   }
 
+  if (url.pathname === '/scores/reset' && req.method === 'POST') {
+    board.clear();
+    res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
+    return res.end('[]');
+  }
+
   if (url.pathname === '/scores') {
     if (req.method === 'GET') {
       res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
