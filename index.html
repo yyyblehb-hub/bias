@@ -1216,6 +1216,24 @@
     100% { transform: scale(1); }
   }
 
+  #curtain {
+    position: fixed;
+    inset: 0;
+    z-index: 60;
+    background: #000000;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 3000ms linear;
+  }
+
+  #curtain.on {
+    opacity: 1;
+  }
+
+  #curtain.fast {
+    transition-duration: 260ms;
+  }
+
   .ach-toasts {
     position: fixed;
     right: 22px;
@@ -2195,6 +2213,28 @@
         for (var i = 0; i < rows.length; i++) rows[i].classList.remove('on');
       }
 
+      // Entering a level: the screen fades to black over three seconds, then the
+      // level starts and the black clears in a blink.
+      var curtainBusy = false;
+
+      function enterLevel(song) {
+        var curtain = document.getElementById('curtain');
+        if (!curtain) { startGame(song); return; }
+        if (curtainBusy) return;
+        curtainBusy = true;
+        curtain.classList.remove('fast');
+        curtain.classList.add('on');
+        setTimeout(function () {
+          startGame(song);
+          curtain.classList.add('fast');
+          curtain.classList.remove('on');
+          setTimeout(function () {
+            curtain.classList.remove('fast');
+            curtainBusy = false;
+          }, 300);
+        }, 3000);
+      }
+
       function renderSongs() {
         songList.textContent = '';
         clearSelection();
@@ -2252,12 +2292,12 @@
           row.appendChild(diff);
           row.addEventListener('mouseenter', function () { selectSong(song, row); });
           row.addEventListener('focus', function () { selectSong(song, row); });
-          row.addEventListener('click', function () { startGame(song); });
+          row.addEventListener('click', function () { enterLevel(song); });
           row.addEventListener('keydown', function (e) {
             if (e.target !== row) return;
             if (e.key === 'Enter' || e.key === ' ') {
               e.preventDefault();
-              startGame(song);
+              enterLevel(song);
             }
           });
           songList.appendChild(row);
@@ -3451,6 +3491,8 @@
       });
     })();
   </script>
+  <div id="curtain" aria-hidden="true"></div>
+
   <div class="ach-toasts" id="ach-toasts" aria-live="polite"></div>
 
 </body>
