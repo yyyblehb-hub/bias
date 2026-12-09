@@ -219,40 +219,55 @@
   .lb-rows {
     display: flex;
     flex-direction: column;
-    gap: 8px;
+    gap: 12px;
     flex: 1;
     min-height: 0;
     overflow-y: auto;
     padding-right: 4px;
   }
 
+  /* Same row as Settings and Achievements: one black card, 68px tall. */
   .lb-row {
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 16px;
     flex: 0 0 auto;
-    min-height: 52px;
+    height: 68px;
     padding: 0 18px;
     background: #050505;
     border: 1px solid #1f1f1f;
     border-radius: 9px;
     box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.028);
-    font-size: clamp(12px, 0.9vw, 15px);
-    letter-spacing: 0.04em;
+    color: #f2f2f2;
+    font-size: clamp(13px, 0.94vw, 15px);
+    letter-spacing: 0.02em;
   }
 
   .lb-row .who {
     overflow: hidden;
     white-space: nowrap;
     text-overflow: ellipsis;
-    color: #d6d6d6;
+    color: #f2f2f2;
   }
 
   .lb-row .val {
     flex: none;
     color: #ffffff;
+    font-size: clamp(11px, 0.82vw, 13px);
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
     font-variant-numeric: tabular-nums;
+  }
+
+  .lb-rows .empty {
+    display: grid;
+    place-items: center;
+    min-height: 300px;
+    font-size: clamp(11px, 0.82vw, 13px);
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: #5c5c5c;
   }
 
   .lb-row.me {
