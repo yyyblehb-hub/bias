@@ -97,7 +97,7 @@ const server = http.createServer((req, res) => {
             const kept = board.get(who) || { name: who, score: 0, max: 0, at: 0 };
             kept.score = Math.max(kept.score, clip(row.score));
             kept.max = Math.max(kept.max, clip(row.max));
-            kept.at = Math.max(kept.at, clip(row.at));
+            kept.at = Math.max(kept.at, Math.max(0, Math.min(1e15, Math.floor(Number(row.at) || 0))));
             board.set(who, kept);
           }
           res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
