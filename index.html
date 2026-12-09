@@ -2708,7 +2708,13 @@
         cancelAnimationFrame(runFrame);
         var acc = accuracy();
         var song = run.song;
-        specSend({ t: 'end', score: run.score, acc: acc, counts: run.counts, maxCombo: run.maxCombo, cleared: !!cleared });
+        // The finished run has its own result score: the points the notes gave
+        // you, scaled by how much of the chart you got through. A clear counts
+        // the whole chart, so a clean clear keeps every point.
+        var totalNotes = run.notes.length || 1;
+        var completion = cleared ? 1 : Math.min(1, run.judged / totalNotes);
+        var finalScore = Math.max(0, Math.round(run.score * completion));
+        specSend({ t: 'end', score: finalScore, acc: acc, counts: run.counts, maxCombo: run.maxCombo, cleared: !!cleared });
         if (run.media) { try { run.media.pause(); } catch (e) {} }
         if (run.videoEl) { try { run.videoEl.pause(); } catch (e) {} }
         for (var l = 0; l < 4; l++) {
@@ -2727,9 +2733,11 @@
           '<div class="result-card' + (cleared ? ' clear' : '') + '">' +
             '<div class="result-title">' + (cleared ? 'Track clear' : 'Track failed') + '</div>' +
             '<div class="result-sub">' + (cleared ? 'Full chart, clean run' : 'Better luck next time') + '</div>' +
-            '<div class="result-score">' + run.score + '</div>' +
+            '<div class="result-score">' + finalScore + '</div>' +
             '<div class="result-acc-label">accuracy</div>' +
             '<div class="result-acc-value">' + acc.toFixed(2) + '%</div>' +
+            '<div class="result-acc-label">completion</div>' +
+            '<div class="result-acc-value">' + (completion * 100).toFixed(0) + '%</div>' +
             '<div class="result-tiers">' + tiers + '</div>' +
             '<div class="result-combo">max combo<b>' + run.maxCombo + '</b></div>' +
             '<div class="result-actions">' +
@@ -2740,7 +2748,7 @@
         gameResult.classList.add('show');
         document.getElementById('result-retry').addEventListener('click', function () { startGame(song); });
         document.getElementById('result-continue').addEventListener('click', exitGame);
-        window.BIAS.reportRound(acc, 100, run.score, Math.round(run.notes.length * 1000 * run.tune.scoreScale));
+        window.BIAS.reportRound(acc, 100, finalScore, Math.round(run.notes.length * 1000 * run.tune.scoreScale));
       }
 
       function exitGame() {
