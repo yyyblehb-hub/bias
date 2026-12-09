@@ -1181,40 +1181,64 @@
     color: #fff;
   }
 
-  /* The apple: for one stretch of the song a big white apple drops into the
-     screen and bounces around under its own weight. Touching it with the
-     pointer kicks it back up; the lanes keep running underneath it. */
-  .apple-layer {
+  /* The mouse solo: for one stretch of the song the four keys warp into two
+     mouse buttons. Left click plays the left lane, right click the right one,
+     and the middle lanes stay quiet until the keys come back. */
+  .mouse-solo {
     position: absolute;
     inset: 0;
     z-index: 5;
-    overflow: hidden;
+    display: none;
     pointer-events: none;
-    opacity: 0;
-    transition: opacity 220ms ease;
   }
 
-  .apple-layer.on { opacity: 1; }
+  .game.mouse-mode .mouse-solo { display: block; }
 
-  .apple {
+  .mouse-title {
     position: absolute;
-    top: 0;
+    top: 3%;
     left: 0;
-    width: calc(178 * var(--u));
-    height: calc(178 * var(--u));
-    will-change: transform;
-    filter: drop-shadow(0 0 calc(28 * var(--u)) rgba(255, 255, 255, 0.22));
+    right: 0;
+    text-align: center;
+    color: #9db7c6;
+    font-size: clamp(10px, 0.8vw, 12px);
+    letter-spacing: 0.3em;
+    text-transform: uppercase;
   }
 
-  .apple svg { display: block; width: 100%; height: 100%; }
-
-  .apple.bop svg { animation: apple-bop 260ms cubic-bezier(0.2, 0.9, 0.3, 1); }
-
-  @keyframes apple-bop {
-    0% { transform: scale(1); }
-    34% { transform: scale(1.22) rotate(-4deg); }
-    100% { transform: scale(1); }
+  .mouse-btn {
+    position: absolute;
+    bottom: 3%;
+    width: 43%;
+    height: 22%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border: 2px solid #f2f2f2;
+    border-radius: 14px;
+    background: rgba(5, 5, 5, 0.7);
+    color: #f2f2f2;
+    font-family: "Cinzel", "Times New Roman", serif;
+    font-size: clamp(11px, 0.95vw, 15px);
+    letter-spacing: 0.24em;
+    text-transform: uppercase;
+    opacity: 0;
+    transform: scale(0.94);
+    transition: opacity 180ms ease, transform 180ms ease, background 90ms linear, color 90ms linear;
   }
+
+  .game.mouse-mode .mouse-btn { opacity: 1; transform: scale(1); }
+
+  .mouse-btn.hit {
+    background: rgba(242, 242, 242, 0.92);
+    color: #050505;
+  }
+
+  .mouse-btn.left { left: 3%; }
+  .mouse-btn.right { right: 3%; }
+
+  .game-keys { transition: opacity 180ms ease; }
+  .game.mouse-mode .game-keys { opacity: 0; }
 
   #curtain {
     position: fixed;
@@ -1939,15 +1963,10 @@
       </div>
       <div class="game-keys" id="game-keys"></div>
     </div>
-    <div class="apple-layer" id="apple-layer">
-      <div class="apple" id="apple">
-        <svg viewBox="0 0 120 120" aria-hidden="true">
-          <path d="M60 34c-12-16-36-18-44 0-10 20-4 52 14 70 10 10 20 8 30 2 10 6 20 8 30-2 18-18 24-50 14-70-8-18-32-16-44 0z"
-                fill="#050505" stroke="#f2f2f2" stroke-width="4" stroke-linejoin="round"/>
-          <path d="M60 34c0-8-2-17-6-24" fill="none" stroke="#f2f2f2" stroke-width="7" stroke-linecap="round"/>
-          <path d="M63 21c10-9 24-10 30-6-4 8-16 14-28 12z" fill="#050505" stroke="#f2f2f2" stroke-width="4" stroke-linejoin="round"/>
-        </svg>
-      </div>
+    <div class="mouse-solo" id="mouse-solo">
+      <div class="mouse-title">mouse solo</div>
+      <div class="mouse-btn left" id="mouse-left">left click</div>
+      <div class="mouse-btn right" id="mouse-right">right click</div>
     </div>
     <div class="game-health"><i id="game-health-fill"></i></div>
     <div class="game-health-pct" id="game-health-pct">100%</div>
@@ -2208,7 +2227,7 @@
       }
 
       // A copy of an older build reloads once, so nobody plays an old game.
-      var BUILD = 'r9';
+      var BUILD = 'r10';
 
       function checkBuild() {
         try {
@@ -2528,10 +2547,22 @@
         fallback: 219000
       };
 
+      // The mouse solo window, the old apple spot in the song.
+      var SOLO = { from: 112000, to: 140000 };
+
       function chartNotes(song) {
         var rows = CHART_DATA[song.chart] || [];
+        var seen = 0;
         return rows.map(function (r) {
-          return { t: r[0], lane: r[1], hold: r[2] || 0, done: false, el: null, tailEl: null };
+          var note = { t: r[0], lane: r[1], hold: r[2] || 0, done: false, el: null, tailEl: null };
+          // Inside the solo every note goes to an outer lane, left and right in
+          // turn, so one click plays one note. Holds are dropped there.
+          if (r[0] >= SOLO.from && r[0] < SOLO.to) {
+            note.lane = seen % 2 === 0 ? 0 : 3;
+            note.hold = 0;
+            seen += 1;
+          }
+          return note;
         });
       }
 
@@ -2651,110 +2682,64 @@
         return performance.now() - run.started;
       }
 
-      // ---------------------------------------------------------- the apple
-      // From 1:52 a big white apple drops into the playfield for the rest of
-      // the chart. It falls under gravity and bounces off the screen edges;
-      // every time the pointer touches it, it is kicked back up. The chart
-      // keeps running the whole time — this rides on top of it.
-      var APPLE_SECTION = { from: 112000, to: 140000 };
-      var appleLayer = document.getElementById('apple-layer');
-      var appleEl = document.getElementById('apple');
-      var pointer = { x: -9999, y: -9999 };
-      var apple = null;
+      // ------------------------------------------------------ the mouse solo
+      // One stretch of the song (the old apple spot) where the keys warp into
+      // the two mouse buttons. The left button takes the left lane, the right
+      // button the right lane, and the right-click menu never opens.
+      var mouseSoloEl = document.getElementById('mouse-solo');
+      var mouseLeftEl = document.getElementById('mouse-left');
+      var mouseRightEl = document.getElementById('mouse-right');
+      var soloOn = false;
 
-      gameEl.addEventListener('pointermove', function (e) {
-        pointer.x = e.clientX;
-        pointer.y = e.clientY;
+      function soloReset() {
+        soloOn = false;
+        if (gameEl) gameEl.classList.remove('mouse-mode');
+        if (mouseLeftEl) mouseLeftEl.classList.remove('hit');
+        if (mouseRightEl) mouseRightEl.classList.remove('hit');
+      }
+
+      function soloFlash(el) {
+        if (!el) return;
+        el.classList.remove('hit');
+        void el.offsetWidth;
+        el.classList.add('hit');
+      }
+
+      function tickMouse(now) {
+        var active = now >= SOLO.from && now < SOLO.to;
+        if (active === soloOn) return;
+        soloOn = active;
+        if (gameEl) {
+          if (active) gameEl.classList.add('mouse-mode');
+          else gameEl.classList.remove('mouse-mode');
+        }
+        if (!active) {
+          if (mouseLeftEl) mouseLeftEl.classList.remove('hit');
+          if (mouseRightEl) mouseRightEl.classList.remove('hit');
+        }
+      }
+
+      function soloClick(button) {
+        if (!run || run.finished || !soloOn) return;
+        if (button === 0) {
+          soloFlash(mouseLeftEl);
+          pressLane(0);
+        } else if (button === 2) {
+          soloFlash(mouseRightEl);
+          pressLane(3);
+        }
+      }
+
+      gameEl.addEventListener('contextmenu', function (e) {
+        if (run && !run.finished) e.preventDefault();
       });
 
-      function appleStart() {
-        var box = appleEl.getBoundingClientRect();
-        var r = (box.width || 178) / 2;
-        apple = {
-          r: r,
-          x: window.innerWidth * 0.5,
-          y: window.innerHeight * 0.2,
-          vx: (Math.random() < 0.5 ? -1 : 1) * 210,
-          vy: -680,
-          last: performance.now(),
-          cool: 0
-        };
-        appleLayer.classList.add('on');
-        appleEl.style.transform = 'translate3d(' + (apple.x - r) + 'px,' + (apple.y - r) + 'px,0)';
-      }
-
-      function appleStop() {
-        apple = null;
-        appleLayer.classList.remove('on');
-        appleEl.classList.remove('bop');
-      }
-
-      function bopApple() {
-        appleEl.classList.remove('bop');
-        void appleEl.offsetWidth;
-        appleEl.classList.add('bop');
-      }
-
-      function tickApple(now) {
-        var active = now >= APPLE_SECTION.from && now < APPLE_SECTION.to;
-        if (!active) {
-          if (apple) appleStop();
-          return;
-        }
-        if (!apple) appleStart();
-
-        var stamp = performance.now();
-        var dt = Math.min(0.05, Math.max(0, (stamp - apple.last) / 1000));
-        apple.last = stamp;
-
-        var w = window.innerWidth;
-        var floor = window.innerHeight - apple.r - 6;
-
-        apple.vy += 2600 * dt;
-        apple.x += apple.vx * dt;
-        apple.y += apple.vy * dt;
-
-        // The whole point: the pointer pops it back into the air.
-        var dx = apple.x - pointer.x;
-        var dy = apple.y - pointer.y;
-        var reach = apple.r + 14;
-        if (stamp > apple.cool && dx * dx + dy * dy <= reach * reach) {
-          apple.vy = -Math.min(1450, Math.max(780, Math.abs(apple.vy) * 0.85 + 430));
-          apple.vx += dx * 2.4;
-          apple.cool = stamp + 150;
-          bopApple();
-        }
-
-        // Dropping under the key line is expensive: keeping it up is easy, so
-        // this is what the section actually costs you. It is thrown back up so
-        // the chart can carry on.
-        var lineY = window.innerHeight * 0.706;
-        if (apple.y > lineY) {
-          apple.y = lineY - apple.r * 1.1;
-          apple.vy = -900;
-          apple.vx += (Math.random() - 0.5) * 220;
-          apple.cool = stamp + 300;
-          if (run && !run.finished) {
-            run.score = Math.max(0, run.score - Math.round(6000 * run.tune.scoreScale));
-            refreshHud();
-            popJudge('miss');
-          }
-        }
-
-        if (apple.x < apple.r) { apple.x = apple.r; apple.vx = Math.abs(apple.vx) * 0.85; }
-        if (apple.x > w - apple.r) { apple.x = w - apple.r; apple.vx = -Math.abs(apple.vx) * 0.85; }
-        if (apple.y < apple.r) { apple.y = apple.r; apple.vy = Math.abs(apple.vy) * 0.8; }
-        if (apple.y > floor) {
-          apple.y = floor;
-          apple.vy = -Math.abs(apple.vy) * 0.62;
-          apple.vx *= 0.94;
-          // Never let it settle and sulk at the bottom.
-          if (Math.abs(apple.vy) < 260) apple.vy = -560;
-        }
-
-        appleEl.style.transform = 'translate3d(' +
-          (apple.x - apple.r).toFixed(1) + 'px,' + (apple.y - apple.r).toFixed(1) + 'px,0)';
-      }
+      gameEl.addEventListener('mousedown', function (e) {
+        if (!run || run.finished || !soloOn) return;
+        if (e.button !== 0 && e.button !== 2) return;
+        e.preventDefault();
+        soloClick(e.button);
+      });
 
       function pressLane(lane) {
         if (!run || run.finished) return;
@@ -2811,7 +2796,7 @@
 
         gameTimeEl.textContent = clockText(endAt - now);
 
-        tickApple(now);
+        tickMouse(now);
 
         var approach = run.tune.approach;
         var missAt = HIT_WINDOW * run.tune.windowScale;
@@ -2939,7 +2924,7 @@
         judgePop.className = 'judge-pop';
         judgePop.textContent = '';
         buildKeyHints();
-        appleStop();
+        soloReset();
 
         // The chart's own rating drives the tuning; 1 star if a song omits it.
         var star = Math.min(9, Math.max(1, Math.round(song.stars || 1)));
@@ -3024,7 +3009,7 @@
           while (lane.firstChild) lane.removeChild(lane.firstChild);
         }
         gameCount.classList.remove('show');
-        appleStop();
+        soloReset();
 
         var tiers = '';
         JUDGE_NAMES.forEach(function (k) {
@@ -3074,7 +3059,7 @@
         try { chartAudio.pause(); } catch (e) {}
         try { chartVideo.pause(); } catch (e) {}
         gameCount.classList.remove('show');
-        appleStop();
+        soloReset();
         for (var l = 0; l < 4; l++) {
           var lane = gameLanes.children[l];
           while (lane.firstChild) lane.removeChild(lane.firstChild);
@@ -3109,6 +3094,8 @@
         if (!run || run.finished) return;
         if (e.key === 'Escape') { exitGame(); return; }
         if (e.repeat) return;
+        // The keys sleep during the mouse solo; the buttons take over.
+        if (soloOn) return;
         var lane = laneFor(e);
         if (lane === -1) return;
         e.preventDefault();
