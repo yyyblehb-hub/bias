@@ -2385,7 +2385,7 @@
       }
 
       // A copy of an older build reloads once, so nobody plays an old game.
-      var BUILD = 'r30';
+      var BUILD = 'r31';
 
       function checkBuild() {
         try {
@@ -3063,6 +3063,13 @@
         var media = run && run.media;
         var vid = run && run.videoEl;
         if (!media || !vid) return;
+        // A clip shorter than the song holds its last frame. Without this the
+        // music passes the end of the clip and the picture starts over.
+        var clipEnd = vid.duration || 0;
+        if (clipEnd && media.currentTime >= clipEnd - 0.05) {
+          if (!vid.paused) { try { vid.pause(); } catch (e) {} }
+          return;
+        }
         if (vid.paused && !media.paused) {
           try {
             var p = vid.play();
@@ -3076,7 +3083,7 @@
         // away the buffer and freezes the picture.
         if (!run.videoSynced) {
           run.videoSynced = true;
-          try { vid.currentTime = media.currentTime % (vid.duration || media.duration || 1); } catch (e) {}
+          try { vid.currentTime = slideTo(vid, media.currentTime); } catch (e) {}
           return;
         }
 
@@ -3084,7 +3091,15 @@
         if (stamp - lastSync < 3000) return;
         lastSync = stamp;
         if (Math.abs(vid.currentTime - media.currentTime) <= 2) return;
-        try { vid.currentTime = media.currentTime % (vid.duration || media.duration || 1); } catch (e) {}
+        try { vid.currentTime = slideTo(vid, media.currentTime); } catch (e) {}
+      }
+
+      // Where the picture should sit for a given music time: never past the end
+      // of the clip.
+      function slideTo(vid, t) {
+        var end = vid.duration || 0;
+        if (!end) return t;
+        return Math.max(0, Math.min(t, end - 0.05));
       }
 
       function tickGame() {
