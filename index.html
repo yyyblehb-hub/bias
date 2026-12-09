@@ -1986,9 +1986,7 @@
           who.textContent = (i + 1) + '. ' + entry.name;
           var val = document.createElement('span');
           val.className = 'val';
-          val.textContent = entry.max
-            ? commas(entry.score) + ' / ' + commas(entry.max)
-            : Math.round(entry.pct) + '%';
+          val.textContent = entry.max ? commas(entry.score) : Math.round(entry.pct) + '%';
           row.appendChild(who);
           row.appendChild(val);
           lbRows.appendChild(row);
@@ -3289,12 +3287,11 @@
             if (scores[i].name === name) entry = scores[i];
           }
           if (entry) {
-            if (points > (entry.score || 0)) {
-              entry.score = points;
-              entry.max = ceiling;
-              entry.pct = pct;
-              entry.at = Date.now();
-            }
+            // Every finished run adds its points to the player's total.
+            entry.score = (entry.score || 0) + points;
+            entry.max = (entry.max || 0) + ceiling;
+            entry.pct = Math.max(entry.pct || 0, pct);
+            entry.at = Date.now();
           } else {
             scores.push({ name: name, score: points, max: ceiling, pct: pct, at: Date.now() });
           }
