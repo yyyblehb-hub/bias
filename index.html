@@ -1280,7 +1280,8 @@
     color: #9db7c6;
   }
 
-  .ach-toast .title {
+  .ach-toast .note {
+    position: static;
     display: block;
     margin-top: 4px;
     font-size: clamp(13px, 1vw, 16px);
@@ -3045,7 +3046,7 @@
         label.className = 'label';
         label.textContent = 'achievement';
         var title = document.createElement('span');
-        title.className = 'title';
+        title.className = 'note';
         title.textContent = a.name;
         txt.appendChild(label);
         txt.appendChild(title);
