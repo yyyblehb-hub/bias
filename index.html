@@ -1216,7 +1216,7 @@
     align-items: center;
     justify-content: center;
     border: 2px solid #f2f2f2;
-    background: rgba(5, 5, 5, 0.62);
+    background: rgba(5, 5, 5, 0.9);
     color: #f2f2f2;
     font-family: "Cinzel", "Times New Roman", serif;
     font-size: clamp(22px, 2.4vw, 34px);
@@ -1245,8 +1245,8 @@
     position: absolute;
     inset: -16% -10%;
     border-radius: inherit;
-    background: radial-gradient(closest-side, rgba(255, 255, 255, 0.45), rgba(255, 255, 255, 0));
-    filter: blur(16px);
+    background: radial-gradient(closest-side, rgba(255, 255, 255, 0) 48%, rgba(255, 255, 255, 0.5) 74%, rgba(255, 255, 255, 0) 100%);
+    filter: blur(13px);
     opacity: 0.3;
     animation: mouse-bleed 5.2s ease-in-out infinite;
     pointer-events: none;
@@ -2258,7 +2258,7 @@
       }
 
       // A copy of an older build reloads once, so nobody plays an old game.
-      var BUILD = 'r14';
+      var BUILD = 'r15';
 
       function checkBuild() {
         try {
