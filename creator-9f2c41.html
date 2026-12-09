@@ -478,7 +478,6 @@
   <label class="field">song
     <select id="song">
       <option value="0" selected>Bad Apple!!</option>
-      <option value="1">it's me, it's verity</option>
     </select>
   </label>
   <button class="btn" id="play" type="button">play</button>
@@ -580,11 +579,25 @@
     // has to be buffered before a seek can land; preload "auto" does that.
     // Both songs live in the game; the picker swaps the clip and the chart id.
     var SONGS = [
-      { song: 'assets/bad-apple.mp3', chart: 'bad-apple-normal', bpm: 139 },
-      { song: 'assets/verity.mp3', chart: 'verity-normal', bpm: 126 },
-      { song: 'assets/pancake.mp3', chart: 'pancake-normal', bpm: 100 }
+      { song: 'assets/bad-apple.mp3', chart: 'bad-apple-normal', bpm: 139, name: 'Bad Apple!!' },
+      { song: 'assets/verity.mp3', chart: 'verity-normal', bpm: 126, name: "it's me, it's verity" },
+      { song: 'assets/pancake.mp3', chart: 'pancake-normal', bpm: 100, name: 'Pancake town [CAMEO]' }
     ];
     var songPick = 0;
+
+    // The picker is built from the same list, so a new song shows up on its own.
+    (function fillSongs() {
+      var sel = document.getElementById('song');
+      if (!sel) return;
+      sel.textContent = '';
+      SONGS.forEach(function (s, i) {
+        var opt = document.createElement('option');
+        opt.value = String(i);
+        opt.textContent = s.name;
+        sel.appendChild(opt);
+      });
+      sel.value = String(songPick);
+    })();
 
     var audio = new Audio(SONGS[0].song);
     audio.preload = 'auto';
