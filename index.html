@@ -1205,25 +1205,57 @@
     text-transform: uppercase;
   }
 
+  /* One organic shape, drawn twice. The radius keeps changing so the pair
+     looks like one lump of something that keeps its shape but never sits
+     still, and the soft glow bleeds across the seam between them. */
   .mouse-btn {
     position: absolute;
     bottom: 3%;
-    width: 43%;
-    height: 22%;
     display: flex;
     align-items: center;
     justify-content: center;
     border: 2px solid #f2f2f2;
-    border-radius: 14px;
-    background: rgba(5, 5, 5, 0.7);
+    background: rgba(5, 5, 5, 0.62);
     color: #f2f2f2;
     font-family: "Cinzel", "Times New Roman", serif;
-    font-size: clamp(11px, 0.95vw, 15px);
-    letter-spacing: 0.24em;
+    font-size: clamp(22px, 2.4vw, 34px);
+    letter-spacing: 0.06em;
     text-transform: uppercase;
     opacity: 0;
     transform: scale(0.94);
+    border-radius: 46% 54% 52% 48% / 58% 42% 56% 44%;
+    animation: mouse-morph 7.5s ease-in-out infinite;
     transition: opacity 180ms ease, transform 180ms ease, background 90ms linear, color 90ms linear;
+  }
+
+  #mouse-right { animation-delay: -3.75s; }
+
+  @keyframes mouse-morph {
+    0%, 100% { border-radius: 46% 54% 52% 48% / 58% 42% 56% 44%; }
+    25% { border-radius: 60% 40% 44% 56% / 43% 57% 43% 57%; }
+    50% { border-radius: 52% 48% 60% 40% / 52% 46% 54% 48%; }
+    75% { border-radius: 40% 60% 48% 52% / 58% 44% 56% 42%; }
+  }
+
+  /* The bleed: a soft white body under each button that reaches into the seam
+     and breathes, so the two look joined and then separate again. */
+  .mouse-btn::before {
+    content: "";
+    position: absolute;
+    inset: -16% -10%;
+    border-radius: inherit;
+    background: radial-gradient(closest-side, rgba(255, 255, 255, 0.45), rgba(255, 255, 255, 0));
+    filter: blur(16px);
+    opacity: 0.3;
+    animation: mouse-bleed 5.2s ease-in-out infinite;
+    pointer-events: none;
+  }
+
+  #mouse-right::before { animation-delay: -2.6s; }
+
+  @keyframes mouse-bleed {
+    0%, 100% { opacity: 0.22; transform: scale(0.97); }
+    50% { opacity: 0.7; transform: scale(1.05); }
   }
 
   .game.mouse-mode .mouse-btn { opacity: 1; transform: scale(1); }
@@ -1233,8 +1265,7 @@
     color: #050505;
   }
 
-  .mouse-btn.left { left: 3%; }
-  .mouse-btn.right { left: 54%; }
+
 
   .game-keys { transition: opacity 180ms ease; }
   .game.mouse-mode .game-keys { opacity: 0; }
@@ -1964,8 +1995,8 @@
     </div>
     <div class="mouse-solo" id="mouse-solo">
       <div class="mouse-title">mouse solo</div>
-      <div class="mouse-btn left" id="mouse-left">left click</div>
-      <div class="mouse-btn right" id="mouse-right">right click</div>
+      <div class="mouse-btn" id="mouse-left">L</div>
+      <div class="mouse-btn" id="mouse-right">R</div>
     </div>
     <div class="game-health"><i id="game-health-fill"></i></div>
     <div class="game-health-pct" id="game-health-pct">100%</div>
@@ -2226,7 +2257,7 @@
       }
 
       // A copy of an older build reloads once, so nobody plays an old game.
-      var BUILD = 'r13';
+      var BUILD = 'r14';
 
       function checkBuild() {
         try {
