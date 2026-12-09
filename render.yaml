@@ -25,3 +25,12 @@ services:
       - path: /*
         name: Referrer-Policy
         value: no-referrer
+
+  # Spectate relay: a tiny in-memory room server, no dependencies.
+  - type: web
+    runtime: node
+    name: bias-relay
+    plan: free
+    buildCommand: ""
+    startCommand: node relay/server.js
+    healthCheckPath: /health
