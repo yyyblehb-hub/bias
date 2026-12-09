@@ -2288,7 +2288,7 @@
       }
 
       // A copy of an older build reloads once, so nobody plays an old game.
-      var BUILD = 'r18';
+      var BUILD = 'r19';
 
       function checkBuild() {
         try {
@@ -2382,9 +2382,10 @@
           bg: 'assets/bad-apple-bg.webp?v=2',
           audio: 'assets/bad-apple.mp3',
           video: 'assets/bad-apple-silent.mp4',
+          solo: true,
           pick: 0,
           charts: [
-            { stars: 2, chart: 'bad-apple-normal', notes: 368, solo: true }
+            { stars: 2, chart: 'bad-apple-normal', notes: 368 }
           ]
         },
         {
@@ -2396,8 +2397,9 @@
           art: 'assets/verity.webp',
           bg: 'assets/verity-bg.webp',
           audio: 'assets/verity.mp3',
+          theme: 'verity',
           charts: [
-            { stars: 2, chart: 'verity-normal', notes: 207, solo: false, theme: 'verity' }
+            { stars: 2, chart: 'verity-normal', notes: 207 }
           ]
         }
       ];
