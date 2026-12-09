@@ -1216,6 +1216,84 @@
     100% { transform: scale(1); }
   }
 
+  .ach-toasts {
+    position: fixed;
+    right: 22px;
+    bottom: 22px;
+    z-index: 40;
+    display: flex;
+    flex-direction: column-reverse;
+    gap: 10px;
+    pointer-events: none;
+  }
+
+  .ach-toast {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-width: 240px;
+    max-width: 340px;
+    padding: 10px 16px 10px 10px;
+    background: #050505;
+    border: 1px solid #ffffff;
+    border-radius: 9px;
+    box-shadow: 0 14px 44px rgba(0, 0, 0, 0.85);
+    color: #f2f2f2;
+    font-family: "Cinzel", "Times New Roman", serif;
+    transform: translate3d(120%, 26px, 0);
+    opacity: 0;
+    transition: transform 440ms cubic-bezier(0.2, 0.9, 0.3, 1), opacity 440ms ease;
+  }
+
+  .ach-toast.in {
+    transform: translate3d(0, 0, 0);
+    opacity: 1;
+  }
+
+  .ach-toast.out {
+    transform: translate3d(-26px, -16px, 0);
+    opacity: 0;
+  }
+
+  .ach-toast .icon {
+    flex: none;
+    width: 42px;
+    height: 42px;
+    border-radius: 50%;
+    object-fit: cover;
+    filter: grayscale(1);
+    border: 1px solid #2a2a2a;
+  }
+
+  .ach-toast .txt {
+    min-width: 0;
+  }
+
+  .ach-toast .label {
+    display: block;
+    font-size: clamp(9px, 0.68vw, 11px);
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: #9db7c6;
+  }
+
+  .ach-toast .title {
+    display: block;
+    margin-top: 4px;
+    font-size: clamp(13px, 1vw, 16px);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .badge .badge-icon {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    border-radius: 50%;
+  }
+
   .spec-head-row {
     display: flex;
     align-items: center;
@@ -1931,11 +2009,18 @@
 
       var user = read(KEY_USER, null);
       var scores = read(KEY_SCORES, []);
+      // The board holds points now, so entries from the percent days go.
+      scores = (Array.isArray(scores) ? scores : []).filter(function (e) {
+        return e && typeof e.score === 'number';
+      });
       var stats = read(KEY_STATS, { rounds: 0, last: 0, best: 0 });
       var unlocked = read(KEY_ACH, []);
 
       // Empty for now: the list fills in once the game has things to award.
-      var ACHIEVEMENTS = [];
+      var ACHIEVEMENTS = [
+        { id: 'named', name: 'Hello', desc: 'Enter your name.', target: 1, glyph: '', icon: 'assets/ach-name.jpg' },
+        { id: 'win', name: 'First win', desc: 'Win your first game.', target: 1, glyph: '', icon: 'assets/ach-win.jpg' }
+      ];
 
       // How far along an achievement is right now (0..target).
       function achProgress(a) {
@@ -2000,7 +2085,7 @@
           who.textContent = (i + 1) + '. ' + entry.name;
           var val = document.createElement('span');
           val.className = 'val';
-          val.textContent = entry.max ? commas(entry.score) : Math.round(entry.pct) + '%';
+          val.textContent = commas(entry.score);
           row.appendChild(who);
           row.appendChild(val);
           lbRows.appendChild(row);
@@ -2282,23 +2367,6 @@
         return run.accSum / run.judged;
       }
 
-      function tone(freq, gain, length) {
-        try {
-          if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-          var o = audioCtx.createOscillator();
-          var g = audioCtx.createGain();
-          o.type = 'triangle';
-          o.frequency.value = freq;
-          o.connect(g);
-          g.connect(audioCtx.destination);
-          var t0 = audioCtx.currentTime;
-          g.gain.setValueAtTime(gain, t0);
-          g.gain.exponentialRampToValueAtTime(0.0001, t0 + length);
-          o.start(t0);
-          o.stop(t0 + length + 0.02);
-        } catch (e) { /* no audio device, the game still runs */ }
-      }
-
       function popJudge(name) {
         judgePop.textContent = name.toUpperCase() + '!';
         judgePop.className = 'judge-pop ' + name;
@@ -2350,7 +2418,6 @@
           score: run.score, combo: run.combo, acc: accuracy(), health: Math.round(run.health),
           i: run.judged, total: run.notes.length
         });
-        tone({ perfect: 880, great: 700, bad: 420, miss: 170 }[j.name], 0.05, 0.1);
         if (run.health <= 0) endGame(false);
       }
 
@@ -2449,7 +2516,6 @@
             run.score = Math.max(0, run.score - Math.round(6000 * run.tune.scoreScale));
             refreshHud();
             popJudge('miss');
-            tone(170, 0.05, 0.12);
           }
         }
 
@@ -2764,6 +2830,7 @@
         gameResult.classList.add('show');
         document.getElementById('result-retry').addEventListener('click', function () { startGame(song); });
         document.getElementById('result-continue').addEventListener('click', exitGame);
+        if (cleared) unlock('win');
         window.BIAS.reportRound(acc, 100, finalScore, Math.round(run.notes.length * 1000 * run.tune.scoreScale) + clearAward);
       }
 
@@ -2831,7 +2898,6 @@
         run.health = Math.max(0, run.health - 10 * run.tune.penaltyScale);
         refreshHud();
         popJudge('miss');
-        tone(170, 0.05, 0.1);
         if (run.health <= 0) endGame(false);
       }
 
@@ -2859,7 +2925,16 @@
         if (!a) return;
         var got = unlocked.indexOf(a.id) !== -1;
         var have = achProgress(a);
-        detailBadge.textContent = a.glyph;
+        detailBadge.textContent = '';
+        if (a.icon) {
+          var detailImg = document.createElement('img');
+          detailImg.className = 'badge-icon';
+          detailImg.src = a.icon;
+          detailImg.alt = '';
+          detailBadge.appendChild(detailImg);
+        } else {
+          detailBadge.textContent = a.glyph;
+        }
         detailBadge.className = 'badge' + (got ? ' got' : '');
         detailName.textContent = a.name;
         detailState.textContent = got ? 'unlocked' : 'locked';
@@ -2903,7 +2978,15 @@
 
           var badge = document.createElement('span');
           badge.className = 'badge';
-          badge.textContent = a.glyph;
+          if (a.icon) {
+            var badgeImg = document.createElement('img');
+            badgeImg.className = 'badge-icon';
+            badgeImg.src = a.icon;
+            badgeImg.alt = '';
+            badge.appendChild(badgeImg);
+          } else {
+            badge.textContent = a.glyph;
+          }
 
           var meta = document.createElement('span');
           meta.className = 'meta';
@@ -2937,6 +3020,42 @@
         if (unlocked.indexOf(id) !== -1) return;
         unlocked.push(id);
         write(KEY_ACH, unlocked);
+        achToast(id);
+      }
+
+      // The note slides in from the right, waits, then fades and removes itself.
+      function achToast(id) {
+        var a = achById(id);
+        if (!a) return;
+        var wrap = document.getElementById('ach-toasts');
+        if (!wrap) return;
+        var box = document.createElement('div');
+        box.className = 'ach-toast';
+        if (a.icon) {
+          var img = document.createElement('img');
+          img.className = 'icon';
+          img.src = a.icon;
+          img.alt = '';
+          box.appendChild(img);
+        }
+        var txt = document.createElement('span');
+        txt.className = 'txt';
+        var label = document.createElement('span');
+        label.className = 'label';
+        label.textContent = 'achievement';
+        var title = document.createElement('span');
+        title.className = 'title';
+        title.textContent = a.name;
+        txt.appendChild(label);
+        txt.appendChild(title);
+        box.appendChild(txt);
+        wrap.appendChild(box);
+        requestAnimationFrame(function () { box.classList.add('in'); });
+        setTimeout(function () {
+          box.classList.remove('in');
+          box.classList.add('out');
+          setTimeout(function () { if (box.parentNode) box.parentNode.removeChild(box); }, 520);
+        }, 3200);
       }
 
       function openOverlay(el) {
@@ -3335,5 +3454,7 @@
       });
     })();
   </script>
+  <div class="ach-toasts" id="ach-toasts" aria-live="polite"></div>
+
 </body>
 </html>
