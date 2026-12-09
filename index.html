@@ -1414,6 +1414,51 @@
     letter-spacing: 0.02em;
   }
 
+  .spec-stage {
+    position: relative;
+    flex: 1 1 auto;
+    min-height: 200px;
+    display: flex;
+    gap: 12px;
+    padding: 10px;
+    border: 1px solid rgba(242, 242, 242, 0.18);
+    border-radius: 12px;
+    overflow: hidden;
+  }
+
+  .spec-lane {
+    position: relative;
+    flex: 1 1 0;
+    border-radius: 8px;
+    background: rgba(255, 255, 255, 0.035);
+    overflow: hidden;
+    transition: background 90ms linear;
+  }
+
+  .spec-lane.hit {
+    background: rgba(255, 255, 255, 0.18);
+  }
+
+  .spec-note {
+    position: absolute;
+    left: 12%;
+    width: 76%;
+    height: 2.6%;
+    min-height: 5px;
+    border-radius: 4px;
+    background: #f2f2f2;
+  }
+
+  .spec-hitline {
+    position: absolute;
+    left: 16px;
+    right: 16px;
+    top: 78%;
+    height: 2px;
+    background: #ffffff;
+    box-shadow: 0 0 12px rgba(255, 255, 255, 0.55);
+  }
+
   .spec-feed {
     flex: 1;
     margin: 0;
@@ -1911,6 +1956,13 @@
     <div class="spec-head">
       <div class="spec-who" id="spec-who">waiting…</div>
       <div class="spec-live">live</div>
+    </div>
+    <div class="spec-stage" id="spec-stage">
+      <div class="spec-lane" data-lane="0"></div>
+      <div class="spec-lane" data-lane="1"></div>
+      <div class="spec-lane" data-lane="2"></div>
+      <div class="spec-lane" data-lane="3"></div>
+      <div class="spec-hitline"></div>
     </div>
     <div class="spec-stats">
       <div class="spec-stat">score<b id="spec-score">0</b></div>
@@ -2493,6 +2545,7 @@
         popJudge(j.name);
         specSend({
           t: 'hit', lane: note.lane, j: j.name, off: Math.round(clockMs() - note.t),
+          nt: Math.round(note.t),
           score: run.score, combo: run.combo, acc: accuracy(), health: Math.round(run.health),
           i: run.judged, total: run.notes.length
         });
@@ -3370,6 +3423,91 @@
         while (specFeed.children.length > 14) specFeed.removeChild(specFeed.lastChild);
       }
 
+      // --------------------------------------------- watching the screen
+      // The watcher already has the same chart in this page, so it draws the
+      // notes itself and keeps its place with the player's own hits.
+      var specStage = document.getElementById('spec-stage');
+      var specPlay = { notes: null, idx: 0, pos: 0, approach: 900, playing: false, raf: 0, last: 0, live: [] };
+
+      function specLanes() {
+        return specStage ? specStage.querySelectorAll('.spec-lane') : [];
+      }
+
+      function specClearNotes() {
+        for (var i = 0; i < specPlay.live.length; i++) {
+          var el = specPlay.live[i].el;
+          if (el && el.parentNode) el.parentNode.removeChild(el);
+        }
+        specPlay.live = [];
+      }
+
+      function specPaint() {
+        var notes = specPlay.notes;
+        if (!notes) return;
+        var pos = specPlay.pos, approach = specPlay.approach, lanes = specLanes();
+        while (specPlay.idx < notes.length && notes[specPlay.idx][0] < pos + approach) {
+          var n = notes[specPlay.idx];
+          specPlay.idx += 1;
+          if (n[0] > pos - 140 && lanes[n[1]]) {
+            var el = document.createElement('i');
+            el.className = 'spec-note';
+            if (n[2]) {
+              var long = Math.max(2.6, (n[2] / approach) * 78);
+              el.style.height = Math.min(78, long) + '%';
+            }
+            lanes[n[1]].appendChild(el);
+            specPlay.live.push({ el: el, t: n[0] });
+          }
+        }
+        for (var i = specPlay.live.length - 1; i >= 0; i--) {
+          var it = specPlay.live[i];
+          var rel = (it.t - pos) / approach;
+          if (rel < -0.22) {
+            if (it.el.parentNode) it.el.parentNode.removeChild(it.el);
+            specPlay.live.splice(i, 1);
+            continue;
+          }
+          it.el.style.top = (78 * (1 - rel)) + '%';
+        }
+      }
+
+      function specTick(ts) {
+        if (!specPlay.playing) return;
+        var dt = Math.min(60, ts - (specPlay.last || ts));
+        specPlay.last = ts;
+        specPlay.pos += dt;
+        specPaint();
+        specPlay.raf = requestAnimationFrame(specTick);
+      }
+
+      function specStartMirror(d) {
+        specStopMirror();
+        specPlay.notes = d && d.chart ? (CHART_DATA[d.chart] || null) : null;
+        specPlay.approach = starTuning((d && d.stars) || 2).approach;
+        specPlay.idx = 0;
+        specPlay.pos = 0;
+        specPlay.last = 0;
+        if (!specPlay.notes) return;
+        specPlay.playing = true;
+        specPlay.raf = requestAnimationFrame(specTick);
+      }
+
+      function specStopMirror() {
+        specPlay.playing = false;
+        if (specPlay.raf) cancelAnimationFrame(specPlay.raf);
+        specPlay.raf = 0;
+        specPlay.last = 0;
+        specClearNotes();
+      }
+
+      function specLaneFlash(lane) {
+        var lanes = specLanes();
+        if (!lanes[lane]) return;
+        var el = lanes[lane];
+        el.classList.add('hit');
+        setTimeout(function () { el.classList.remove('hit'); }, 110);
+      }
+
       function specApply(d) {
         if (!d || !d.t) return;
         if (d.t === 'start') {
@@ -3381,11 +3519,14 @@
           specSet('spec-health', '100%');
           specSet('spec-notes', '0 / ' + (d.total || 0));
           specFeed.textContent = '';
+          specStartMirror(d);
           return;
         }
         if (d.t === 'hit') {
           specView.classList.add('on');
           specRow(d);
+          if (d.nt > specPlay.pos) specPlay.pos = d.nt;
+          specLaneFlash(d.lane);
           specSet('spec-score', String(d.score));
           specSet('spec-combo', String(d.combo));
           specSet('spec-acc', Number(d.acc || 0).toFixed(2) + '%');
@@ -3395,9 +3536,13 @@
         }
         if (d.t === 'end') {
           specSet('spec-notes', 'run over — ' + d.score + ' points, ' + Number(d.acc || 0).toFixed(2) + '%');
+          specStopMirror();
           return;
         }
-        if (d.t === 'stop') specSet('spec-notes', 'the player left');
+        if (d.t === 'stop') {
+          specSet('spec-notes', 'the player left');
+          specStopMirror();
+        }
       }
 
       function specWatch(code) {
@@ -3444,6 +3589,7 @@
 
       document.getElementById('spec-back').addEventListener('click', function () {
         spec.on = false;
+        specStopMirror();
         if (spec.source) { try { spec.source.close(); } catch (e) {} spec.source = null; }
         specView.classList.remove('on');
       });
