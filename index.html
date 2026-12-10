@@ -1048,15 +1048,15 @@
 
   .fade.on { opacity: 1; pointer-events: auto; }
 
-  /* The clip (or the song's background still) fills the whole screen: scaled
-     up until it covers both edges and cropped on the long side, never
-     stretched and never letterboxed. */
+  /* The clip (or the song's background still) keeps its own shape: it fills
+     the screen until it touches two edges and the black bars fill the other
+     two. The picture is never stretched and never cropped. */
   .game-video {
     position: absolute;
     inset: 0;
     width: 100%;
     height: 100%;
-    object-fit: cover;
+    object-fit: contain;
     z-index: 0;
     background: #000;
     filter: brightness(0.55) contrast(1.02);
@@ -2414,7 +2414,7 @@
       }
 
       // A copy of an older build reloads once, so nobody plays an old game.
-      var BUILD = 'r42';
+      var BUILD = 'r43';
 
       function checkBuild() {
         try {
