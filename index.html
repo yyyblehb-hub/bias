@@ -280,6 +280,29 @@
     color: #ffffff;
   }
 
+  /* The owner has no place in the ranking: the row sits last, tagged, and
+     still shows the points that were played for. */
+  .lb-row.owner {
+    border-style: dashed;
+    border-color: #3a3320;
+  }
+
+  .lb-row.owner .who {
+    color: #d8d8d8;
+  }
+
+  .lb-row .owner-tag {
+    margin-left: 8px;
+    padding: 2px 7px;
+    border: 1px solid #3a3320;
+    border-radius: 999px;
+    font-size: clamp(9px, 0.68vw, 11px);
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: #ffd60a;
+    white-space: nowrap;
+  }
+
   .empty {
     padding: 4px 0 14px;
     text-align: center;
@@ -2274,7 +2297,7 @@
       // The owner plays for fun, so the name never takes a place on a board.
       var OWNER_NAME = 'sernik';
       // Names that only ever came from test runs.
-      var BLOCKED_NAMES = ['me', 'bot', 'tester'];
+      var BLOCKED_NAMES = ['me', 'bot', 'tester', 'player', 'buffy'];
 
       function blockedName(n) {
         return BLOCKED_NAMES.indexOf(String(n || '').toLowerCase()) !== -1;
@@ -2351,11 +2374,24 @@
 
       function ranked() {
         var list = (SHARED !== null ? SHARED : scores).filter(function (e) {
-          return e && !blockedName(e.name) && !isOwner(e.name);
+          return e && !blockedName(e.name);
         });
-        return list.slice().sort(function (a, b) {
+        var owner = null;
+        var rest = [];
+        list.forEach(function (e) {
+          if (isOwner(e.name)) owner = e;
+          else rest.push(e);
+        });
+        rest.sort(function (a, b) {
           return (b.score || 0) - (a.score || 0) || (b.at || 0) - (a.at || 0);
         });
+        // The owner keeps no place in the ranking: the row sits under the
+        // list, tagged, and still shows the points that were played for.
+        if (owner) {
+          owner.owner = true;
+          rest.push(owner);
+        }
+        return rest;
       }
 
       var KEY_BOARD = 'bias.board';
@@ -2407,14 +2443,15 @@
         if (gone.length) putBack(gone);
         var note = document.getElementById('lb-note');
         if (note) {
-          note.textContent = 'shared board — ' + SHARED.length +
-            (SHARED.length === 1 ? ' player' : ' players');
+          var count = SHARED.filter(function (e) { return !isOwner(e.name); }).length;
+          note.textContent = 'shared board — ' + count +
+            (count === 1 ? ' player' : ' players');
         }
         renderLeaderboard();
       }
 
       // A copy of an older build reloads once, so nobody plays an old game.
-      var BUILD = 'r47';
+      var BUILD = 'r48';
 
       function checkBuild() {
         try {
@@ -2482,11 +2519,18 @@
           return;
         }
         rows.forEach(function (entry, i) {
+          var own = entry.owner || isOwner(entry.name);
           var row = document.createElement('div');
-          row.className = 'lb-row' + (entry.name === user ? ' me' : '');
+          row.className = 'lb-row' + (entry.name === user ? ' me' : '') + (own ? ' owner' : '');
           var who = document.createElement('span');
           who.className = 'who';
-          who.textContent = (i + 1) + '. ' + entry.name;
+          who.textContent = own ? entry.name : (i + 1) + '. ' + entry.name;
+          if (own) {
+            var tag = document.createElement('span');
+            tag.className = 'owner-tag';
+            tag.textContent = 'owner · unranked';
+            who.appendChild(tag);
+          }
           var val = document.createElement('span');
           val.className = 'val';
           val.textContent = commas(entry.score);

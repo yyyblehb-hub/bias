@@ -23,17 +23,26 @@ const MAX_RUNS = 50;
 // The owner plays for fun: the name never takes a place on a board.
 const OWNER = 'sernik';
 // Names that only ever came from test runs.
-const BLOCKED = new Set(['me', 'bot', 'tester']);
+const BLOCKED = new Set(['me', 'bot', 'tester', 'player', 'buffy']);
 
 const board = new Map(); // name -> { name, score, max, at }
 const owners = new Map(); // name -> browser id that took it
 const runs = new Map(); // song + '\n' + name -> { name, song, acc, score, at }
 
 function boardRows() {
-  return [...board.values()]
+  const out = [...board.values()]
     .filter(row => row.name.toLowerCase() !== OWNER)
     .sort((a, b) => b.score - a.score || a.name.localeCompare(b.name))
     .slice(0, MAX_ROWS);
+  // The owner keeps no place in the ranking: the row goes last, tagged, and
+  // still carries the points that were played for.
+  for (const row of board.values()) {
+    if (row.name.toLowerCase() === OWNER) {
+      out.push({ name: row.name, score: row.score, max: row.max, at: row.at, owner: true });
+      break;
+    }
+  }
+  return out;
 }
 
 function runRows(song) {
