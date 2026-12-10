@@ -2414,7 +2414,7 @@
       }
 
       // A copy of an older build reloads once, so nobody plays an old game.
-      var BUILD = 'r43';
+      var BUILD = 'r44';
 
       function checkBuild() {
         try {
@@ -2625,8 +2625,7 @@
           art: 'assets/cutie-mew-mew-magic.webp',
           bg: 'assets/cutie-mew-mew-magic.webp',
           audio: 'assets/cutie-mew-mew-magic.mp3',
-          soloFrom: 61660,
-          soloTo: 70080,
+          solo: false,
           charts: [
             { stars: 2, chart: 'cutie-mew-mew-magic-normal', notes: 459 }
           ]
@@ -2884,6 +2883,9 @@
       var soloWin = null;
 
       function soloWindowFor(song) {
+        // A song marked solo: false has no mouse part at all, even if one was
+        // saved for its chart in this browser.
+        if (song.solo === false) return null;
         var stock = song.solo ? { from: SOLO.from, to: SOLO.to } : null;
         var raw = null;
         try { raw = localStorage.getItem('bias.solo.' + song.chart); } catch (e) {}
@@ -3421,6 +3423,8 @@
       function endGame(cleared) {
         if (!run || run.finished) return;
         run.finished = true;
+        // No bar outlives its run: take every held bar off the field first.
+        run.holds.forEach(function (h) { if (h.tailEl) h.tailEl.remove(); });
         run.holds = [];
         cancelAnimationFrame(runFrame);
         var acc = accuracy();
@@ -3485,6 +3489,10 @@
           }
         }
         if (run) run.finished = true;
+        if (run && run.holds) {
+          run.holds.forEach(function (h) { if (h.tailEl) h.tailEl.remove(); });
+          run.holds = [];
+        }
         specSend({ t: 'stop' });
         gameEl.classList.remove('on');
         gameEl.setAttribute('aria-hidden', 'true');
