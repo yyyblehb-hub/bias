@@ -1736,23 +1736,43 @@
     font-weight: 700;
   }
 
+  /* The 3, 2, 1, GO! before the song. It flashes like a judgement, but it is
+     much bigger, so the count reads from the back of the room. */
   .game-count {
     position: absolute;
     z-index: 4;
-    top: 40%;
+    top: 42%;
     left: 50%;
     transform: translate(-50%, -50%);
-    font-size: calc(72 * var(--u));
+    font-size: calc(132 * var(--u));
     font-weight: 700;
-    letter-spacing: 0.06em;
+    letter-spacing: 0.02em;
     color: #f2f2f2;
-    text-shadow: 0 calc(4 * var(--v)) 0 rgba(0, 0, 0, 0.7);
+    text-shadow:
+      calc(4 * var(--u)) 0 0 #05050a,
+      calc(-4 * var(--u)) 0 0 #05050a,
+      0 calc(4 * var(--u)) 0 #05050a,
+      0 calc(-4 * var(--u)) 0 #05050a,
+      0 calc(6 * var(--v)) 0 #05050a,
+      0 0 calc(18 * var(--u)) rgba(0, 0, 0, 0.85);
     opacity: 0;
-    transition: opacity 0.2s ease;
+    will-change: transform, opacity;
     pointer-events: none;
+    white-space: nowrap;
   }
 
-  .game-count.show { opacity: 1; }
+  /* Each number snaps in and fades out before the next one lands. */
+  .game-count.show {
+    animation: count-zoom 480ms cubic-bezier(0.18, 0.89, 0.28, 1) forwards;
+  }
+
+  @keyframes count-zoom {
+    0% { opacity: 0; transform: translate(-50%, -50%) scale(0.55); }
+    12% { opacity: 1; transform: translate(-50%, -50%) scale(1.12); }
+    26% { transform: translate(-50%, -50%) scale(1); }
+    72% { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+    100% { opacity: 0; transform: translate(-50%, -50%) scale(0.94); }
+  }
 
   .judge-pop {
     position: absolute;
@@ -2394,7 +2414,7 @@
       }
 
       // A copy of an older build reloads once, so nobody plays an old game.
-      var BUILD = 'r38';
+      var BUILD = 'r39';
 
       function checkBuild() {
         try {
@@ -2823,6 +2843,28 @@
       // buttons. Bad Apple carries the stock window; any other song can set its
       // own in the creator, which stores it under the chart id.
       var SOLO = { from: 112000, to: 140000 };
+
+      // The roll before the song: the countdown clip says 3, 2, 1, GO and the
+      // music starts when it ends.
+      var countAudio = new Audio('assets/countdown.mp3');
+      countAudio.preload = 'auto';
+
+      function rollMs() {
+        return isFinite(countAudio.duration) && countAudio.duration > 1
+          ? countAudio.duration * 1000
+          : 4000;
+      }
+
+      // The big count and its timers, cleared the moment a run ends.
+      var countTimers = [];
+
+      function countReset() {
+        countTimers.forEach(function (id) { clearTimeout(id); });
+        countTimers = [];
+        try { countAudio.pause(); } catch (e) {}
+        try { countAudio.currentTime = 0; } catch (e) {}
+        if (gameCount) gameCount.classList.remove('show');
+      }
       var soloSong = false;
       var soloWin = null;
 
@@ -3249,6 +3291,10 @@
       }
 
       function beginRun(song, duration) {
+        countReset();
+        // The count starts on the first frame, so the song starts as its clip
+        // ends.
+        var roll = rollMs();
         for (var l = 0; l < 4; l++) {
           var lane = gameLanes.children[l];
           while (lane.firstChild) lane.removeChild(lane.firstChild);
@@ -3279,7 +3325,7 @@
           notes: laneNotes,
           hold: null,
           endAt: 0,
-          started: performance.now(),
+          started: performance.now() + roll,
           score: 0,
           judged: 0,
           accSum: 0,
@@ -3302,27 +3348,55 @@
         gameEl.classList.add('on');
         gameEl.setAttribute('aria-hidden', 'false');
         fadeUp();
-        gameCount.textContent = 'GO!';
-        gameCount.classList.add('show');
-        setTimeout(function () { gameCount.classList.remove('show'); }, 850);
         cancelAnimationFrame(runFrame);
         runFrame = requestAnimationFrame(tickGame);
 
-        if (run.media) {
-          try {
-            run.media.currentTime = 0;
-            run.media.volume = 1;
-            var p = run.media.play();
-            if (p && typeof p.catch === 'function') p.catch(function () {});
-          } catch (e) { /* silent run is better than a broken screen */ }
-        }
-        if (run.videoEl) {
-          try {
-            run.videoEl.currentTime = 0;
-            var v = run.videoEl.play();
-            if (v && typeof v.catch === 'function') v.catch(function () {});
-          } catch (e) { /* the lanes do not need the clip */ }
-        }
+        // The clock, the music and the picture wait for the roll to pass. The
+        // timers can outlive a quick quit, so the run is checked again.
+        var myRun = run;
+        var rolling = function () { return run === myRun && !run.finished; };
+        var showCount = function (text) {
+          if (!rolling()) return;
+          gameCount.textContent = text;
+          // Drop the class, reflow, add it back, so the flash replays on every
+          // number instead of only on the first one.
+          gameCount.className = 'game-count';
+          void gameCount.offsetWidth;
+          gameCount.classList.add('show');
+        };
+        var startSound = function () {
+          if (!rolling()) return;
+          if (run.media) {
+            try {
+              run.media.currentTime = 0;
+              run.media.volume = 1;
+              var p = run.media.play();
+              if (p && typeof p.catch === 'function') p.catch(function () {});
+            } catch (e) { /* silent run is better than a broken screen */ }
+          }
+          if (run.videoEl) {
+            try {
+              run.videoEl.currentTime = 0;
+              var v = run.videoEl.play();
+              if (v && typeof v.catch === 'function') v.catch(function () {});
+            } catch (e) { /* the lanes do not need the clip */ }
+          }
+        };
+
+        // The clip says the numbers; the text keeps the same beat and the song
+        // joins on the last one.
+        var step = roll / 4;
+        ['3', '2', '1', 'GO!'].forEach(function (label, i) {
+          var at = i * step;
+          if (at <= 0) { showCount(label); return; }
+          countTimers.push(setTimeout(function () { showCount(label); }, at));
+        });
+        try {
+          countAudio.currentTime = 0;
+          var c = countAudio.play();
+          if (c && typeof c.catch === 'function') c.catch(function () {});
+        } catch (e) { /* the count still reads without its sound */ }
+        countTimers.push(setTimeout(startSound, Math.max(0, roll)));
       }
 
       function endGame(cleared) {
@@ -3347,7 +3421,7 @@
           var lane = gameLanes.children[l];
           while (lane.firstChild) lane.removeChild(lane.firstChild);
         }
-        gameCount.classList.remove('show');
+        countReset();
         soloReset();
 
         var tiers = '';
@@ -3398,7 +3472,7 @@
         document.body.classList.remove('playing');
         try { chartAudio.pause(); } catch (e) {}
         try { chartVideo.pause(); } catch (e) {}
-        gameCount.classList.remove('show');
+        countReset();
         soloReset();
         for (var l = 0; l < 4; l++) {
           var lane = gameLanes.children[l];
