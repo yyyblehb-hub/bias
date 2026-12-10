@@ -608,10 +608,12 @@
 
     // The file is a plain asset with no byte-range support, so the whole clip
     // has to be buffered before a seek can land; preload "auto" does that.
-    // Both songs live in the game; the picker swaps the clip and the chart id.
+    // The picker swaps the clip and the chart id. Bad Apple and Verity live in
+    // the game; a song that is only here waits for its chart.
     var SONGS = [
       { song: 'assets/bad-apple.mp3', chart: 'bad-apple-normal', bpm: 139, name: 'Bad Apple!!' },
-      { song: 'assets/verity.mp3', chart: 'verity-normal', bpm: 126, name: "it's me, it's verity" }
+      { song: 'assets/verity.mp3', chart: 'verity-normal', bpm: 126, name: "it's me, it's verity" },
+      { song: 'assets/cutie-mew-mew-magic.mp3', chart: 'cutie-mew-mew-magic-normal', bpm: 180, name: 'cutie mew mew magic' }
     ];
     var songPick = 0;
 
