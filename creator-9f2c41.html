@@ -185,6 +185,24 @@
 
   .row:last-child { border-bottom: none; }
 
+  /* The mouse solo window: a tint over the stretch where the keys become the
+     two mouse buttons. It sits behind the notes, so they stay readable. */
+  .solo-band {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    width: 0;
+    z-index: -1;
+    display: none;
+    pointer-events: none;
+    background: rgba(255, 210, 74, 0.1);
+    border-left: 2px solid rgba(255, 210, 74, 0.55);
+    border-right: 2px solid rgba(255, 210, 74, 0.55);
+  }
+
+  .solo-band.on { display: block; }
+
   .lane-tag {
     position: absolute;
     left: 10px;
@@ -508,6 +526,7 @@
   <section class="stage">
     <div class="ruler" id="ruler"></div>
     <div class="grid" id="grid">
+      <div class="solo-band" id="solo-band"></div>
       <div class="playhead" id="playhead"></div>
     </div>
     <div class="pads" id="pads"></div>
@@ -523,6 +542,16 @@
           <option value="3">★★★</option>
         </select>
       </label>
+    </div>
+
+    <div class="group">
+      <h4>mouse solo</h4>
+      <div class="row2">
+        <button class="btn" id="solo-from" type="button">start here</button>
+        <button class="btn" id="solo-to" type="button">end here</button>
+      </div>
+      <p class="note" id="solo-read">off — the 4 keys play the whole chart</p>
+      <button class="btn ghost wide" id="solo-clear" type="button">turn off</button>
     </div>
 
     <div class="group">
@@ -575,6 +604,7 @@
     var LIB = 'bias.studio.charts';
     var DRAFT = 'bias.studio.draft';
     var OVERRIDE = 'bias.chart.';
+    var SOLO_KEY = 'bias.solo.';
 
     // The file is a plain asset with no byte-range support, so the whole clip
     // has to be buffered before a seek can land; preload "auto" does that.
@@ -632,6 +662,8 @@
     var libEl = document.getElementById('lib');
     var textEl = document.getElementById('text');
     var toastEl = document.getElementById('toast');
+    var soloReadEl = document.getElementById('solo-read');
+    var soloBand = document.getElementById('solo-band');
 
     var rows = [];
     var pads = [];
@@ -645,7 +677,9 @@
       redo: [],
       at: 0,
       len: 6000,
-      snapMode: 'half'
+      snapMode: 'half',
+      // null, or { from: ms, to: ms or null while only the start is set }.
+      solo: null
     };
 
     var nextId = 1;
@@ -733,6 +767,24 @@
     }
 
     function byT(a, b) { return a.t - b.t || a.lane - b.lane; }
+
+    // The mouse solo window, read back in plain words under its two buttons.
+    function soloReady() {
+      return !!(state.solo && state.solo.to != null && state.solo.to > state.solo.from);
+    }
+
+    function drawSolo() {
+      if (!state.solo) {
+        soloReadEl.textContent = 'off — the 4 keys play the whole chart';
+        return;
+      }
+      if (state.solo.to == null) {
+        soloReadEl.textContent = 'starts ' + fmtMs(state.solo.from / 1000) + ' · now set the end';
+        return;
+      }
+      soloReadEl.textContent = fmtMs(state.solo.from / 1000) + ' to ' + fmtMs(state.solo.to / 1000) +
+        ' · ' + ((state.solo.to - state.solo.from) / 1000).toFixed(1) + ' s';
+    }
 
     function snapStep() {
       if (state.snapMode === 'beat') return BEAT;
@@ -1027,6 +1079,20 @@
       var ppx = pxPerMs();
       playhead.style.left = ((now - state.at) * ppx).toFixed(1) + 'px';
 
+      // The solo window follows the playhead until its end is set.
+      if (state.solo) {
+        var soloEnd = state.solo.to == null ? now : state.solo.to;
+        if (soloEnd > state.solo.from) {
+          soloBand.classList.add('on');
+          soloBand.style.left = ((state.solo.from - state.at) * ppx).toFixed(1) + 'px';
+          soloBand.style.width = ((soloEnd - state.solo.from) * ppx).toFixed(1) + 'px';
+        } else {
+          soloBand.classList.remove('on');
+        }
+      } else {
+        soloBand.classList.remove('on');
+      }
+
       // The drawn grid is the actual snap grid, so a recorded note always sits
       // on a line instead of between them.
       var stepMs = snapStep() || BEAT / 4;
@@ -1120,7 +1186,8 @@
       saveTimer = setTimeout(function () {
         try {
           localStorage.setItem(DRAFT, JSON.stringify({
-            id: state.id, name: state.name, stars: state.stars, notes: rowsOut()
+            id: state.id, name: state.name, stars: state.stars, notes: rowsOut(),
+            solo: state.solo || null
           }));
         } catch (e) { /* a full disk just means no draft */ }
       }, 400);
@@ -1184,6 +1251,10 @@
       state.id = entry.id;
       state.name = entry.name;
       state.stars = entry.stars >= 3 ? 3 : 2;
+      state.solo = entry.solo && Number(entry.solo.to) > Number(entry.solo.from)
+        ? { from: Number(entry.solo.from), to: Number(entry.solo.to) }
+        : null;
+      drawSolo();
       state.notes = (entry.notes || []).map(function (r) {
         return { id: nextId++, t: r[0], lane: r[1], hold: r[2] || 0 };
       });
@@ -1206,6 +1277,7 @@
         name: (state.name || 'untitled').slice(0, 40),
         stars: state.stars >= 3 ? 3 : 2,
         notes: rowsOut(),
+        solo: soloReady() ? { from: Math.round(state.solo.from), to: Math.round(state.solo.to) } : null,
         at: Date.now()
       };
       state.id = entry.id;
@@ -1225,20 +1297,34 @@
       if (!state.notes.length) { toast('nothing to send'); return; }
       var id = SONGS[songPick].chart;
       try { localStorage.setItem(OVERRIDE + id, JSON.stringify(rowsOut())); } catch (e) { return; }
+      // The solo window travels with the chart. "false" means this chart has
+      // none, so the song never falls back to a stock window it does not own.
+      try {
+        localStorage.setItem(SOLO_KEY + id, soloReady()
+          ? JSON.stringify({ from: Math.round(state.solo.from), to: Math.round(state.solo.to) })
+          : 'false');
+      } catch (e) {}
       toast('game now plays this as the chart of ' + document.getElementById('song').options[songPick].text);
     }
 
     function resetGame() {
       try {
-        for (var i = 0; i < SONGS.length; i++) localStorage.removeItem(OVERRIDE + SONGS[i].chart);
+        for (var i = 0; i < SONGS.length; i++) {
+          localStorage.removeItem(OVERRIDE + SONGS[i].chart);
+          localStorage.removeItem(SOLO_KEY + SONGS[i].chart);
+        }
       } catch (e) {}
-      toast('game charts back to stock');
+      toast('game charts and mouse solos back to stock');
     }
 
     function testPlay() {
       if (!state.notes.length) { toast('nothing to play'); return; }
       try {
-        sessionStorage.setItem('bias.testChart', JSON.stringify({ stars: state.stars, notes: rowsOut() }));
+        sessionStorage.setItem('bias.testChart', JSON.stringify({
+          stars: state.stars,
+          notes: rowsOut(),
+          solo: soloReady() ? { from: Math.round(state.solo.from), to: Math.round(state.solo.to) } : false
+        }));
       } catch (e) { return; }
       location.href = 'index.html';
     }
@@ -1600,23 +1686,66 @@
     document.getElementById('apply').addEventListener('click', applyToGame);
     document.getElementById('reset').addEventListener('click', resetGame);
     document.getElementById('save').addEventListener('click', saveChart);
+
+    // ------------------------------------------------ the mouse solo window
+    function soloAt() {
+      return Math.round(audio.paused ? cursor : audio.currentTime * 1000);
+    }
+
+    document.getElementById('solo-from').addEventListener('click', function () {
+      var at = soloAt();
+      if (state.solo && state.solo.to != null && state.solo.to > at) state.solo.from = at;
+      else state.solo = { from: at, to: null };
+      drawSolo();
+      autosave();
+      toast('mouse solo starts at ' + fmtMs(at / 1000) + ' · play on, then end here');
+    });
+
+    document.getElementById('solo-to').addEventListener('click', function () {
+      var at = soloAt();
+      if (!state.solo) { toast('set the start first'); return; }
+      if (at <= state.solo.from + 200) { toast('the end must come after the start'); return; }
+      state.solo.to = at;
+      drawSolo();
+      autosave();
+      toast('mouse solo ' + fmtMs(state.solo.from / 1000) + ' to ' + fmtMs(at / 1000));
+    });
+
+    document.getElementById('solo-clear').addEventListener('click', function () {
+      state.solo = null;
+      drawSolo();
+      autosave();
+      toast('mouse solo off · the 4 keys play the whole chart');
+    });
+
     document.getElementById('export').addEventListener('click', function () {
-      textEl.value = JSON.stringify(rowsOut());
+      textEl.value = soloReady()
+        ? JSON.stringify({ solo: { from: Math.round(state.solo.from), to: Math.round(state.solo.to) }, notes: rowsOut() })
+        : JSON.stringify(rowsOut());
       textEl.focus();
       textEl.select();
       try {
         if (navigator.clipboard) navigator.clipboard.writeText(textEl.value);
       } catch (e) {}
-      toast('exported ' + state.notes.length + ' notes');
+      toast('exported ' + state.notes.length + ' notes' + (soloReady() ? ' + mouse solo' : ''));
     });
     document.getElementById('import').addEventListener('click', function () {
       var raw = textEl.value.trim();
       if (!raw) { toast('paste chart data first'); return; }
       var parsed;
       try { parsed = JSON.parse(raw); } catch (e) { toast('that is not json'); return; }
-      if (!Array.isArray(parsed)) { toast('expected a list of notes'); return; }
+      // A solo window may travel with the notes, as { solo, notes }.
+      var solo = null;
+      var list = parsed;
+      if (parsed && !Array.isArray(parsed) && Array.isArray(parsed.notes)) {
+        list = parsed.notes;
+        if (parsed.solo && Number(parsed.solo.to) > Number(parsed.solo.from)) {
+          solo = { from: Number(parsed.solo.from), to: Number(parsed.solo.to) };
+        }
+      }
+      if (!Array.isArray(list)) { toast('expected a list of notes'); return; }
       var notes = [];
-      parsed.forEach(function (item) {
+      list.forEach(function (item) {
         if (Array.isArray(item) && item.length >= 2) {
           notes.push({ id: nextId++, t: Number(item[0]) || 0, lane: clamp(Number(item[1]) || 0, 0, 3), hold: Number(item[2]) || 0 });
         } else if (item && typeof item === 'object' && 't' in item) {
@@ -1628,11 +1757,13 @@
       pushUndo();
       state.notes = notes;
       state.sel = [];
+      state.solo = solo;
+      drawSolo();
       noteEls = {};
       grid.querySelectorAll('.cn').forEach(function (el) { el.remove(); });
       refreshMeta();
       autosave();
-      toast('loaded ' + notes.length + ' notes');
+      toast('loaded ' + notes.length + ' notes' + (solo ? ' + mouse solo' : ''));
     });
 
     document.getElementById('song').addEventListener('change', function (e) {
@@ -1651,6 +1782,8 @@
       state.stars = 2;
       state.notes = [];
       state.sel = [];
+      state.solo = null;
+      drawSolo();
       state.undo.length = 0;
       state.redo.length = 0;
       noteEls = {};
@@ -1696,11 +1829,15 @@
           return { id: nextId++, t: r[0], lane: r[1], hold: r[2] || 0 };
         });
         state.notes.sort(byT);
+        state.solo = d.solo && Number(d.solo.to) > Number(d.solo.from)
+          ? { from: Number(d.solo.from), to: Number(d.solo.to) }
+          : null;
       } catch (e) { /* a corrupt draft is just a blank chart */ }
     }
 
     nameInput.value = state.name;
     starsSel.value = String(state.stars);
+    drawSolo();
     renderLib();
     refreshMeta();
     draw();

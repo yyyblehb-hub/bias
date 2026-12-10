@@ -2394,7 +2394,7 @@
       }
 
       // A copy of an older build reloads once, so nobody plays an old game.
-      var BUILD = 'r37';
+      var BUILD = 'r38';
 
       function checkBuild() {
         try {
@@ -2819,9 +2819,32 @@
         fallback: 219000
       };
 
-      // The mouse solo window, the old apple spot in the song.
+      // The mouse solo window: a stretch where the keys become the two mouse
+      // buttons. Bad Apple carries the stock window; any other song can set its
+      // own in the creator, which stores it under the chart id.
       var SOLO = { from: 112000, to: 140000 };
       var soloSong = false;
+      var soloWin = null;
+
+      function soloWindowFor(song) {
+        var stock = song.solo ? { from: SOLO.from, to: SOLO.to } : null;
+        var raw = null;
+        try { raw = localStorage.getItem('bias.solo.' + song.chart); } catch (e) {}
+        if (raw === null) {
+          // A song can ship its own window instead of the stock one.
+          var from = Number(song.soloFrom);
+          var to = Number(song.soloTo);
+          return from >= 0 && to > from ? { from: from, to: to } : stock;
+        }
+        var saved = null;
+        try { saved = JSON.parse(raw); } catch (e) { return stock; }
+        // A chart with no solo writes false, so it never borrows the stock one.
+        if (saved === false) return null;
+        if (saved && Number(saved.from) >= 0 && Number(saved.to) > Number(saved.from)) {
+          return { from: Number(saved.from), to: Number(saved.to) };
+        }
+        return stock;
+      }
 
       function chartNotes(song) {
         var rows = CHART_DATA[song.chart] || [];
@@ -2830,7 +2853,7 @@
           var note = { t: r[0], lane: r[1], hold: r[2] || 0, done: false, el: null, tailEl: null };
           // Inside the solo every note goes to an outer lane, left and right in
           // turn, so one click plays one note. Holds are dropped there.
-          if (song.solo && r[0] >= SOLO.from && r[0] < SOLO.to) {
+          if (soloWin && r[0] >= soloWin.from && r[0] < soloWin.to) {
             note.lane = seen % 2 === 0 ? 0 : 3;
             note.hold = 0;
             seen += 1;
@@ -2994,7 +3017,7 @@
       }
 
       function tickMouse(now) {
-        var active = soloSong && now >= SOLO.from && now < SOLO.to;
+        var active = !!soloWin && now >= soloWin.from && now < soloWin.to;
         if (active === soloOn) return;
         soloOn = active;
         if (active) soloPlace();
@@ -3238,7 +3261,8 @@
         judgePop.textContent = '';
         buildKeyHints();
         soloReset();
-        soloSong = !!song.solo;
+        soloWin = soloWindowFor(song);
+        soloSong = !!soloWin;
         gameEl.classList.toggle('theme-verity', song.theme === 'verity');
 
         // The chart's own rating drives the tuning; 1 star if a song omits it.
@@ -4060,6 +4084,13 @@
         CHART_DATA['test-chart'] = chart.notes;
         var song = JSON.parse(JSON.stringify(SONGS[0]));
         song.chart = 'test-chart';
+        // The creator sends the mouse solo window it was given, or false for
+        // none, so a test run plays exactly what the chart says.
+        song.solo = false;
+        if (chart.solo && Number(chart.solo.to) > Number(chart.solo.from)) {
+          song.soloFrom = Number(chart.solo.from);
+          song.soloTo = Number(chart.solo.to);
+        }
         song.stars = chart.stars >= 3 ? 3 : 2;
         song.notes = chart.notes.length;
         enter();
