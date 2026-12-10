@@ -23,7 +23,7 @@ const MAX_RUNS = 50;
 // The owner plays for fun: the name never takes a place on a board.
 const OWNER = 'sernik';
 // Names that only ever came from test runs.
-const BLOCKED = new Set(['me', 'bot', 'tester', 'player', 'buffy']);
+const BLOCKED = new Set(['me', 'bot', 'tester', 'player', 'buffy', 'buffytest', 'alice', 'bob']);
 
 const board = new Map(); // name -> { name, score, max, at }
 const owners = new Map(); // name -> browser id that took it

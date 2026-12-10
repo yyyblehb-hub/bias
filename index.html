@@ -2297,7 +2297,7 @@
       // The owner plays for fun, so the name never takes a place on a board.
       var OWNER_NAME = 'sernik';
       // Names that only ever came from test runs.
-      var BLOCKED_NAMES = ['me', 'bot', 'tester', 'player', 'buffy'];
+      var BLOCKED_NAMES = ['me', 'bot', 'tester', 'player', 'buffy', 'buffytest', 'alice', 'bob'];
 
       function blockedName(n) {
         return BLOCKED_NAMES.indexOf(String(n || '').toLowerCase()) !== -1;
@@ -2451,7 +2451,7 @@
       }
 
       // A copy of an older build reloads once, so nobody plays an old game.
-      var BUILD = 'r48';
+      var BUILD = 'r49';
 
       function checkBuild() {
         try {
