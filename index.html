@@ -1069,7 +1069,7 @@
   .game-back {
     position: absolute;
     z-index: 6;
-    top: calc(78 * var(--v));
+    top: calc(96 * var(--v));
     left: calc(20 * var(--u));
     padding: calc(8 * var(--v)) calc(20 * var(--u));
     background: #0d0d0d;
@@ -1145,10 +1145,10 @@
     position: absolute;
     /* Starts under the timer and accuracy line, so no note or hold body
        crosses the text or runs off the top of the screen. */
-    top: calc(78 * var(--v));
+    top: calc(96 * var(--v));
     left: 0;
     right: 0;
-    height: calc(var(--hit) - 78 * var(--v));
+    height: calc(var(--hit) - 96 * var(--v));
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
@@ -2395,7 +2395,7 @@
       }
 
       // A copy of an older build reloads once, so nobody plays an old game.
-      var BUILD = 'r34';
+      var BUILD = 'r35';
 
       function checkBuild() {
         try {
