@@ -2414,7 +2414,7 @@
       }
 
       // A copy of an older build reloads once, so nobody plays an old game.
-      var BUILD = 'r40';
+      var BUILD = 'r41';
 
       function checkBuild() {
         try {
@@ -2999,9 +2999,11 @@
           note.el.remove();
           note.el = null;
         }
-        // A hold keeps its tail after the head lands; a miss drops it.
+        // A hold keeps its tail after the head lands; a miss drops it. Two
+        // holds can be alive at the same time, so every one keeps its own
+        // bar instead of replacing the bar before it.
         if (note.hold && j.name !== 'miss') {
-          run.hold = { lane: note.lane, end: note.t + note.hold, tailEl: note.tailEl };
+          run.holds.push({ lane: note.lane, end: note.t + note.hold, tailEl: note.tailEl });
         } else if (note.tailEl) {
           note.tailEl.remove();
           note.tailEl = null;
@@ -3218,17 +3220,19 @@
           }
         });
 
-        // The held tail keeps shrinking until it reaches the keys.
-        if (run.hold) {
-          var tailLeft = Math.max(0, Math.min(100, 100 * (1 - (run.hold.end - now) / approach)));
-          if (run.hold.tailEl) {
-            run.hold.tailEl.style.top = tailLeft + '%';
-            run.hold.tailEl.style.height = (100 - tailLeft) + '%';
-            run.hold.tailEl.classList.toggle('off-top', 100 * (1 - (run.hold.end - now) / approach) < 0);
+        // Every held bar keeps shrinking until its own end reaches the keys.
+        for (var hi = run.holds.length - 1; hi >= 0; hi--) {
+          var held = run.holds[hi];
+          var leftRaw = 100 * (1 - (held.end - now) / approach);
+          var tailLeft = Math.max(0, Math.min(100, leftRaw));
+          if (held.tailEl) {
+            held.tailEl.style.top = tailLeft + '%';
+            held.tailEl.style.height = (100 - tailLeft) + '%';
+            held.tailEl.classList.toggle('off-top', leftRaw < 0);
           }
-          if (now >= run.hold.end) {
-            if (run.hold.tailEl) run.hold.tailEl.remove();
-            run.hold = null;
+          if (now >= held.end) {
+            if (held.tailEl) held.tailEl.remove();
+            run.holds.splice(hi, 1);
           }
         }
 
@@ -3338,7 +3342,7 @@
           videoSynced: false,
           tune: starTuning(star),
           notes: laneNotes,
-          hold: null,
+          holds: [],
           endAt: 0,
           started: performance.now() + roll,
           score: 0,
@@ -3417,7 +3421,7 @@
       function endGame(cleared) {
         if (!run || run.finished) return;
         run.finished = true;
-        run.hold = null;
+        run.holds = [];
         cancelAnimationFrame(runFrame);
         var acc = accuracy();
         var song = run.song;
@@ -3533,11 +3537,16 @@
       });
 
       // Dropping a hold before its tail lands breaks the combo.
-      function breakHold() {
-        if (!run || !run.hold) return;
-        var tail = run.hold.tailEl;
-        run.hold = null;
-        if (tail) tail.remove();
+      function breakHold(lane) {
+        if (!run || !run.holds.length) return;
+        var at = -1;
+        for (var i = 0; i < run.holds.length; i++) {
+          if (run.holds[i].lane === lane) { at = i; break; }
+        }
+        if (at < 0) return;
+        var dropped = run.holds[at];
+        run.holds.splice(at, 1);
+        if (dropped.tailEl) dropped.tailEl.remove();
         run.judged += 1;
         run.counts.miss += 1;
         run.combo = 0;
@@ -3551,12 +3560,22 @@
         var lane = laneFor(e);
         if (lane === -1) return;
         setKeyHeld(lane, false);
-        if (run && run.hold && run.hold.lane === lane && clockMs() < run.hold.end - 90) breakHold();
+        if (!run) return;
+        var nowKey = clockMs();
+        for (var k = 0; k < run.holds.length; k++) {
+          if (run.holds[k].lane === lane && nowKey < run.holds[k].end - 90) {
+            breakHold(lane);
+            break;
+          }
+        }
       });
 
       window.addEventListener('blur', function () {
         keyEls.forEach(function (el) { el.classList.remove('pressed'); });
-        if (run && run.hold) breakHold();
+        if (!run || !run.holds.length) return;
+        // Every held lane drops its bar when the window loses focus.
+        var held = run.holds.map(function (h) { return h.lane; });
+        held.forEach(function (lane) { breakHold(lane); });
       });
 
       function achById(id) {
