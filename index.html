@@ -2414,7 +2414,7 @@
       }
 
       // A copy of an older build reloads once, so nobody plays an old game.
-      var BUILD = 'r44';
+      var BUILD = 'r45';
 
       function checkBuild() {
         try {
@@ -2627,7 +2627,7 @@
           audio: 'assets/cutie-mew-mew-magic.mp3',
           solo: false,
           charts: [
-            { stars: 2, chart: 'cutie-mew-mew-magic-normal', notes: 459 }
+            { stars: 5, chart: 'cutie-mew-mew-magic-normal', notes: 459 }
           ]
         }
       ];
@@ -2825,15 +2825,15 @@
       var HIT_WINDOW = JUDGE[JUDGE.length - 2].window;
       var JUDGE_NAMES = JUDGE.map(function (j) { return j.name; });
 
-      // 1 star is slow and forgiving, 9 stars is fast and tight. Health works
-      // the same at every star: the level changes the chart and the speed, not
-      // what a miss costs.
-      function starTuning(star) {
-        var t = (star - 1) / 8;
+      // The stars only say how hard a chart looks. They no longer change the
+      // speed, the hit windows, the points or the health, so every song plays
+      // the same way and only its chart is different. These are the values the
+      // 2 star charts always used, so nothing changes to the runs you know.
+      function starTuning() {
         return {
-          approach: Math.round(1250 - 640 * t),
-          windowScale: 1.6 - 1.05 * t,
-          scoreScale: star,
+          approach: 1170,
+          windowScale: 1.46875,
+          scoreScale: 2,
           penaltyScale: 1,
           healScale: 1
         };
