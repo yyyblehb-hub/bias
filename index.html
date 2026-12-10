@@ -3,6 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="icon" type="image/svg+xml" href="assets/favicon-black.svg">
 <title>Rhythm</title>
 <style>
   /* Self-hosted so the menu never waits on a font CDN.
@@ -2385,7 +2386,7 @@
       }
 
       // A copy of an older build reloads once, so nobody plays an old game.
-      var BUILD = 'r32';
+      var BUILD = 'r33';
 
       function checkBuild() {
         try {
@@ -2723,7 +2724,12 @@
           return;
         }
 
-        SONGS.forEach(function (song) {
+        // Pancake town is a cameo: it always sits at the end.
+        var order = SONGS.slice().sort(function (a, b) {
+          return (a.cap ? 1 : 0) - (b.cap ? 1 : 0);
+        });
+
+        order.forEach(function (song) {
           var row = document.createElement('div');
           row.className = 'song-row';
           row.setAttribute('role', 'button');
