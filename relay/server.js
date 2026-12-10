@@ -10,7 +10,8 @@
 //
 // Rooms live in memory and are dropped two hours after the last use, so a
 // room code is only good for one session. The boards live in memory too, so
-// they start again empty when the service restarts.
+// they start again empty when the service restarts. Test names are refused,
+// and the owner's row is never taken from a browser copy.
 const http = require('http');
 
 const PORT = process.env.PORT || 8787;
