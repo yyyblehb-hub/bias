@@ -196,6 +196,9 @@ const server = http.createServer((req, res) => {
             if (!row) continue;
             const who = cleanName(row.name);
             if (!who || BLOCKED.has(who.toLowerCase())) continue;
+            // The owner's points come from the owner's own runs. A copy of his
+            // row in some browser must not put points back on the board.
+            if (who.toLowerCase() === OWNER) continue;
             const kept = board.get(who) || { name: who, score: 0, max: 0, at: 0 };
             kept.score = Math.max(kept.score, clip(row.score));
             kept.max = Math.max(kept.max, clip(row.max));

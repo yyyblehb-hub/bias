@@ -2422,10 +2422,14 @@
 
       function putBack(rows) {
         try {
+          // The owner's points come from the owner's own runs, so a browser
+          // copy of his row never goes back to the board.
+          var send = rows.filter(function (e) { return e && !isOwner(e.name); });
+          if (!send.length) return;
           fetch(BOARD_URL, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ restore: rows.slice(0, 100) })
+            body: JSON.stringify({ restore: send.slice(0, 100) })
           }).catch(function () {});
         } catch (e) {}
       }
@@ -2451,7 +2455,7 @@
       }
 
       // A copy of an older build reloads once, so nobody plays an old game.
-      var BUILD = 'r49';
+      var BUILD = 'r50';
 
       function checkBuild() {
         try {
