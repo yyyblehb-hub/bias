@@ -2386,8 +2386,9 @@
           return (b.score || 0) - (a.score || 0) || (b.at || 0) - (a.at || 0);
         });
         // The owner keeps no place in the ranking: the row sits under the
-        // list, tagged, and still shows the points that were played for.
-        if (owner) {
+        // list, tagged, and still shows the points that were played for. Only
+        // the relay can say what those points are, never a local copy.
+        if (owner && SHARED !== null) {
           owner.owner = true;
           rest.push(owner);
         }
@@ -2409,7 +2410,12 @@
         }
         var cached = read(KEY_BOARD, []);
         var i;
-        for (i = 0; i < cached.length; i++) add(cached[i]);
+        for (i = 0; i < cached.length; i++) {
+          // A browser copy of the owner's row is never trusted: the owner only
+          // shows the points the relay holds for him.
+          if (cached[i] && isOwner(cached[i].name)) continue;
+          add(cached[i]);
+        }
         for (i = 0; i < list.length; i++) add(list[i]);
         var out = [];
         for (var key in byName) {
@@ -2455,7 +2461,7 @@
       }
 
       // A copy of an older build reloads once, so nobody plays an old game.
-      var BUILD = 'r50';
+      var BUILD = 'r51';
 
       function checkBuild() {
         try {
