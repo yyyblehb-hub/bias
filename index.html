@@ -1048,15 +1048,15 @@
 
   .fade.on { opacity: 1; pointer-events: auto; }
 
-  /* YouTube-fullscreen sizing: the clip fills the screen at its own shape —
-     scaled up until it touches two edges, black bars on the other two, never
-     stretched. */
+  /* The clip (or the song's background still) fills the whole screen: scaled
+     up until it covers both edges and cropped on the long side, never
+     stretched and never letterboxed. */
   .game-video {
     position: absolute;
     inset: 0;
     width: 100%;
     height: 100%;
-    object-fit: contain;
+    object-fit: cover;
     z-index: 0;
     background: #000;
     filter: brightness(0.55) contrast(1.02);
@@ -2414,7 +2414,7 @@
       }
 
       // A copy of an older build reloads once, so nobody plays an old game.
-      var BUILD = 'r41';
+      var BUILD = 'r42';
 
       function checkBuild() {
         try {
