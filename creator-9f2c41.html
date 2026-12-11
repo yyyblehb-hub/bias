@@ -43,6 +43,7 @@
   }
 
   .mark {
+    white-space: nowrap;
     font-size: 12px;
     font-weight: 700;
     letter-spacing: 0.18em;
@@ -460,6 +461,16 @@
 
   .row2 { display: flex; gap: 7px; }
   .row2 .btn { flex: 1; }
+  .row2 .field { flex: 1; }
+
+  /* One plain list of sub-blocks for the folded "more options" area. */
+  .sub { display: flex; flex-direction: column; gap: 7px; }
+  .sub h4 { margin: 0; }
+
+  #more { display: flex; flex-direction: column; gap: 14px; padding-top: 4px; }
+  #more[hidden] { display: none; }
+
+  .ws-pick select { min-width: 156px; }
 
   textarea {
     width: 100%;
@@ -494,6 +505,9 @@
 <body>
 <header>
   <span class="mark">bias <b>· chart creator</b></span>
+  <label class="field ws-pick">workspace
+    <select id="ws"></select>
+  </label>
   <label class="field">song
     <select id="song">
       <option value="0" selected>Bad Apple!!</option>
@@ -502,23 +516,6 @@
   <button class="btn" id="play" type="button">play</button>
   <button class="btn rec" id="rec" type="button" aria-pressed="true" title="keys place notes live while the song plays">rec on</button>
   <span class="clock" id="clock">0:00.000 / 0:00.000</span>
-  <label class="field">snap
-    <select id="snap">
-      <option value="beat">1 beat</option>
-      <option value="half" selected>1/2 beat</option>
-      <option value="quarter">1/4 beat</option>
-      <option value="off">off</option>
-    </select>
-  </label>
-  <label class="field">zoom
-    <select id="zoom">
-      <option value="3000">3 s</option>
-      <option value="6000" selected>6 s</option>
-      <option value="10000">10 s</option>
-      <option value="16000">16 s</option>
-      <option value="24000">24 s</option>
-    </select>
-  </label>
   <span class="hint" id="hint">drag a box to pick many · click to place · del removes · space play · d f j k record</span>
 </header>
 
@@ -536,60 +533,85 @@
     <div class="group">
       <h4>chart</h4>
       <input id="name" type="text" value="untitled" maxlength="40" spellcheck="false">
-      <label class="field">stars
-        <select id="stars">
-          <option value="2" selected>★★</option>
-          <option value="3">★★★</option>
-        </select>
-      </label>
-    </div>
-
-    <div class="group">
-      <h4>mouse solo</h4>
       <div class="row2">
-        <button class="btn" id="solo-from" type="button">start here</button>
-        <button class="btn" id="solo-to" type="button">end here</button>
+        <label class="field">stars
+          <select id="stars">
+            <option value="2" selected>★★</option>
+            <option value="3">★★★</option>
+          </select>
+        </label>
+        <label class="field">snap
+          <select id="snap">
+            <option value="beat">1 beat</option>
+            <option value="half" selected>1/2 beat</option>
+            <option value="quarter">1/4 beat</option>
+            <option value="off">off</option>
+          </select>
+        </label>
       </div>
-      <p class="note" id="solo-read">off — the 4 keys play the whole chart</p>
-      <button class="btn ghost wide" id="solo-clear" type="button">turn off</button>
     </div>
 
     <div class="group">
-      <h4>chart read</h4>
+      <h4>do</h4>
+      <div class="row2">
+        <button class="btn" id="save" type="button">save chart</button>
+        <button class="btn ghost" id="new" type="button">new</button>
+      </div>
+      <button class="btn wide" id="test" type="button">test play</button>
+      <button class="btn wide" id="apply" type="button">use in game</button>
+      <p class="note">“use in game” swaps this chart into the game, in this browser only. no upload.</p>
+    </div>
+
+    <div class="group">
+      <h4>saved charts</h4>
+      <div class="lib" id="lib"></div>
+    </div>
+
+    <div class="group">
       <div class="stats">
         <span>notes <b id="count">0</b></span>
         <span>holds <b id="holds">0</b></span>
         <span>peak <b id="nps">0</b>/s</span>
       </div>
       <p class="note" id="status">rec ready</p>
-    </div>
-
-    <div class="group">
-      <h4>checks</h4>
       <div class="warn" id="warn"></div>
     </div>
 
     <div class="group">
-      <h4>game</h4>
-      <button class="btn wide" id="test" type="button">test play</button>
-      <button class="btn wide" id="apply" type="button">use in game</button>
-      <button class="btn ghost wide" id="reset" type="button">reset game chart</button>
-      <p class="note">“use in game” swaps the ★ rating above for this chart, in this browser only. no upload, nobody else sees it.</p>
-    </div>
+      <button class="btn ghost wide" id="more-btn" type="button" aria-expanded="false">more options</button>
+      <div id="more" hidden>
+        <div class="sub">
+          <h4>mouse solo</h4>
+          <div class="row2">
+            <button class="btn" id="solo-from" type="button">start here</button>
+            <button class="btn" id="solo-to" type="button">end here</button>
+          </div>
+          <p class="note" id="solo-read">off — the 4 keys play the whole chart</p>
+          <button class="btn ghost wide" id="solo-clear" type="button">turn off</button>
+        </div>
 
-    <div class="group">
-      <h4>library</h4>
-      <button class="btn wide" id="save" type="button">save chart</button>
-      <button class="btn ghost wide" id="new" type="button">new chart</button>
-      <div class="lib" id="lib"></div>
-    </div>
+        <div class="sub">
+          <h4>view</h4>
+          <label class="field">zoom
+            <select id="zoom">
+              <option value="3000">3 s</option>
+              <option value="6000" selected>6 s</option>
+              <option value="10000">10 s</option>
+              <option value="16000">16 s</option>
+              <option value="24000">24 s</option>
+            </select>
+          </label>
+          <button class="btn ghost wide" id="reset" type="button">reset game chart</button>
+        </div>
 
-    <div class="group">
-      <h4>data</h4>
-      <textarea id="text" spellcheck="false" placeholder="[[t, lane, hold], …]"></textarea>
-      <div class="row2">
-        <button class="btn" id="export" type="button">export</button>
-        <button class="btn ghost" id="import" type="button">load text</button>
+        <div class="sub">
+          <h4>data</h4>
+          <textarea id="text" spellcheck="false" placeholder="[[t, lane, hold], …]"></textarea>
+          <div class="row2">
+            <button class="btn" id="export" type="button">export</button>
+            <button class="btn ghost" id="import" type="button">load text</button>
+          </div>
+        </div>
       </div>
     </div>
   </aside>
@@ -605,6 +627,20 @@
     var DRAFT = 'bias.studio.draft';
     var OVERRIDE = 'bias.chart.';
     var SOLO_KEY = 'bias.solo.';
+
+    // Two people chart here. Each workspace keeps its own library and its own
+    // draft, so a chart from one never shows up in the other. The first
+    // workspace reads the old keys, so the charts already saved stay put.
+    var WS_KEY = 'bias.studio.ws';
+    var WORKSPACES = [
+      { id: 'sernik', label: "Sernik's workspace" },
+      { id: 'radmehr', label: "Radmehr's workspace" }
+    ];
+    var ws = 'sernik';
+
+    function libKey() { return ws === 'sernik' ? LIB : LIB + '.' + ws; }
+
+    function draftKey() { return ws === 'sernik' ? DRAFT : DRAFT + '.' + ws; }
 
     // The file is a plain asset with no byte-range support, so the whole clip
     // has to be buffered before a seek can land; preload "auto" does that.
@@ -661,6 +697,7 @@
     var statusEl = document.getElementById('status');
     var hintEl = document.getElementById('hint');
     var libEl = document.getElementById('lib');
+    var wsSel = document.getElementById('ws');
     var textEl = document.getElementById('text');
     var toastEl = document.getElementById('toast');
     var soloReadEl = document.getElementById('solo-read');
@@ -1182,29 +1219,43 @@
       toastTimer = setTimeout(function () { toastEl.classList.remove('show'); }, 2200);
     }
 
+    // The draft is written under the workspace that was open when it was made,
+    // so a switch in the next moment cannot send it to the other workspace.
     function autosave() {
       clearTimeout(saveTimer);
+      var key = draftKey();
+      var body = JSON.stringify({
+        id: state.id, name: state.name, stars: state.stars, notes: rowsOut(),
+        solo: state.solo || null
+      });
       saveTimer = setTimeout(function () {
-        try {
-          localStorage.setItem(DRAFT, JSON.stringify({
-            id: state.id, name: state.name, stars: state.stars, notes: rowsOut(),
-            solo: state.solo || null
-          }));
-        } catch (e) { /* a full disk just means no draft */ }
+        try { localStorage.setItem(key, body); } catch (e) { /* no draft then */ }
       }, 400);
+    }
+
+    // Write the waiting draft right now. A workspace switch does this first,
+    // so the last edit before the switch is not lost.
+    function flushDraft() {
+      clearTimeout(saveTimer);
+      try {
+        localStorage.setItem(draftKey(), JSON.stringify({
+          id: state.id, name: state.name, stars: state.stars, notes: rowsOut(),
+          solo: state.solo || null
+        }));
+      } catch (e) {}
     }
 
     // ---------------------------------------------------------------- library
     function loadLib() {
       try {
-        var raw = localStorage.getItem(LIB);
+        var raw = localStorage.getItem(libKey());
         var list = raw ? JSON.parse(raw) : [];
         return Array.isArray(list) ? list : [];
       } catch (e) { return []; }
     }
 
     function writeLib(list) {
-      try { localStorage.setItem(LIB, JSON.stringify(list)); } catch (e) {}
+      try { localStorage.setItem(libKey(), JSON.stringify(list)); } catch (e) {}
     }
 
     function renderLib() {
@@ -1329,6 +1380,86 @@
       } catch (e) { return; }
       location.href = 'index.html';
     }
+
+    // ----------------------------------------------------------- workspaces
+    // A fresh editor for the picked workspace, then that workspace's draft.
+    var openedBefore = false;
+
+    function openWorkspace(id, quiet) {
+      // The workspace that is open now keeps its work, even if the switch
+      // comes less than a second after the last click.
+      if (openedBefore) flushDraft();
+      openedBefore = true;
+      var found = null;
+      for (var i = 0; i < WORKSPACES.length; i++) if (WORKSPACES[i].id === id) found = WORKSPACES[i];
+      if (!found) found = WORKSPACES[0];
+      ws = found.id;
+      try { localStorage.setItem(WS_KEY, ws); } catch (e) {}
+
+      state.id = null;
+      state.name = 'untitled';
+      state.stars = 2;
+      state.notes = [];
+      state.sel = [];
+      state.solo = null;
+      state.undo.length = 0;
+      state.redo.length = 0;
+      noteEls = {};
+      grid.querySelectorAll('.cn').forEach(function (el) { el.remove(); });
+
+      var d = null;
+      try { d = JSON.parse(localStorage.getItem(draftKey()) || 'null'); } catch (e) {}
+      if (d) {
+        state.id = d.id || null;
+        state.name = d.name || 'untitled';
+        state.stars = d.stars >= 3 ? 3 : 2;
+        state.notes = (d.notes || []).map(function (r) {
+          return { id: nextId++, t: r[0], lane: r[1], hold: r[2] || 0 };
+        });
+        state.notes.sort(byT);
+        state.solo = d.solo && Number(d.solo.to) > Number(d.solo.from)
+          ? { from: Number(d.solo.from), to: Number(d.solo.to) }
+          : null;
+      }
+
+      wsSel.value = ws;
+      nameInput.value = state.name;
+      starsSel.value = String(state.stars);
+      drawSolo();
+      renderLib();
+      refreshMeta();
+      autosave();
+      if (!quiet) {
+        toast(found.label + ' · ' + state.notes.length +
+          (state.notes.length === 1 ? ' note' : ' notes'));
+      }
+    }
+
+    (function fillWorkspaces() {
+      try { ws = localStorage.getItem(WS_KEY) || 'sernik'; } catch (e) {}
+      wsSel.textContent = '';
+      WORKSPACES.forEach(function (w) {
+        var opt = document.createElement('option');
+        opt.value = w.id;
+        opt.textContent = w.label;
+        wsSel.appendChild(opt);
+      });
+      var known = false;
+      for (var i = 0; i < WORKSPACES.length; i++) if (WORKSPACES[i].id === ws) known = true;
+      if (!known) ws = WORKSPACES[0].id;
+      wsSel.value = ws;
+    })();
+
+    wsSel.addEventListener('change', function () { openWorkspace(wsSel.value, false); });
+
+    var moreBtn = document.getElementById('more-btn');
+    var moreBox = document.getElementById('more');
+    moreBtn.addEventListener('click', function () {
+      var open = moreBox.hidden;
+      moreBox.hidden = !open;
+      moreBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
+      moreBtn.textContent = open ? 'fewer options' : 'more options';
+    });
 
     // -------------------------------------------------------------- interface
     playBtn.addEventListener('click', togglePlay);
@@ -1818,29 +1949,7 @@
     audio.addEventListener('ended', function () { playBtn.textContent = 'play'; });
     audio.addEventListener('loadedmetadata', function () { lastRuler = -1; });
 
-    var draft = null;
-    try { draft = localStorage.getItem(DRAFT); } catch (e) {}
-    if (draft) {
-      try {
-        var d = JSON.parse(draft);
-        state.id = d.id || null;
-        state.name = d.name || 'untitled';
-        state.stars = d.stars >= 3 ? 3 : 2;
-        state.notes = (d.notes || []).map(function (r) {
-          return { id: nextId++, t: r[0], lane: r[1], hold: r[2] || 0 };
-        });
-        state.notes.sort(byT);
-        state.solo = d.solo && Number(d.solo.to) > Number(d.solo.from)
-          ? { from: Number(d.solo.from), to: Number(d.solo.to) }
-          : null;
-      } catch (e) { /* a corrupt draft is just a blank chart */ }
-    }
-
-    nameInput.value = state.name;
-    starsSel.value = String(state.stars);
-    drawSolo();
-    renderLib();
-    refreshMeta();
+    openWorkspace(ws, true);
     draw();
     setTimeout(function () { lastRuler = -1; }, 60);
     window.addEventListener('resize', function () { lastRuler = -1; });
