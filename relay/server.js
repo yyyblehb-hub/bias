@@ -9,9 +9,11 @@
 //   GET  /runs?song=ID       that song's best 50 by accuracy
 //
 // Rooms live in memory and are dropped two hours after the last use, so a
-// room code is only good for one session. The boards live in memory too, so
-// they start again empty when the service restarts. Test names are refused,
-// and the owner's row is never taken from a browser copy.
+// room code is only good for one session. The boards are saved to a small
+// outside store, so a restart or a deploy keeps every point: see the "saved
+// board" part below. Without the store settings the boards stay in memory, as
+// before. Test names are refused, and the owner's row is never taken from a
+// browser copy.
 const http = require('http');
 
 const PORT = process.env.PORT || 8787;
@@ -89,6 +91,12 @@ function nameFree(name, uid) {
   return !!uid && held === uid;
 }
 
+// The browser id that holds the owner's name, or '' before he has claimed it.
+function ownerUid() {
+  for (const [name, uid] of owners) if (name.toLowerCase() === OWNER) return uid;
+  return '';
+}
+
 function room(code) {
   let r = rooms.get(code);
   if (!r) {
@@ -127,6 +135,154 @@ function body(req, res, limit, done) {
   });
 }
 
+// ------------------------------------------------------------- saved board
+// The relay has no disk that keeps its memory: a deploy restarts it, and a
+// free service also sleeps when nobody is here. So both boards and the names
+// that were taken go into one JSON document in a small outside store, and the
+// relay reads that document before it opens its port.
+//
+// Settings (Render: the relay service -> Environment):
+//   UPSTASH_REDIS_REST_URL    store address
+//   UPSTASH_REDIS_REST_TOKEN  store token
+//   BOARD_KEY                 optional, defaults to bias:board:v1
+//   RESET_TOKEN               optional, the word that lets /scores/reset clear
+// Without the store settings nothing is saved, and the relay works as before.
+const STORE_URL = String(process.env.UPSTASH_REDIS_REST_URL || process.env.KV_REST_API_URL || '').replace(/\/+$/, '');
+const STORE_TOKEN = String(process.env.UPSTASH_REDIS_REST_TOKEN || process.env.KV_REST_API_TOKEN || '');
+const STORE_KEY = String(process.env.BOARD_KEY || 'bias:board:v1');
+const RESET_TOKEN = String(process.env.RESET_TOKEN || '');
+const RESET_OPEN = process.env.RESET_OPEN === '1';
+
+const saved = { ready: false, saving: false, timer: null, again: false };
+
+function savedText() {
+  return JSON.stringify({
+    v: 1,
+    savedAt: Date.now(),
+    board: [...board.values()],
+    runs: [...runs.values()],
+    owners: [...owners.entries()]
+  });
+}
+
+function stop(ms) {
+  return typeof AbortSignal !== 'undefined' && AbortSignal.timeout ? AbortSignal.timeout(ms) : undefined;
+}
+
+async function storeGet() {
+  const res = await fetch(STORE_URL + '/get/' + encodeURIComponent(STORE_KEY), {
+    headers: { Authorization: 'Bearer ' + STORE_TOKEN },
+    signal: stop(4000)
+  });
+  if (!res.ok) throw new Error('get ' + res.status);
+  const data = await res.json();
+  const found = data ? data.result : null;
+  if (found === null || found === undefined || found === '') return null;
+  return JSON.parse(typeof found === 'string' ? found : JSON.stringify(found));
+}
+
+async function storeSet(text) {
+  const res = await fetch(STORE_URL + '/set/' + encodeURIComponent(STORE_KEY), {
+    method: 'POST',
+    headers: { Authorization: 'Bearer ' + STORE_TOKEN, 'Content-Type': 'text/plain' },
+    body: text,
+    signal: stop(6000)
+  });
+  if (!res.ok) throw new Error('set ' + res.status);
+}
+
+// A saved row never lowers a live one, so reading the copy twice is safe.
+function putBoardRow(row) {
+  if (!row) return;
+  const who = cleanName(row.name);
+  if (!who || BLOCKED.has(who.toLowerCase())) return;
+  const kept = board.get(who) || { name: who, score: 0, max: 0, at: 0 };
+  kept.score = Math.max(kept.score, clip(row.score));
+  kept.max = Math.max(kept.max, clip(row.max));
+  kept.at = Math.max(kept.at, Math.max(0, Math.min(1e15, Math.floor(Number(row.at) || 0))));
+  board.set(who, kept);
+}
+
+function putRunRow(row) {
+  if (!row) return;
+  const name = cleanName(row.name);
+  const song = cleanSong(row.song);
+  if (!name || !song || BLOCKED.has(name.toLowerCase())) return;
+  const acc = Math.max(0, Math.min(100, Number(row.acc) || 0));
+  const key = song + '\n' + name;
+  const kept = runs.get(key);
+  if (!kept || acc > kept.acc || (acc === kept.acc && clip(row.score) > kept.score)) {
+    runs.set(key, {
+      name,
+      song,
+      acc,
+      score: clip(row.score),
+      at: Math.max(0, Math.floor(Number(row.at) || Date.now()))
+    });
+  }
+}
+
+function mergeSaved(doc) {
+  if (!doc) return;
+  if (Array.isArray(doc.board)) for (const row of doc.board) putBoardRow(row);
+  if (Array.isArray(doc.runs)) for (const row of doc.runs) putRunRow(row);
+  if (Array.isArray(doc.owners)) {
+    for (const pair of doc.owners) {
+      if (!Array.isArray(pair) || !pair[0] || !pair[1]) continue;
+      const who = cleanName(pair[0]);
+      const uid = String(pair[1]).slice(0, 40);
+      if (!who || !uid || BLOCKED.has(who.toLowerCase())) continue;
+      if (!owners.has(who)) owners.set(who, uid);
+    }
+  }
+}
+
+async function loadSaved(tries) {
+  if (!STORE_URL) return;
+  for (let i = 0; i < tries; i++) {
+    try {
+      mergeSaved(await storeGet());
+      saved.ready = true;
+      console.log('saved board read: ' + board.size + ' players, ' + runs.size + ' runs');
+      return;
+    } catch (e) {
+      console.log('saved board read failed: ' + e.message);
+      await new Promise(done => setTimeout(done, 1500));
+    }
+  }
+}
+
+// One save at a time, a short wait after the last change.
+function saveSoon() {
+  if (!STORE_URL) return;
+  clearTimeout(saved.timer);
+  saved.timer = setTimeout(() => { saveNow(); }, 1200);
+}
+
+async function saveNow() {
+  if (!STORE_URL) return;
+  if (saved.saving) { saved.again = true; return; }
+  if (!saved.ready) {
+    // Never write over a saved board that could not be read first.
+    await loadSaved(2);
+    if (!saved.ready) return;
+  }
+  saved.saving = true;
+  saved.again = false;
+  try {
+    await storeSet(savedText());
+  } catch (e) {
+    console.log('saved board write failed: ' + e.message);
+  } finally {
+    saved.saving = false;
+  }
+  if (saved.again) saveSoon();
+}
+
+setInterval(() => {
+  if (STORE_URL && !saved.ready) loadSaved(1);
+}, 60000).unref();
+
 const server = http.createServer((req, res) => {
   cors(res);
   const url = new URL(req.url, 'http://relay');
@@ -141,10 +297,22 @@ const server = http.createServer((req, res) => {
     return res.end('bias relay ok');
   }
 
+  // Clearing the boards is not open to the internet: a stranger could wipe
+  // every point. Three ways in: this machine (a local run), the owner's own
+  // browser (his id holds the owner name), or the word from RESET_TOKEN.
   if (url.pathname === '/scores/reset' && req.method === 'POST') {
+    const from = String(req.socket.remoteAddress || '');
+    const local = from === '127.0.0.1' || from === '::1' || from === '::ffff:127.0.0.1';
+    const token = String(req.headers['x-reset-token'] || url.searchParams.get('token') || '');
+    const uid = String(url.searchParams.get('uid') || '');
+    const allowed = RESET_OPEN || local ||
+      (!!RESET_TOKEN && token === RESET_TOKEN) ||
+      (!!uid && uid === ownerUid());
+    if (!allowed) return json(res, 403, { ok: false, reason: 'no' });
     board.clear();
     runs.clear();
     owners.clear();
+    saveNow();
     return json(res, 200, []);
   }
 
@@ -158,6 +326,7 @@ const server = http.createServer((req, res) => {
       if (!uid) return json(res, 400, { ok: false, reason: 'no id' });
       if (!nameFree(name, uid)) return json(res, 409, { ok: false, reason: 'taken' });
       owners.set(name, uid);
+      saveSoon();
       return json(res, 200, { ok: true, name });
     });
   }
@@ -180,6 +349,7 @@ const server = http.createServer((req, res) => {
         const kept = runs.get(key);
         if (!kept || acc > kept.acc || (acc === kept.acc && clip(data.score) > kept.score)) {
           runs.set(key, { name, song, acc, score: clip(data.score), at: Date.now() });
+          saveSoon();
         }
         return json(res, 200, { ok: true, rows: runRows(song), owner: ownerRun(song) });
       });
@@ -206,6 +376,7 @@ const server = http.createServer((req, res) => {
             kept.at = Math.max(kept.at, Math.max(0, Math.min(1e15, Math.floor(Number(row.at) || 0))));
             board.set(who, kept);
           }
+          saveSoon();
           return json(res, 200, boardRows());
         }
         const name = cleanName(data.name);
@@ -218,6 +389,7 @@ const server = http.createServer((req, res) => {
         entry.max += clip(data.ceiling);
         entry.at = Date.now();
         board.set(name, entry);
+        saveSoon();
         return json(res, 200, boardRows());
       });
     }
@@ -276,4 +448,10 @@ setInterval(() => {
   }
 }, 60000).unref();
 
-server.listen(PORT, () => console.log('bias relay listening on ' + PORT));
+function start() {
+  const where = STORE_URL ? ' (saved board on)' : ' (memory only)';
+  server.listen(PORT, () => console.log('bias relay listening on ' + PORT + where));
+}
+
+if (STORE_URL) loadSaved(2).then(start);
+else start();
