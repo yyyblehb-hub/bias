@@ -25,10 +25,18 @@ const MAX_RUNS = 50;
 
 // The owner plays for fun: the name never takes a place on a board.
 const OWNER = 'sernik';
-const BUILD = 'r52';
+const BUILD = 'r53';
 const STARTED = Date.now();
 // Names that only ever came from test runs.
 const BLOCKED = new Set(['me', 'bot', 'tester', 'player', 'buffy', 'buffytest', 'alice', 'bob']);
+// Names deleted from the board on purpose: a copy of the board kept in some
+// browser must not put them back, so they are refused and dropped on load.
+// Compared as written, so the real "radmehr" is not touched by "Radmehr".
+const RETIRED = new Set(['Radmehr', 'zed']);
+
+function isRetired(name) {
+  return RETIRED.has(String(name || ''));
+}
 
 const board = new Map(); // name -> { name, score, max, at }
 const owners = new Map(); // name -> browser id that took it
@@ -194,10 +202,13 @@ async function storeSet(text) {
 }
 
 // A saved row never lowers a live one, so reading the copy twice is safe.
+let pruned = false;
+
 function putBoardRow(row) {
   if (!row) return;
   const who = cleanName(row.name);
-  if (!who || BLOCKED.has(who.toLowerCase())) return;
+  if (who && isRetired(who)) pruned = true;
+  if (!who || BLOCKED.has(who.toLowerCase()) || isRetired(who)) return;
   const kept = board.get(who) || { name: who, score: 0, max: 0, at: 0 };
   kept.score = Math.max(kept.score, clip(row.score));
   kept.max = Math.max(kept.max, clip(row.max));
@@ -209,7 +220,8 @@ function putRunRow(row) {
   if (!row) return;
   const name = cleanName(row.name);
   const song = cleanSong(row.song);
-  if (!name || !song || BLOCKED.has(name.toLowerCase())) return;
+  if (name && isRetired(name)) pruned = true;
+  if (!name || !song || BLOCKED.has(name.toLowerCase()) || isRetired(name)) return;
   const acc = Math.max(0, Math.min(100, Number(row.acc) || 0));
   const key = song + '\n' + name;
   const kept = runs.get(key);
@@ -233,7 +245,7 @@ function mergeSaved(doc) {
       if (!Array.isArray(pair) || !pair[0] || !pair[1]) continue;
       const who = cleanName(pair[0]);
       const uid = String(pair[1]).slice(0, 40);
-      if (!who || !uid || BLOCKED.has(who.toLowerCase())) continue;
+      if (!who || !uid || BLOCKED.has(who.toLowerCase()) || isRetired(who)) continue;
       if (!owners.has(who)) owners.set(who, uid);
     }
   }
@@ -246,6 +258,12 @@ async function loadSaved(tries) {
       mergeSaved(await storeGet());
       saved.ready = true;
       console.log('saved board read: ' + board.size + ' players, ' + runs.size + ' runs');
+      // A retired name that was still in the saved copy is now gone from the
+      // boards; write the clean copy back once.
+      if (pruned) {
+        pruned = false;
+        saveSoon();
+      }
       return;
     } catch (e) {
       console.log('saved board read failed: ' + e.message);
@@ -328,8 +346,8 @@ const server = http.createServer((req, res) => {
       const name = cleanName(data.name);
       const uid = String(data.uid || '').slice(0, 40);
       if (!name) return json(res, 400, { ok: false, reason: 'empty' });
-      if (BLOCKED.has(name.toLowerCase())) return json(res, 409, { ok: false, reason: 'reserved' });
-      if (!uid) return json(res, 400, { ok: false, reason: 'no id' });
+              if (BLOCKED.has(name.toLowerCase()) || isRetired(name)) return json(res, 409, { ok: false, reason: 'reserved' });
+        if (!uid) return json(res, 400, { ok: false, reason: 'no id' });
       if (!nameFree(name, uid)) return json(res, 409, { ok: false, reason: 'taken' });
       owners.set(name, uid);
       saveSoon();
@@ -348,7 +366,7 @@ const server = http.createServer((req, res) => {
         const song = cleanSong(data.song);
         const uid = String(data.uid || '').slice(0, 40);
         if (!name || !song) return json(res, 400, { ok: false, reason: 'empty' });
-        if (BLOCKED.has(name.toLowerCase())) return json(res, 409, { ok: false, reason: 'reserved' });
+        if (BLOCKED.has(name.toLowerCase()) || isRetired(name)) return json(res, 409, { ok: false, reason: 'reserved' });
         if (!nameFree(name, uid)) return json(res, 409, { ok: false, reason: 'taken' });
         const acc = Math.max(0, Math.min(100, Number(data.acc) || 0));
         const key = song + '\n' + name;
@@ -372,7 +390,7 @@ const server = http.createServer((req, res) => {
           for (const row of data.restore.slice(0, 100)) {
             if (!row) continue;
             const who = cleanName(row.name);
-            if (!who || BLOCKED.has(who.toLowerCase())) continue;
+            if (!who || BLOCKED.has(who.toLowerCase()) || isRetired(who)) continue;
             // The owner's points come from the owner's own runs. A copy of his
             // row in some browser must not put points back on the board.
             if (who.toLowerCase() === OWNER) continue;
@@ -388,7 +406,7 @@ const server = http.createServer((req, res) => {
         const name = cleanName(data.name);
         const uid = String(data.uid || '').slice(0, 40);
         if (!name) return json(res, 400, { ok: false, reason: 'empty' });
-        if (BLOCKED.has(name.toLowerCase())) return json(res, 409, { ok: false, reason: 'reserved' });
+        if (BLOCKED.has(name.toLowerCase()) || isRetired(name)) return json(res, 409, { ok: false, reason: 'reserved' });
         if (!nameFree(name, uid)) return json(res, 409, { ok: false, reason: 'taken' });
         const entry = board.get(name) || { name, score: 0, max: 0, at: 0 };
         entry.score += clip(data.points);
