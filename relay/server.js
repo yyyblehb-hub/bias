@@ -25,7 +25,7 @@ const MAX_RUNS = 50;
 
 // The owner plays for fun: the name never takes a place on a board.
 const OWNER = 'sernik';
-const BUILD = 'r53';
+const BUILD = 'r54';
 const STARTED = Date.now();
 // Names that only ever came from test runs.
 const BLOCKED = new Set(['me', 'bot', 'tester', 'player', 'buffy', 'buffytest', 'alice', 'bob']);
@@ -161,6 +161,17 @@ const STORE_URL = String(process.env.UPSTASH_REDIS_REST_URL || process.env.KV_RE
 const STORE_TOKEN = String(process.env.UPSTASH_REDIS_REST_TOKEN || process.env.KV_REST_API_TOKEN || '');
 const STORE_KEY = String(process.env.BOARD_KEY || 'bias:board:v1');
 const RESET_TOKEN = String(process.env.RESET_TOKEN || '');
+
+// One-time repairs: a test round once added its ceiling to a real player's
+// row. The list is applied to the saved copy once, then the number saved in
+// the copy stops it from running again, so later plays are never cut down.
+const REPAIR = 2;
+const REPAIRS = new Map([
+  // radmehr: a test play added 918,000 to his ceiling. The points and the
+  // ceiling must still be exactly the broken values, so a real play made
+  // before the fix is never cut down.
+  ['radmehr', { was: { score: 512800, max: 1750000 }, score: 512800, max: 832000 }]
+]);
 const RESET_OPEN = process.env.RESET_OPEN === '1';
 
 const saved = { ready: false, saving: false, timer: null, again: false };
@@ -169,6 +180,7 @@ function savedText() {
   return JSON.stringify({
     v: 1,
     savedAt: Date.now(),
+    repair: REPAIR,
     board: [...board.values()],
     runs: [...runs.values()],
     owners: [...owners.entries()]
@@ -255,7 +267,18 @@ async function loadSaved(tries) {
   if (!STORE_URL) return;
   for (let i = 0; i < tries; i++) {
     try {
-      mergeSaved(await storeGet());
+      const doc = await storeGet();
+      mergeSaved(doc);
+      if (!doc || doc.repair !== REPAIR) {
+        for (const [name, row] of REPAIRS) {
+          const kept = board.get(name);
+          if (!kept) continue;
+          if (kept.score !== row.was.score || kept.max !== row.was.max) continue;
+          kept.score = row.score;
+          kept.max = row.max;
+          pruned = true;
+        }
+      }
       saved.ready = true;
       console.log('saved board read: ' + board.size + ' players, ' + runs.size + ' runs');
       // A retired name that was still in the saved copy is now gone from the
