@@ -2473,7 +2473,7 @@
       }
 
       // A copy of an older build reloads once, so nobody plays an old game.
-      var BUILD = 'r52';
+      var BUILD = 'r53';
 
       function checkBuild() {
         try {
@@ -2546,7 +2546,8 @@
           row.className = 'lb-row' + (entry.name === user ? ' me' : '') + (own ? ' owner' : '');
           var who = document.createElement('span');
           who.className = 'who';
-          who.textContent = own ? entry.name : (i + 1) + '. ' + entry.name;
+          // The board shows the top 100, so the owner sits right under them as 101.
+          who.textContent = own ? '#101 · ' + entry.name : (i + 1) + '. ' + entry.name;
           if (own) {
             var tag = document.createElement('span');
             tag.className = 'owner-tag';
