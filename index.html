@@ -2436,6 +2436,18 @@
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ restore: send.slice(0, 100) })
+          }).then(function (r) {
+            return r.ok ? r.json() : null;
+          }).then(function (list) {
+            if (!Array.isArray(list)) return;
+            // The relay decides: a row it does not hold any more (a name it
+            // refuses, like a deleted test row) comes out of this copy too.
+            var have = {};
+            list.forEach(function (e) { if (e && e.name) have[e.name] = 1; });
+            var cached = read(KEY_BOARD, []);
+            var kept = cached.filter(function (e) { return e && have[e.name]; });
+            if (kept.length !== cached.length) write(KEY_BOARD, kept);
+            readBoard(list);
           }).catch(function () {});
         } catch (e) {}
       }
@@ -2461,7 +2473,7 @@
       }
 
       // A copy of an older build reloads once, so nobody plays an old game.
-      var BUILD = 'r51';
+      var BUILD = 'r52';
 
       function checkBuild() {
         try {
