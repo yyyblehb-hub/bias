@@ -472,6 +472,50 @@
 
   .ws-pick select { min-width: 156px; }
 
+  /* The add-a-song sheet: one small box over the timeline. */
+  .sheet {
+    position: fixed;
+    inset: 0;
+    z-index: 30;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    background: rgba(0, 0, 0, 0.74);
+  }
+
+  .sheet[hidden] { display: none; }
+
+  .sheet-box {
+    width: 400px;
+    max-width: 100%;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 16px;
+    background: #0b0b0d;
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    border-radius: 8px;
+  }
+
+  .sheet-box h4 { margin: 0; }
+  #new-name { width: 100%; }
+  #new-bpm { width: 74px; }
+  .file { font-size: 10px; color: #9a9aa0; max-width: 100%; }
+  .file::file-selector-button {
+    font-family: inherit;
+    font-size: 10px;
+    letter-spacing: 0.10em;
+    text-transform: uppercase;
+    color: #f2f2f2;
+    background: #141416;
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    border-radius: 6px;
+    padding: 6px 9px;
+    margin-right: 8px;
+    cursor: pointer;
+  }
+
   textarea {
     width: 100%;
     height: 84px;
@@ -513,6 +557,7 @@
       <option value="0" selected>Bad Apple!!</option>
     </select>
   </label>
+  <button class="btn ghost" id="add-song" type="button">add song</button>
   <button class="btn" id="play" type="button">play</button>
   <button class="btn rec" id="rec" type="button" aria-pressed="true" title="keys place notes live while the song plays">rec on</button>
   <span class="clock" id="clock">0:00.000 / 0:00.000</span>
@@ -617,6 +662,24 @@
   </aside>
 </main>
 
+<div class="sheet" id="song-sheet" hidden>
+  <div class="sheet-box">
+    <h4>add a song</h4>
+    <p class="note">the mp3 stays in this browser only. the game gets the real files from the site later.</p>
+    <input id="new-name" type="text" placeholder="song name" maxlength="60" spellcheck="false">
+    <div class="row2">
+      <label class="field">bpm <input id="new-bpm" type="text" inputmode="numeric" value="120" spellcheck="false"></label>
+      <label class="field">mp3 <input id="new-file" class="file" type="file" accept="audio/*"></label>
+    </div>
+    <p class="note" id="new-msg"></p>
+    <div class="row2">
+      <button class="btn" id="new-save" type="button">add</button>
+      <button class="btn ghost" id="new-cancel" type="button">cancel</button>
+    </div>
+    <button class="btn ghost wide" id="new-remove" type="button" hidden>remove this local song</button>
+  </div>
+</div>
+
 <div class="toast" id="toast"></div>
 
 <script>
@@ -653,19 +716,78 @@
     ];
     var songPick = 0;
 
-    // The picker is built from the same list, so a new song shows up on its own.
-    (function fillSongs() {
+    // Songs added here live in this browser: the mp3 sits in IndexedDB, and a
+    // small list keeps the name, the BPM and the chart id. The game gets the
+    // real files from the site, with a deploy.
+    var SONGS_KEY = 'bias.studio.songs';
+    var customSongs = [];
+    var localUrl = null;
+
+    try {
+      var savedSongs = JSON.parse(localStorage.getItem(SONGS_KEY) || '[]');
+      if (Array.isArray(savedSongs)) {
+        customSongs = savedSongs.filter(function (s) { return s && s.name && s.chart; });
+      }
+    } catch (e) { /* a broken list is just no local songs */ }
+
+    customSongs.forEach(function (s) {
+      SONGS.push({ song: '', chart: s.chart, bpm: Number(s.bpm) || 120, name: s.name, local: true });
+    });
+
+    function writeSongs() {
+      try { localStorage.setItem(SONGS_KEY, JSON.stringify(customSongs)); } catch (e) {}
+    }
+
+    // The picker is built from the list, so a new song shows up at once.
+    function fillSongs(pick) {
       var sel = document.getElementById('song');
       if (!sel) return;
       sel.textContent = '';
       SONGS.forEach(function (s, i) {
         var opt = document.createElement('option');
         opt.value = String(i);
-        opt.textContent = s.name;
+        opt.textContent = s.name + (s.local ? ' · local' : '');
         sel.appendChild(opt);
       });
-      sel.value = String(songPick);
-    })();
+      sel.value = String(pick == null ? songPick : pick);
+    }
+
+    fillSongs();
+
+    // ---- the mp3 files, kept in this browser ----
+    function openDb(done) {
+      if (!window.indexedDB) return done(null);
+      var req = indexedDB.open('bias-studio', 1);
+      req.onupgradeneeded = function () { req.result.createObjectStore('songs'); };
+      req.onsuccess = function () { done(req.result); };
+      req.onerror = function () { done(null); };
+    }
+
+    function saveBlob(id, blob, done) {
+      openDb(function (db) {
+        if (!db) return done(false);
+        var tx = db.transaction('songs', 'readwrite');
+        tx.objectStore('songs').put(blob, id);
+        tx.oncomplete = function () { done(true); };
+        tx.onerror = function () { done(false); };
+      });
+    }
+
+    function readBlob(id, done) {
+      openDb(function (db) {
+        if (!db) return done(null);
+        var req = db.transaction('songs', 'readonly').objectStore('songs').get(id);
+        req.onsuccess = function () { done(req.result || null); };
+        req.onerror = function () { done(null); };
+      });
+    }
+
+    function dropBlob(id) {
+      openDb(function (db) {
+        if (!db) return;
+        db.transaction('songs', 'readwrite').objectStore('songs').delete(id);
+      });
+    }
 
     var audio = new Audio(SONGS[0].song);
     audio.preload = 'auto';
@@ -1221,12 +1343,16 @@
 
     // The draft is written under the workspace that was open when it was made,
     // so a switch in the next moment cannot send it to the other workspace.
+    function songChart() {
+      return SONGS[songPick] ? SONGS[songPick].chart : '';
+    }
+
     function autosave() {
       clearTimeout(saveTimer);
       var key = draftKey();
       var body = JSON.stringify({
         id: state.id, name: state.name, stars: state.stars, notes: rowsOut(),
-        solo: state.solo || null
+        solo: state.solo || null, song: songChart()
       });
       saveTimer = setTimeout(function () {
         try { localStorage.setItem(key, body); } catch (e) { /* no draft then */ }
@@ -1240,7 +1366,7 @@
       try {
         localStorage.setItem(draftKey(), JSON.stringify({
           id: state.id, name: state.name, stars: state.stars, notes: rowsOut(),
-          solo: state.solo || null
+          solo: state.solo || null, song: songChart()
         }));
       } catch (e) {}
     }
@@ -1347,6 +1473,10 @@
     // ------------------------------------------------------------ game bridge
     function applyToGame() {
       if (!state.notes.length) { toast('nothing to send'); return; }
+      if (SONGS[songPick] && SONGS[songPick].local) {
+        toast('this song is not in the game yet — send the files first');
+        return;
+      }
       var id = SONGS[songPick].chart;
       try { localStorage.setItem(OVERRIDE + id, JSON.stringify(rowsOut())); } catch (e) { return; }
       // The solo window travels with the chart. "false" means this chart has
@@ -1409,6 +1539,15 @@
 
       var d = null;
       try { d = JSON.parse(localStorage.getItem(draftKey()) || 'null'); } catch (e) {}
+
+      // The draft remembers its song, so work on a later song comes back with
+      // that song's audio and tempo, not with the first song's.
+      var songIndex = 0;
+      if (d && d.song) {
+        for (var s = 0; s < SONGS.length; s++) if (SONGS[s].chart === d.song) songIndex = s;
+      }
+      selectSong(songIndex, true);
+
       if (d) {
         state.id = d.id || null;
         state.name = d.name || 'untitled';
@@ -1898,17 +2037,42 @@
       toast('loaded ' + notes.length + ' notes' + (solo ? ' + mouse solo' : ''));
     });
 
-    document.getElementById('song').addEventListener('change', function (e) {
-      songPick = Math.min(SONGS.length - 1, Math.max(0, parseInt(e.target.value, 10) || 0));
-      try { audio.pause(); } catch (err) {}
-      audio.src = SONGS[songPick].song;
+    // ------------------------------------------------------- songs and mp3s
+    // Point the audio at the picked song and follow its tempo. A song added
+    // in this browser has no path, so its mp3 comes out of IndexedDB.
+    function selectSong(index, quiet) {
+      songPick = Math.min(SONGS.length - 1, Math.max(0, index));
+      var picked = SONGS[songPick];
+      var want = picked.chart;
+      try { audio.pause(); } catch (e) {}
       audio.preload = 'auto';
-      try { audio.load(); } catch (err) {}
-      // The snap grid follows the tempo of the picked song, so notes land on
-      // the beat and never drift.
-      BPM = SONGS[songPick].bpm;
+      if (picked.local) {
+        readBlob(want, function (blob) {
+          if (!SONGS[songPick] || SONGS[songPick].chart !== want) return;
+          if (!blob) {
+            statusEl.textContent = 'no mp3 for “' + picked.name + '” on this browser — add the song again';
+            return;
+          }
+          if (localUrl) { try { URL.revokeObjectURL(localUrl); } catch (e) {} }
+          localUrl = URL.createObjectURL(blob);
+          audio.src = localUrl;
+          try { audio.load(); } catch (e) {}
+        });
+      } else {
+        audio.src = picked.song;
+        try { audio.load(); } catch (e) {}
+      }
+      BPM = picked.bpm;
       BEAT = 60000 / BPM;
-      // A blank chart for the new song, without the "are you sure" question.
+      document.getElementById('song').value = String(songPick);
+      var remove = document.getElementById('new-remove');
+      if (remove) remove.hidden = !picked.local;
+      if (!quiet) statusEl.textContent = 'song: ' + picked.name + ' · ' + BPM + ' BPM';
+    }
+
+    // A blank chart for the picked song, without the "are you sure" question.
+    function startSong(index) {
+      selectSong(index, true);
       state.id = null;
       state.name = 'untitled';
       state.stars = 2;
@@ -1925,7 +2089,88 @@
       refreshMeta();
       autosave();
       draw();
-      toast('song: ' + e.target.options[e.target.selectedIndex].text + ' · ' + BPM + ' BPM');
+      var picked = SONGS[songPick];
+      toast('song: ' + picked.name + ' · ' + BPM + ' BPM');
+    }
+
+    document.getElementById('song').addEventListener('change', function (e) {
+      startSong(parseInt(e.target.value, 10) || 0);
+    });
+
+    // ------------------------------------------------ add a song (this browser)
+    var sheet = document.getElementById('song-sheet');
+    var newName = document.getElementById('new-name');
+    var newBpm = document.getElementById('new-bpm');
+    var newFile = document.getElementById('new-file');
+    var newMsg = document.getElementById('new-msg');
+
+    function say(text) { newMsg.textContent = text; }
+
+    function openSheet() {
+      say('');
+      newName.value = '';
+      newFile.value = '';
+      var picked = SONGS[songPick];
+      newBpm.value = String(picked && picked.local ? picked.bpm : 120);
+      document.getElementById('new-remove').hidden = !(picked && picked.local);
+      sheet.hidden = false;
+      newName.focus();
+    }
+
+    function closeSheet() {
+      sheet.hidden = true;
+      say('');
+    }
+
+    document.getElementById('add-song').addEventListener('click', openSheet);
+    document.getElementById('new-cancel').addEventListener('click', closeSheet);
+    sheet.addEventListener('pointerdown', function (e) { if (e.target === sheet) closeSheet(); });
+
+    function slugOf(name) {
+      var s = String(name).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 28);
+      return s || 'song';
+    }
+
+    function freeChartId(name) {
+      var base = slugOf(name);
+      var chart = base + '-normal';
+      var n = 2;
+      for (var i = 0; i < SONGS.length; i++) {
+        if (SONGS[i].chart === chart) { chart = base + '-' + n + '-normal'; n++; i = -1; }
+      }
+      return chart;
+    }
+
+    document.getElementById('new-save').addEventListener('click', function () {
+      var name = newName.value.trim();
+      var bpm = Number(newBpm.value);
+      var file = newFile.files && newFile.files[0];
+      if (!name) return say('give the song a name');
+      if (!(bpm >= 30 && bpm <= 400)) return say('the bpm must be a number from 30 to 400');
+      if (!file) return say('pick the mp3');
+      var chart = freeChartId(name);
+      saveBlob(chart, file, function (ok) {
+        if (!ok) return say('this browser did not keep the file');
+        customSongs.push({ name: name.slice(0, 60), bpm: Math.round(bpm), chart: chart });
+        writeSongs();
+        SONGS.push({ song: '', chart: chart, bpm: Math.round(bpm), name: name.slice(0, 60), local: true });
+        fillSongs(SONGS.length - 1);
+        closeSheet();
+        startSong(SONGS.length - 1);
+      });
+    });
+
+    document.getElementById('new-remove').addEventListener('click', function () {
+      var picked = SONGS[songPick];
+      if (!picked || !picked.local) return;
+      if (!window.confirm('remove “' + picked.name + '” from this browser?')) return;
+      dropBlob(picked.chart);
+      customSongs = customSongs.filter(function (s) { return s.chart !== picked.chart; });
+      writeSongs();
+      SONGS.splice(songPick, 1);
+      fillSongs(0);
+      closeSheet();
+      startSong(0);
     });
 
     document.getElementById('new').addEventListener('click', function () {
