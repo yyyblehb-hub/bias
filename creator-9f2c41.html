@@ -421,6 +421,8 @@
 
   .warn span.ok { color: #7fd39a; }
 
+  .keys b { color: #c9c9ce; font-weight: 700; }
+
   .note {
     font-size: 10px;
     line-height: 1.55;
@@ -620,6 +622,7 @@
       </div>
       <p class="note" id="status">rec ready</p>
       <div class="warn" id="warn"></div>
+      <p class="note keys"><b>z</b> first note · <b>x</b> last note you placed<br><b>space</b> play · <b>del</b> remove</p>
     </div>
 
     <div class="group">
@@ -844,6 +847,8 @@
 
     var nextId = 1;
     var noteEls = {};
+    // The note placed most recently, so x can jump to it.
+    var lastPlaced = 0;
     var drag = null;
     var marquee = null;
     var pending = null;
@@ -1077,6 +1082,7 @@
       pushUndo();
       var note = { id: nextId++, t: t, lane: lane, hold: 0 };
       state.notes.push(note);
+      lastPlaced = note.id;
       state.notes.sort(byT);
       clampHold(note);
       state.sel = [note.id];
@@ -1896,10 +1902,25 @@
         return;
       }
 
-      // Z sends the line back to the chart's first note.
+      // Z sends the line back to the chart's first note, X to the note that
+      // was placed last.
       if (e.key === 'z' || e.key === 'Z') {
         e.preventDefault();
         seekTo(state.notes.length ? state.notes[0].t : 0);
+        statusEl.textContent = state.notes.length
+          ? 'z · first note at ' + fmtMs(state.notes[0].t / 1000)
+          : 'z · no notes yet';
+        return;
+      }
+
+      if (e.key === 'x' || e.key === 'X') {
+        e.preventDefault();
+        var last = noteById(lastPlaced);
+        if (!last) last = state.notes.length ? state.notes[state.notes.length - 1] : null;
+        seekTo(last ? last.t : 0);
+        statusEl.textContent = last
+          ? 'x · last note at ' + fmtMs(last.t / 1000)
+          : 'x · no notes yet';
         return;
       }
 
