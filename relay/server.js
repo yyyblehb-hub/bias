@@ -25,6 +25,7 @@ const MAX_RUNS = 50;
 
 // The owner plays for fun: the name never takes a place on a board.
 const OWNER = 'sernik';
+const BUILD = 'r52';
 // Names that only ever came from test runs.
 const BLOCKED = new Set(['me', 'bot', 'tester', 'player', 'buffy', 'buffytest', 'alice', 'bob']);
 
@@ -293,16 +294,19 @@ const server = http.createServer((req, res) => {
   }
 
   if (url.pathname === '/' || url.pathname === '/health') {
-    res.writeHead(200, { 'Content-Type': 'text/plain' });
-    return res.end('bias relay ok');
+    res.writeHead(200, { 'Content-Type': 'text/plain', 'Cache-Control': 'no-store' });
+    return res.end('bias relay ok ' + BUILD + (STORE_URL ? ' saved' : ' memory'));
   }
 
   // Clearing the boards is not open to the internet: a stranger could wipe
   // every point. Three ways in: this machine (a local run), the owner's own
   // browser (his id holds the owner name), or the word from RESET_TOKEN.
   if (url.pathname === '/scores/reset' && req.method === 'POST') {
+    // "This machine" only counts when no proxy carried the request: on Render
+    // every real visitor arrives through the proxy, which sets that header.
     const from = String(req.socket.remoteAddress || '');
-    const local = from === '127.0.0.1' || from === '::1' || from === '::ffff:127.0.0.1';
+    const proxied = !!req.headers['x-forwarded-for'];
+    const local = !proxied && (from === '127.0.0.1' || from === '::1' || from === '::ffff:127.0.0.1');
     const token = String(req.headers['x-reset-token'] || url.searchParams.get('token') || '');
     const uid = String(url.searchParams.get('uid') || '');
     const allowed = RESET_OPEN || local ||
