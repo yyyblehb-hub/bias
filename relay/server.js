@@ -26,6 +26,7 @@ const MAX_RUNS = 50;
 // The owner plays for fun: the name never takes a place on a board.
 const OWNER = 'sernik';
 const BUILD = 'r52';
+const STARTED = Date.now();
 // Names that only ever came from test runs.
 const BLOCKED = new Set(['me', 'bot', 'tester', 'player', 'buffy', 'buffytest', 'alice', 'bob']);
 
@@ -295,7 +296,8 @@ const server = http.createServer((req, res) => {
 
   if (url.pathname === '/' || url.pathname === '/health') {
     res.writeHead(200, { 'Content-Type': 'text/plain', 'Cache-Control': 'no-store' });
-    return res.end('bias relay ok ' + BUILD + (STORE_URL ? ' saved' : ' memory'));
+    const up = Math.floor((Date.now() - STARTED) / 1000);
+    return res.end('bias relay ok ' + BUILD + (STORE_URL ? ' saved' : ' memory') + ' up ' + up + 's');
   }
 
   // Clearing the boards is not open to the internet: a stranger could wipe
