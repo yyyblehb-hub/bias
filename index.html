@@ -2327,7 +2327,6 @@
         <button type="button" class="primary" id="btn-play">Play</button>
         <button type="button" id="btn-settings">Settings</button>
         <button type="button" id="btn-achievements">Achievements</button>
-        <button type="button" id="btn-log">Changelog</button>
       </div>
     </div>
   </main>
@@ -2454,8 +2453,7 @@
     </div>
   </div>
 
-  <!-- The update note: the newest update, once on every new build. The
-       changelog button under it opens the full list. -->
+  <!-- The update note: the newest update, once on every new build. -->
   <div class="overlay" id="notes-overlay">
     <div class="ach-shell news-shell">
       <div class="news-head">
@@ -2466,21 +2464,6 @@
         <button type="button" class="close-btn" data-close>Close</button>
       </div>
       <div class="news-body" id="notes-body"></div>
-      <div class="news-foot">
-        <button type="button" class="news-btn" id="notes-log">Changelog</button>
-      </div>
-    </div>
-  </div>
-
-  <div class="overlay" id="log-overlay">
-    <div class="ach-shell news-shell">
-      <div class="news-head">
-        <div>
-          <h2>Changelog</h2>
-        </div>
-        <button type="button" class="close-btn" data-close>Close</button>
-      </div>
-      <div class="news-body" id="log-body"></div>
     </div>
   </div>
 
@@ -2731,7 +2714,6 @@
       var lbOverlay = document.getElementById('lb-overlay');
       var achOverlay = document.getElementById('ach-overlay');
       var notesOverlay = document.getElementById('notes-overlay');
-      var logOverlay = document.getElementById('log-overlay');
       var creditsOverlay = document.getElementById('credits-overlay');
       var lbRows = document.getElementById('lb-rows');
       var achRows = document.getElementById('ach-rows');
@@ -4713,11 +4695,6 @@
         openOverlay(notesOverlay);
       }
 
-      function openLog() {
-        renderUpdates(document.getElementById('log-body'), UPDATES, true);
-        openOverlay(logOverlay);
-      }
-
       // Credits: every song with the name of the person who made it.
       function renderCredits() {
         var host = document.getElementById('credits-songs');
@@ -4740,16 +4717,7 @@
         openOverlay(creditsOverlay);
       });
 
-      ['notes-log', 'btn-log'].forEach(function (id) {
-        var btn = document.getElementById(id);
-        if (!btn) return;
-        btn.addEventListener('click', function () {
-          closeOverlay(notesOverlay);
-          openLog();
-        });
-      });
-
-      [nameOverlay, lbOverlay, achOverlay, songOverlay, setOverlay, notesOverlay, logOverlay].forEach(function (el) {
+      [nameOverlay, lbOverlay, achOverlay, songOverlay, setOverlay, notesOverlay].forEach(function (el) {
         el.addEventListener('click', function (e) {
           if (e.target === el && el !== nameOverlay) closeOverlay(el);
         });
@@ -4761,7 +4729,6 @@
         closeOverlay(achOverlay);
         closeOverlay(songOverlay);
         closeOverlay(notesOverlay);
-        closeOverlay(logOverlay);
         closeOverlay(creditsOverlay);
         closeOverlay(duelOverlay);
         closeOverlay(setOverlay);
