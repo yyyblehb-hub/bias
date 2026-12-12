@@ -626,7 +626,7 @@
       </div>
       <p class="note" id="status">rec ready</p>
       <div class="warn" id="warn"></div>
-      <p class="note keys"><b>z</b> first note · <b>x</b> last note you placed<br><b>space</b> play · <b>del</b> remove · <b>ctrl+c / ctrl+v</b> copy and paste<br><b>wheel</b> looks left and right</p>
+      <p class="note keys"><b>z</b> first note · <b>x</b> last note you placed<br><b>space</b> play · <b>del</b> remove · <b>strg+c / strg+v</b> copy and paste<br><b>wheel</b> looks left and right</p>
     </div>
 
     <div class="group">
@@ -1051,7 +1051,7 @@
         }
       } catch (e) { /* the paste below still works */ }
       statusEl.textContent = 'copied ' + picked.length + (picked.length === 1 ? ' note' : ' notes') +
-        ' · ctrl+v pastes at the line';
+        ' · strg+v pastes at the line';
     }
 
     function pastePicked() {
@@ -1972,9 +1972,17 @@
       // A key held down repeats its keydown; a repeat is not a new note.
       if (e.repeat) return;
 
-      if ((e.ctrlKey || e.metaKey) && (e.key.toLowerCase() === 'c' || e.key.toLowerCase() === 'v')) {
+      // Strg is the Ctrl key on a German keyboard, and AltGr sends Ctrl as
+      // well. The physical key (e.code) is checked too, so a key that types a
+      // different letter under Alt or AltGr still copies and pastes.
+      var cutKey = e.key && typeof e.key === 'string' ? e.key.toLowerCase() : '';
+      if (cutKey !== 'c' && cutKey !== 'v') {
+        if (e.code === 'KeyC') cutKey = 'c';
+        else if (e.code === 'KeyV') cutKey = 'v';
+      }
+      if ((cutKey === 'c' || cutKey === 'v') && (e.ctrlKey || e.metaKey || e.altKey)) {
         e.preventDefault();
-        if (e.key.toLowerCase() === 'c') copyPicked(); else pastePicked();
+        if (cutKey === 'c') copyPicked(); else pastePicked();
         return;
       }
 
