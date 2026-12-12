@@ -932,9 +932,9 @@
     border-radius: 9px;
   }
 
-  /* One row per song: the whole cover on the left, the text beside it.
-     Hovering lifts the row a little and its art brightens. The covers are
-     16 by 9, so this box shows each picture from edge to edge, uncropped. */
+  /* One row per song: the whole cover on the left, the text beside it. The
+     covers are 16 by 9, so this box shows each picture from edge to edge,
+     uncropped, and the art brightens on hover. */
   .song-row {
     position: relative;
     display: flex;
@@ -942,7 +942,7 @@
     align-items: center;
     flex: 0 0 auto;
     width: 100%;
-    height: clamp(72px, 6.2vw, 96px);
+    height: clamp(64px, 5.05vw, 80px);
     padding: 0 18px 0 0;
     overflow: hidden;
     background: #050505;
@@ -1028,10 +1028,12 @@
     letter-spacing: 0.01em;
   }
 
+  /* Six songs, one panel: the rows keep their height on hover, so the list
+     never grows a scrollbar under the pointer. The border and the brighter
+     cover mark the row instead. */
   .song-row:hover,
   .song-row:focus-visible,
   .song-row.on {
-    height: clamp(80px, 6.9vw, 108px);
     border-color: #ffffff;
     outline: none;
   }
