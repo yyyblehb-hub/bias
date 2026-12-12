@@ -926,7 +926,7 @@
   .song-list {
     display: flex;
     flex-direction: column;
-    gap: 8px;
+    gap: 10px;
     min-height: 0;
     padding: 12px;
     overflow-y: auto;
@@ -945,7 +945,7 @@
     align-items: center;
     flex: 0 0 auto;
     width: 100%;
-    height: clamp(58px, 4.25vw, 68px);
+    height: clamp(64px, 5.05vw, 80px);
     padding: 0 18px 0 0;
     overflow: hidden;
     background: #050505;
@@ -2852,7 +2852,7 @@
       }
 
       // A copy of an older build reloads once, so nobody plays an old game.
-      var BUILD = 'r81';
+      var BUILD = 'r82';
 
       function checkBuild() {
         try {
@@ -4518,19 +4518,14 @@
         if (clears.length >= 5) unlock('clear5');
       }
 
-      // First place means the most points on the board. The owner's row sits
-      // last on the list, but his points still count here.
+      // First place is whoever sits on top of the board, not whoever has the
+      // biggest number. The owner's row comes last and takes no place.
       function topOfBoard() {
         if (!user) return false;
         var list = ranked();
-        var best = 0;
-        var mine = null;
-        for (var i = 0; i < list.length; i++) {
-          var e = list[i];
-          if ((e.score || 0) > best) best = e.score || 0;
-          if (e.name === user) mine = e;
-        }
-        return !!(mine && best > 0 && (mine.score || 0) >= best);
+        if (!list.length) return false;
+        var first = list[0];
+        return !!first && !isOwner(first.name) && first.name === user;
       }
 
       function checkRankOne() {
@@ -4654,22 +4649,22 @@
       var UPDATES = [
         {
           name: 'Big Steps',
-          build: 'r81',
+          build: 'r82',
           items: [
-            'New song: Fearful Critter. 153 BPM, 4/4, 419 notes.',
-            'Song card: BPM, length, notes and plays bigger, on top.',
-            'Song card: chart credits under the numbers.',
-            'Song rows: the whole cover beside the name.',
-            'No picture button over the covers.',
-            'Every song counts its plays.',
-            'Song boards take any player\'s clear.',
-            'Duel tab matches the other screens.',
-            'Two new achievements: five clears, and first place.',
-            'New achievement: duel the owner.',
-            'Credits button in the bottom left of the menu.',
-            'New song: Megalovania by Toby Fox. 240 BPM, 4/4, 445 notes.',
-            'Megalovania 1:52 to 2:24: evil keys. The four keys merge into one, and you hop it between four rows to dodge the flying bones.',
-            'Play screen keeps its three tabs. A board opens on top of it.'
+            'Fearful Critter is in. 153 BPM, 4/4, 419 notes.',
+            'The song card puts the numbers up top now: BPM, length, notes and plays.',
+            'Under them you can see who charted the song.',
+            'Each row shows the whole cover, right next to the name.',
+            'No more picture button sitting on the covers.',
+            'Every song counts its plays now.',
+            'Boards take a clear from any name.',
+            'The duel tab finally looks like the other screens.',
+            'Two new achievements: clear five songs, and take first place.',
+            'And one more: play a duel with the owner.',
+            'Credits button, bottom left of the menu.',
+            'Megalovania is here too. Toby Fox, 240 BPM, 4/4, 445 notes.',
+            "Megalovania, 1:52 to 2:24: evil keys. The keys turn into one, and you hop it row to row to dodge the bones.",
+            'The play screen still has its three tabs. A board opens on top.'
           ]
         }
       ];
