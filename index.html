@@ -2359,7 +2359,7 @@
       }
 
       // A copy of an older build reloads once, so nobody plays an old game.
-      var BUILD = 'r69';
+      var BUILD = 'r70';
 
       function checkBuild() {
         try {
@@ -2554,7 +2554,9 @@
           pick: 0,
           charts: [
             { stars: 4, chart: 'bad-apple-normal', notes: 541 }
-          ]
+          ],
+          chartedBy: 'bias',
+          chartedOn: '8 Dec 2026'
         },
         {
           id: 'verity',
@@ -2568,7 +2570,9 @@
           theme: 'verity',
           charts: [
             { stars: 2, chart: 'verity-normal', notes: 207 }
-          ]
+          ],
+          chartedBy: 'bias',
+          chartedOn: '9 Dec 2026'
         },
         {
           id: 'jane',
@@ -2581,7 +2585,9 @@
           audio: 'assets/jane.mp3',
           charts: [
             { stars: 5, chart: 'jane-normal', notes: 486 }
-          ]
+          ],
+          chartedBy: 'bias',
+          chartedOn: '11 Dec 2026'
         },
         {
           id: 'cutie-mew-mew-magic',
@@ -2594,7 +2600,9 @@
           solo: false,
           charts: [
             { stars: 4, chart: 'cutie-mew-mew-magic-normal', notes: 459 }
-          ]
+          ],
+          chartedBy: 'bias',
+          chartedOn: '10 Dec 2026'
         },
         {
           id: 'your-reality',
@@ -2607,7 +2615,9 @@
           audio: 'assets/your-reality.mp3',
           charts: [
             { stars: 3, chart: 'your-reality-normal', notes: 456 }
-          ]
+          ],
+          chartedBy: 'Sernik',
+          chartedOn: '12 Dec 2026'
         }
       ];
 
@@ -2665,6 +2675,8 @@
         if (song.bpm) songInfo.appendChild(infoLine('BPM', String(song.bpm)));
         songInfo.appendChild(infoLine('Length', song.length));
         songInfo.appendChild(infoLine('Notes', song.notes == null ? '—' : String(song.notes)));
+        songInfo.appendChild(infoLine('Charted by', song.chartedBy || '—'));
+        songInfo.appendChild(infoLine('Charted', song.chartedOn || '—'));
 
         var starTitle = document.createElement('h4');
         starTitle.className = 'set-title';
