@@ -908,6 +908,44 @@
     color: #f2f2f2;
   }
 
+  /* The four numbers a player looks at first. A small grid reads down a
+     column instead of along five long rows, so the card scans at a glance
+     without turning into bare text. */
+  .si-stats {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 1px;
+    margin: 12px 0 2px;
+    background: #202020;
+    border: 1px solid #202020;
+    border-radius: 8px;
+    overflow: hidden;
+  }
+
+  .si-stat {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    padding: 9px 10px 10px;
+    background: #0a0a0a;
+  }
+
+  .si-stat span {
+    font-size: clamp(9px, 0.66vw, 10px);
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: #6e6e6e;
+  }
+
+  .si-stat b {
+    font-weight: 500;
+    font-size: clamp(13px, 0.98vw, 16px);
+    color: #f2f2f2;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+
+
   .song-list {
     display: flex;
     flex-direction: column;
@@ -2359,7 +2397,7 @@
       }
 
       // A copy of an older build reloads once, so nobody plays an old game.
-      var BUILD = 'r71';
+      var BUILD = 'r72';
 
       function checkBuild() {
         try {
@@ -2643,6 +2681,70 @@
 
       SONGS.forEach(function (song) { pickChart(song, song.pick || 0); });
 
+      // ------------------------------------------------- plays on the relay
+      // The relay keeps one counter per song. A run raises it when it starts,
+      // and the song card reads the same numbers, so the count is every run by
+      // every player, not just this browser.
+      var PLAYS_URL = 'https://bias-relay.onrender.com/plays';
+      var playCounts = null;
+      var shownSong = null;
+
+      function playText(song) {
+        if (!song || !playCounts || playCounts[song.id] == null) return '—';
+        return String(playCounts[song.id]);
+      }
+
+      function fillPlayCount() {
+        if (!songInfo || !shownSong) return;
+        var cell = songInfo.querySelector('.si-played-cell b');
+        if (cell) cell.textContent = playText(shownSong);
+      }
+
+      function readPlays(data) {
+        if (!data || typeof data !== 'object') return;
+        playCounts = data;
+        fillPlayCount();
+      }
+
+      function loadPlays() {
+        try {
+          fetch(PLAYS_URL, { cache: 'no-store' })
+            .then(function (r) { return r.json(); })
+            .then(readPlays)
+            .catch(function () {});
+        } catch (e) {}
+      }
+
+      // Called once per run that begins on a song of this game. A test run from
+      // the chart creator is not one, so it never touches the count.
+      function postPlay(song) {
+        if (SONGS.indexOf(song) === -1) return;
+        try {
+          fetch(PLAYS_URL, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ song: song.id }),
+            keepalive: true
+          })
+            .then(function (r) { return r.json(); })
+            .then(readPlays)
+            .catch(function () {});
+        } catch (e) {}
+      }
+
+      // One number in the grid: small label on top, the value under it.
+      function statCell(label, value, cls) {
+        var cell = document.createElement('div');
+        cell.className = 'si-stat' + (cls ? ' ' + cls : '');
+        var key = document.createElement('span');
+        key.textContent = label;
+        var val = document.createElement('b');
+        val.textContent = value;
+        cell.appendChild(key);
+        cell.appendChild(val);
+        return cell;
+      }
+
       function infoLine(label, value) {
         var line = document.createElement('p');
         line.className = 'info-line';
@@ -2655,8 +2757,11 @@
         return line;
       }
 
+      // The card always shows the song the list is pointing at, so a count that
+      // arrives late lands on the right one.
       function renderSongInfo(song) {
         songInfo.textContent = '';
+        shownSong = song || null;
         if (!song) return;
 
         var title = document.createElement('h3');
@@ -2665,16 +2770,21 @@
         by.className = 'song-by';
         by.textContent = song.artist;
 
-        var infoTitle = document.createElement('h4');
-        infoTitle.className = 'set-title';
-        infoTitle.textContent = 'Song info';
+        var stats = document.createElement('div');
+        stats.className = 'si-stats';
+        stats.appendChild(statCell('BPM', song.bpm ? String(song.bpm) : '—'));
+        stats.appendChild(statCell('Length', song.length || '—'));
+        stats.appendChild(statCell('Notes', song.notes == null ? '—' : String(song.notes)));
+        stats.appendChild(statCell('Played', playText(song), 'si-played-cell'));
 
         songInfo.appendChild(title);
         if (song.artist) songInfo.appendChild(by);
-        songInfo.appendChild(infoTitle);
-        if (song.bpm) songInfo.appendChild(infoLine('BPM', String(song.bpm)));
-        songInfo.appendChild(infoLine('Length', song.length));
-        songInfo.appendChild(infoLine('Notes', song.notes == null ? '—' : String(song.notes)));
+        songInfo.appendChild(stats);
+
+        var creditTitle = document.createElement('h4');
+        creditTitle.className = 'set-title';
+        creditTitle.textContent = 'Chart';
+        songInfo.appendChild(creditTitle);
         songInfo.appendChild(infoLine('Charted by', song.chartedBy || '—'));
         songInfo.appendChild(infoLine('Charted', song.chartedOn || '—'));
 
@@ -3304,6 +3414,7 @@
 
       function beginRun(song, duration) {
         countReset();
+        postPlay(song);
         // The count starts on the first frame, so the song starts as its clip
         // ends.
         var roll = rollMs();
@@ -3823,6 +3934,7 @@
       document.getElementById('btn-play').addEventListener('click', function () {
         if (!user) { openName(); return; }
         renderSongs();
+        loadPlays();
         openOverlay(songOverlay);
       });
 

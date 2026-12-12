@@ -7,6 +7,8 @@
 //   POST /claim              take a name, once
 //   POST /runs               one cleared run, for a song's accuracy board
 //   GET  /runs?song=ID       that song's best 50 by accuracy
+//   POST /plays              one started run, counted against its song
+//   GET  /plays              how many runs each song has taken
 //
 // Rooms live in memory and are dropped two hours after the last use, so a
 // room code is only good for one session. The boards are saved to a small
@@ -25,7 +27,7 @@ const MAX_RUNS = 50;
 
 // The owner plays for fun: the name never takes a place on a board.
 const OWNER = 'sernik';
-const BUILD = 'r55';
+const BUILD = 'r56';
 const STARTED = Date.now();
 // Names that only ever came from test runs. "duelhost" was one test page in a
 // two-page duel run; its empty row is dropped on the next load.
@@ -38,6 +40,11 @@ const RETIRED = new Set(['Radmehr', 'zed']);
 function isRetired(name) {
   return RETIRED.has(String(name || ''));
 }
+
+// Only the songs in the game can be counted, so a stray request cannot fill
+// the store with made-up ids.
+const SONGS = new Set(['bad-apple', 'verity', 'jane', 'cutie-mew-mew-magic', 'your-reality']);
+const plays = new Map(); // song id -> runs started
 
 const board = new Map(); // name -> { name, score, max, at }
 const owners = new Map(); // name -> browser id that took it
@@ -75,6 +82,13 @@ function ownerRun(song) {
     if (row.song === song && row.name.toLowerCase() === OWNER) return row;
   }
   return null;
+}
+
+// Every song in the game, with a count of the runs it has taken.
+function playRows() {
+  const out = {};
+  for (const id of SONGS) out[id] = plays.get(id) || 0;
+  return out;
 }
 
 function clip(n) {
@@ -184,7 +198,8 @@ function savedText() {
     repair: REPAIR,
     board: [...board.values()],
     runs: [...runs.values()],
-    owners: [...owners.entries()]
+    owners: [...owners.entries()],
+    plays: [...plays.entries()]
   });
 }
 
@@ -251,6 +266,13 @@ function putRunRow(row) {
 
 function mergeSaved(doc) {
   if (!doc) return;
+  if (Array.isArray(doc.plays)) {
+    for (const pair of doc.plays) {
+      if (!Array.isArray(pair) || !SONGS.has(String(pair[0]))) continue;
+      const kept = plays.get(pair[0]) || 0;
+      plays.set(pair[0], Math.max(kept, clip(pair[1])));
+    }
+  }
   if (Array.isArray(doc.board)) for (const row of doc.board) putBoardRow(row);
   if (Array.isArray(doc.runs)) for (const row of doc.runs) putRunRow(row);
   if (Array.isArray(doc.owners)) {
@@ -377,6 +399,20 @@ const server = http.createServer((req, res) => {
       saveSoon();
       return json(res, 200, { ok: true, name });
     });
+  }
+
+  // A started run counts against its song. Ids outside the game are refused.
+  if (url.pathname === '/plays') {
+    if (req.method === 'GET') return json(res, 200, playRows());
+    if (req.method === 'POST') {
+      return body(req, res, 2000, data => {
+        const song = cleanSong(data.song);
+        if (!SONGS.has(song)) return json(res, 400, { ok: false, reason: 'song' });
+        plays.set(song, (plays.get(song) || 0) + 1);
+        saveSoon();
+        return json(res, 200, playRows());
+      });
+    }
   }
 
   if (url.pathname === '/runs') {
