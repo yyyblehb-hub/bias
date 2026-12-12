@@ -1908,9 +1908,7 @@
       <div class="panel">
         <button type="button" class="primary" id="btn-play">Play</button>
         <button type="button" id="btn-settings">Settings</button>
-        <button type="button" id="btn-leaderboard">Leaderboard</button>
         <button type="button" id="btn-achievements">Achievements</button>
-        <button type="button" id="btn-duel">Duels</button>
       </div>
     </div>
   </main>
@@ -1949,9 +1947,9 @@
         <button type="button" class="close-btn" data-close>Close</button>
       </div>
       <div class="song-tabs">
-        <button type="button" class="song-tab on">Official</button>
-        <button type="button" class="song-tab" disabled>Leaderboard</button>
-        <button type="button" class="song-tab" disabled>Duel</button>
+        <button type="button" class="song-tab on" id="tab-official">Official</button>
+        <button type="button" class="song-tab" id="tab-leaderboard">Leaderboard</button>
+        <button type="button" class="song-tab" id="tab-duel">Duel</button>
       </div>
       <div class="song-body">
         <aside class="song-info" id="song-info"></aside>
@@ -2361,7 +2359,7 @@
       }
 
       // A copy of an older build reloads once, so nobody plays an old game.
-      var BUILD = 'r66';
+      var BUILD = 'r67';
 
       function checkBuild() {
         try {
@@ -3804,7 +3802,13 @@
         openOverlay(songOverlay);
       });
 
-      document.getElementById('btn-leaderboard').addEventListener('click', function () {
+      // The play screen carries the leaderboard and the duel tabs; the menu
+      // keeps only Play, Settings and Achievements.
+      document.getElementById('tab-official').addEventListener('click', function () {
+        this.classList.add('on');
+      });
+
+      document.getElementById('tab-leaderboard').addEventListener('click', function () {
         renderLeaderboard();
         loadBoard();
         openOverlay(lbOverlay);
@@ -4120,7 +4124,7 @@
         if (!host) duelPost({ t: 'join' });
       }
 
-      document.getElementById('btn-duel').addEventListener('click', function () {
+      document.getElementById('tab-duel').addEventListener('click', function () {
         if (duel.source) { try { duel.source.close(); } catch (e) {} }
         duel.on = false;
         duel.source = null;
