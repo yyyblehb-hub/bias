@@ -965,8 +965,10 @@
   }
 
   .pack-logos img {
-    height: calc(38 * var(--u));
+    height: 44px;
     width: auto;
+    max-width: 76px;
+    object-fit: cover;
     background: #000000;
     border: 1px solid #1f1f1f;
     border-radius: 4px;
@@ -2882,7 +2884,7 @@
       }
 
       // A copy of an older build reloads once, so nobody plays an old game.
-      var BUILD = 'r84';
+      var BUILD = 'r85';
 
       function checkBuild() {
         try {
