@@ -908,41 +908,15 @@
     color: #f2f2f2;
   }
 
-  /* The four numbers a player looks at first. A small grid reads down a
-     column instead of along five long rows, so the card scans at a glance
-     without turning into bare text. */
-  .si-stats {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 1px;
-    margin: 12px 0 2px;
-    background: #202020;
-    border: 1px solid #202020;
-    border-radius: 8px;
-    overflow: hidden;
+  /* The rows a player reads first: same layout as the rest, one size up. */
+  .info-line.big {
+    font-size: clamp(12px, 0.9vw, 15px);
+    color: #b4b4b4;
   }
 
-  .si-stat {
-    display: flex;
-    flex-direction: column;
-    gap: 3px;
-    padding: 9px 10px 10px;
-    background: #0a0a0a;
-  }
-
-  .si-stat span {
-    font-size: clamp(9px, 0.66vw, 10px);
-    letter-spacing: 0.16em;
-    text-transform: uppercase;
-    color: #6e6e6e;
-  }
-
-  .si-stat b {
-    font-weight: 500;
-    font-size: clamp(13px, 0.98vw, 16px);
-    color: #f2f2f2;
+  .info-line.big b {
+    font-size: clamp(14px, 1.06vw, 18px);
     font-variant-numeric: tabular-nums;
-    white-space: nowrap;
   }
 
 
@@ -2397,7 +2371,7 @@
       }
 
       // A copy of an older build reloads once, so nobody plays an old game.
-      var BUILD = 'r72';
+      var BUILD = 'r73';
 
       function checkBuild() {
         try {
@@ -2696,7 +2670,7 @@
 
       function fillPlayCount() {
         if (!songInfo || !shownSong) return;
-        var cell = songInfo.querySelector('.si-played-cell b');
+        var cell = songInfo.querySelector('.si-played-row b');
         if (cell) cell.textContent = playText(shownSong);
       }
 
@@ -2732,22 +2706,9 @@
         } catch (e) {}
       }
 
-      // One number in the grid: small label on top, the value under it.
-      function statCell(label, value, cls) {
-        var cell = document.createElement('div');
-        cell.className = 'si-stat' + (cls ? ' ' + cls : '');
-        var key = document.createElement('span');
-        key.textContent = label;
-        var val = document.createElement('b');
-        val.textContent = value;
-        cell.appendChild(key);
-        cell.appendChild(val);
-        return cell;
-      }
-
-      function infoLine(label, value) {
+      function infoLine(label, value, cls) {
         var line = document.createElement('p');
-        line.className = 'info-line';
+        line.className = 'info-line' + (cls ? ' ' + cls : '');
         var key = document.createElement('span');
         key.textContent = label;
         var val = document.createElement('b');
@@ -2770,16 +2731,18 @@
         by.className = 'song-by';
         by.textContent = song.artist;
 
-        var stats = document.createElement('div');
-        stats.className = 'si-stats';
-        stats.appendChild(statCell('BPM', song.bpm ? String(song.bpm) : '—'));
-        stats.appendChild(statCell('Length', song.length || '—'));
-        stats.appendChild(statCell('Notes', song.notes == null ? '—' : String(song.notes)));
-        stats.appendChild(statCell('Played', playText(song), 'si-played-cell'));
-
+        var infoTitle = document.createElement('h4');
+        infoTitle.className = 'set-title';
+        infoTitle.textContent = 'Song info';
         songInfo.appendChild(title);
         if (song.artist) songInfo.appendChild(by);
-        songInfo.appendChild(stats);
+        songInfo.appendChild(infoTitle);
+
+        // The four things a player checks first, one step bigger than the rest.
+        songInfo.appendChild(infoLine('BPM', song.bpm ? String(song.bpm) : '—', 'big'));
+        songInfo.appendChild(infoLine('Length', song.length || '—', 'big'));
+        songInfo.appendChild(infoLine('Notes', song.notes == null ? '—' : String(song.notes), 'big'));
+        songInfo.appendChild(infoLine('Played', playText(song), 'big si-played-row'));
 
         var creditTitle = document.createElement('h4');
         creditTitle.className = 'set-title';
