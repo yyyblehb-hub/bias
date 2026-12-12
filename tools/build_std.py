@@ -1,6 +1,6 @@
 """Build the Song That Might Play When You Fight Sans chart on the beat grid, for 4 stars.
 
-The song is "Gubby This, Gubby That" by Orokya: 153 BPM, 4/4. The chart sits
+The song runs at 120 BPM in 4/4, so the chart sits on its 8th notes. The chart sits
 on 8th notes only, so every note lands on the beat or the half beat, and the
 same 8-step lane motif comes back with every bar, which makes it memorable.
 
@@ -12,7 +12,7 @@ import soundfile as sf
 
 SRC = '/tmp/std.mp3'
 SR = 22050
-BPM = 240
+BPM = 120
 BEAT = 60.0 / BPM
 EIGHTH = BEAT / 2
 
