@@ -2473,7 +2473,7 @@
       }
 
       // A copy of an older build reloads once, so nobody plays an old game.
-      var BUILD = 'r58';
+      var BUILD = 'r59';
 
       function checkBuild() {
         try {
@@ -2667,7 +2667,7 @@
           solo: false,
           pick: 0,
           charts: [
-            { stars: 2, chart: 'bad-apple-normal', notes: 541 }
+            { stars: 4, chart: 'bad-apple-normal', notes: 541 }
           ]
         },
         {
@@ -2691,7 +2691,7 @@
           bpm: 146,
           length: '3:07',
           art: 'assets/jane.webp',
-          bg: 'assets/jane.webp',
+          bgColor: '#6b0f0f',
           audio: 'assets/jane.mp3',
           charts: [
             { stars: 4, chart: 'jane-normal', notes: 486 }
@@ -3357,6 +3357,10 @@
         if (theme) { try { theme.pause(); } catch (e) {} }
 
         chartVideo.poster = song.bg || '';
+        // A song can name a flat colour instead of a picture. The clip is dimmed
+        // to sit behind the lanes, so a flat colour stays as it is written.
+        chartVideo.style.background = song.bgColor || '#000000';
+        chartVideo.style.filter = song.bgColor ? 'none' : '';
         if (!song.video) {
           try { chartVideo.removeAttribute('src'); chartVideo.load(); } catch (e) {}
         }
