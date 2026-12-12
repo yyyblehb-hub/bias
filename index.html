@@ -964,6 +964,10 @@
     aspect-ratio: 16 / 9;
     object-fit: contain;
     background: #000000;
+    /* The cover is decoration inside the row's button. Without this the
+       browser treats it as a picture to search and puts its own icon over it
+       when the pointer is on it. */
+    pointer-events: none;
     filter: contrast(1.03) brightness(0.86);
     transition: filter 0.28s ease;
   }
@@ -2376,7 +2380,7 @@
       }
 
       // A copy of an older build reloads once, so nobody plays an old game.
-      var BUILD = 'r74';
+      var BUILD = 'r75';
 
       function checkBuild() {
         try {
