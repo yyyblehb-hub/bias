@@ -415,6 +415,9 @@ const server = http.createServer((req, res) => {
     }
   }
 
+  // A song board is open to everyone: any player's clear goes in, whatever
+  // browser they use. Only names that are blocked or retired are refused, so
+  // a friend is never told "taken" here and left without a row.
   if (url.pathname === '/runs') {
     if (req.method === 'GET') {
       const song = cleanSong(url.searchParams.get('song'));
@@ -424,10 +427,8 @@ const server = http.createServer((req, res) => {
       return body(req, res, 4000, data => {
         const name = cleanName(data.name);
         const song = cleanSong(data.song);
-        const uid = String(data.uid || '').slice(0, 40);
         if (!name || !song) return json(res, 400, { ok: false, reason: 'empty' });
         if (BLOCKED.has(name.toLowerCase()) || isRetired(name)) return json(res, 409, { ok: false, reason: 'reserved' });
-        if (!nameFree(name, uid)) return json(res, 409, { ok: false, reason: 'taken' });
         const acc = Math.max(0, Math.min(100, Number(data.acc) || 0));
         const key = song + '\n' + name;
         const kept = runs.get(key);
