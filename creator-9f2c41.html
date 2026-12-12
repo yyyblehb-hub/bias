@@ -626,7 +626,7 @@
       </div>
       <p class="note" id="status">rec ready</p>
       <div class="warn" id="warn"></div>
-      <p class="note keys"><b>z</b> first note · <b>x</b> last note you placed<br><b>space</b> play · <b>del</b> remove · <b>ctrl+c / ctrl+v</b> copy and paste<br>keep a lane key down while the song plays to make a hold note</p>
+      <p class="note keys"><b>z</b> first note · <b>x</b> last note you placed<br><b>space</b> play · <b>del</b> remove · <b>ctrl+c / ctrl+v</b> copy and paste<br>keep a lane key down while the song plays to make a hold note<br><b>wheel</b> looks left and right</p>
     </div>
 
     <div class="group">
@@ -1948,6 +1948,19 @@
       scrubbing = true;
       seekTo(timeAt(e.clientX));
     });
+
+    // The wheel looks left and right along the chart instead of scrolling the
+    // page down. While the song plays the view stays on the line, so the wheel
+    // waits until it is paused.
+    document.querySelector('.stage').addEventListener('wheel', function (e) {
+      if (!audio.paused) return;
+      var d = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
+      if (!d) return;
+      e.preventDefault();
+      var maxAt = Math.max(0, durationMs() - state.len);
+      state.at = clamp(state.at + d / pxPerMs(), 0, maxAt);
+      lastRuler = -1;
+    }, { passive: false });
 
     document.querySelector('header').addEventListener('pointerdown', blurInputs);
 
