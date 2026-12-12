@@ -1512,27 +1512,16 @@
     color: #ff3b3b;
   }
 
+  /* The evil keys are bones. They keep the flash, so they read as a threat. */
   .evil-note {
     position: absolute;
-    width: calc(56 * var(--u));
-    height: calc(56 * var(--u));
-    margin-left: calc(-28 * var(--u));
-    margin-top: calc(-28 * var(--u));
-    display: grid;
-    place-items: center;
-    border-radius: calc(8 * var(--u));
-    background: #c81f1f;
-    border: calc(4 * var(--u)) solid #ff5c5c;
-    color: #ffffff;
-    font-size: calc(26 * var(--u));
-    font-weight: 700;
-    transform: rotate(45deg);
+    width: calc(124 * var(--u));
+    height: calc(47 * var(--u));
+    margin-left: calc(-62 * var(--u));
+    margin-top: calc(-23.5 * var(--u));
+    background: url("assets/evil-bone.webp") center / contain no-repeat;
+    image-rendering: pixelated;
     animation: evil-flash 460ms steps(1) infinite;
-  }
-
-  .evil-note i {
-    transform: rotate(-45deg);
-    font-style: normal;
   }
 
   @keyframes evil-flash {
@@ -2509,7 +2498,7 @@
       <div class="mouse-btn" id="mouse-right">R</div>
     </div>
     <div class="evil-layer" id="evil-layer">
-      <div class="evil-title">evil keys<b>dodge the red !</b></div>
+      <div class="evil-title">evil keys<b>dodge the bones</b></div>
       <div class="evil-rows" id="evil-rows"><i></i><i></i><i></i><i></i><i></i></div>
       <div class="evil-key" id="evil-key">DFJK</div>
     </div>
@@ -3823,7 +3812,8 @@
       }
 
       function evilSpawn() {
-        var size = evilW / 1920 * 56;
+        var w = evilW / 1920 * 124;
+        var h = w * (174 / 459);
         var row = Math.floor(Math.random() * 4);
         var tries = 0;
         while (tries < 10 && evilNotes.some(function (n) {
@@ -3834,13 +3824,10 @@
         }
         var el = document.createElement('div');
         el.className = 'evil-note';
-        var mark = document.createElement('i');
-        mark.textContent = '!';
-        el.appendChild(mark);
-        el.style.left = (evilW + size) + 'px';
+        el.style.left = (evilW + w) + 'px';
         el.style.top = evilRowY(row) + 'px';
         evilLayer.appendChild(el);
-        evilNotes.push({ x: evilW + size, row: row, size: size, el: el });
+        evilNotes.push({ x: evilW + w, row: row, w: w, h: h, el: el });
       }
 
       function evilHit() {
@@ -3896,12 +3883,12 @@
           var n = evilNotes[i];
           n.x -= speed * dt;
           n.el.style.left = n.x + 'px';
-          if (n.x < -n.size) {
+          if (n.x < -n.w) {
             n.el.remove();
             evilNotes.splice(i, 1);
             continue;
           }
-          if (n.row === evilRow && Math.abs(n.x - evilX) < (reach + n.size / 2) * 0.9) {
+          if (n.row === evilRow && Math.abs(n.x - evilX) < (reach + n.w / 2) * 0.9) {
             n.el.remove();
             evilNotes.splice(i, 1);
             evilHit();
@@ -4659,7 +4646,7 @@
             'New achievement: duel the owner.',
             'Credits button in the bottom left of the menu.',
             'New song: Megalovania by Toby Fox. 240 BPM, 4/4, 484 notes.',
-            'Megalovania 1:52 to 2:24: evil keys. The four keys merge into one, and you hop it between four rows to dodge red notes with a !.',
+            'Megalovania 1:52 to 2:24: evil keys. The four keys merge into one, and you hop it between four rows to dodge the flying bones.',
             'Play screen keeps its three tabs. A board opens on top of it.'
           ]
         }
