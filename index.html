@@ -1412,9 +1412,9 @@
 
   /* ------------------------------------------------------------ evil keys
      One stretch of Megalovania where the screen drops away: the four keys
-     merge into a single pad, the lane lines wipe off to the right, and red
-     notes with a ! fly in from the right. The pad slides with the keys, so
-     the player dodges instead of hitting. */
+     merge into a single key, the lane lines wipe off to the right, and red
+     notes with a ! fly in from the right along four rows. The key hops
+     between the rows to dodge them. */
   .game-video { transition: opacity 900ms linear; }
 
   .game.evil-mode .game-video { opacity: 0; }
@@ -1438,13 +1438,36 @@
 
   .game.evil-mode .evil-layer { display: block; }
 
-  /* The four keys are gone: the pad took them. The lane band goes too, so
-     only the pad and the red notes are left on the black. */
+  /* The four keys are gone: the single key took them. The lane band goes too,
+     and the health bar steps aside for the event. */
   .game.evil-mode .game-keys { opacity: 0; }
 
   .lane { transition: background 900ms linear; }
 
   .game.evil-mode .lane { background: transparent; }
+
+  .game-health,
+  .game-health-pct { transition: opacity 400ms linear; }
+
+  .game.evil-mode .game-health,
+  .game.evil-mode .game-health-pct { opacity: 0; }
+
+  /* The four rows, drawn as five white lines. */
+  .evil-rows {
+    position: absolute;
+    left: 0;
+    right: 0;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+  }
+
+  .evil-rows i {
+    display: block;
+    width: 100%;
+    height: calc(2 * var(--u));
+    background: rgba(255, 255, 255, 0.26);
+  }
 
   .evil-title {
     position: absolute;
@@ -1465,34 +1488,26 @@
     opacity: 0.7;
   }
 
-  /* The merged pad. Four caps in the lane order: D over F, J over K. */
-  .evil-cluster {
+  /* The one key you control: it sits in one of the four rows. */
+  .evil-key {
     position: absolute;
-    left: 50%;
-    top: 50%;
-    width: calc(150 * var(--u));
-    height: calc(150 * var(--u));
     display: grid;
-    grid-template-columns: 1fr 1fr;
-    grid-template-rows: 1fr 1fr;
-    gap: calc(6 * var(--u));
-    transform: translate(-50%, -50%);
+    place-items: center;
+    width: calc(96 * var(--u));
+    height: calc(96 * var(--u));
+    margin-left: calc(-48 * var(--u));
+    margin-top: calc(-48 * var(--u));
+    border: calc(3 * var(--u)) solid #f2f2f2;
+    border-radius: calc(10 * var(--u));
+    background: #0a0a0a;
+    color: #f2f2f2;
+    font-size: calc(24 * var(--u));
+    font-weight: 700;
+    letter-spacing: 0.06em;
     z-index: 7;
   }
 
-  .evil-key {
-    display: grid;
-    place-items: center;
-    border: calc(3 * var(--u)) solid #f2f2f2;
-    border-radius: calc(9 * var(--u));
-    background: #0a0a0a;
-    color: #f2f2f2;
-    font-size: calc(30 * var(--u));
-    font-weight: 700;
-    letter-spacing: 0.02em;
-  }
-
-  .evil-cluster.hot .evil-key {
+  .evil-key.hit {
     border-color: #ff3b3b;
     color: #ff3b3b;
   }
@@ -2495,12 +2510,8 @@
     </div>
     <div class="evil-layer" id="evil-layer">
       <div class="evil-title">evil keys<b>dodge the red !</b></div>
-      <div class="evil-cluster" id="evil-cluster">
-        <div class="evil-key"></div>
-        <div class="evil-key"></div>
-        <div class="evil-key"></div>
-        <div class="evil-key"></div>
-      </div>
+      <div class="evil-rows" id="evil-rows"><i></i><i></i><i></i><i></i><i></i></div>
+      <div class="evil-key" id="evil-key">DFJK</div>
     </div>
     <div class="game-health"><i id="game-health-fill"></i></div>
     <div class="game-health-pct" id="game-health-pct">100%</div>
@@ -3706,22 +3717,24 @@
 
       // ------------------------------------------------------- evil keys
       // One stretch of a song where the lanes drop away and the four keys
-      // merge into a single pad. Red notes with a ! fly in from the right and
-      // the pad slides with the keys, so the player dodges instead of hitting.
+      // merge into a single key. Red notes with a ! fly in from the right,
+      // one row at a time, and the key hops between four rows to dodge them.
       var evilLayer = null;
-      var evilPad = null;
-      var evilPadKeys = [];
+      var evilKeyEl = null;
+      var evilRowsEl = null;
       var evilWin = null;
       var evilOn = false;
       var evilNotes = [];
-      var evilHold = [false, false, false, false];
-      var evilX = 0;
-      var evilY = 0;
       var evilW = 0;
       var evilH = 0;
+      var evilX = 0;
+      var evilRow = 1;
+      var evilRowsTop = 0;
+      var evilRowH = 0;
       var evilFloat = 0;
       var evilNext = 0;
       var evilPrev = 0;
+      var evilMovedAt = 0;
 
       function evilWindowFor(song) {
         var from = Number(song.evilFrom);
@@ -3729,19 +3742,37 @@
         return from >= 0 && to > from ? { from: from, to: to } : null;
       }
 
-      // The caps read D J over F K, the order the four lanes sit in.
       function evilSetup() {
         evilLayer = document.getElementById('evil-layer');
-        evilPad = document.getElementById('evil-cluster');
-        if (!evilPad) return;
-        evilPadKeys = [].slice.call(evilPad.children);
-        var order = [0, 2, 1, 3];
-        evilPadKeys.forEach(function (cap, i) {
-          var label = document.createElement('span');
-          label.textContent = keyLabel(binds[order[i]]);
-          cap.textContent = '';
-          cap.appendChild(label);
-        });
+        evilKeyEl = document.getElementById('evil-key');
+        evilRowsEl = document.getElementById('evil-rows');
+        if (!evilKeyEl) return;
+        var label = '';
+        for (var i = 0; i < 4; i++) label += keyLabel(binds[i]);
+        evilKeyEl.textContent = label;
+      }
+
+      function evilGeometry() {
+        evilW = gameEl.clientWidth || window.innerWidth;
+        evilH = gameEl.clientHeight || window.innerHeight;
+        evilRowsTop = evilH * 0.3;
+        evilRowH = (evilH * 0.56) / 4;
+        evilX = evilW * 0.44;
+        if (evilRowsEl) {
+          evilRowsEl.style.top = evilRowsTop + 'px';
+          evilRowsEl.style.height = (evilRowH * 4) + 'px';
+        }
+      }
+
+      function evilRowY(row) {
+        return evilRowsTop + evilRowH * (row + 0.5);
+      }
+
+      function evilPlaceKey(smooth) {
+        if (!evilKeyEl) return;
+        evilKeyEl.style.transition = smooth ? 'top 90ms linear, left 90ms linear' : 'none';
+        evilKeyEl.style.left = evilX + 'px';
+        evilKeyEl.style.top = evilRowY(evilRow) + 'px';
       }
 
       function evilClearNotes() {
@@ -3755,103 +3786,77 @@
         evilOn = false;
         evilFloat = 0;
         evilPrev = 0;
-        evilHold = [false, false, false, false];
+        evilMovedAt = 0;
         evilClearNotes();
-        if (evilPad) {
-          evilPad.classList.remove('hot');
-          evilPad.style.left = '';
-          evilPad.style.top = '';
-        }
+        if (evilKeyEl) evilKeyEl.classList.remove('hit');
         if (gameEl) gameEl.classList.remove('evil-mode');
       }
 
-      // The pad starts down where the keys were and floats into the middle of
-      // the screen. The player takes it from there.
+      // The key drops in from the right of the field and settles in a row.
       function evilStart(now) {
-        evilW = gameEl.clientWidth || window.innerWidth;
-        evilH = gameEl.clientHeight || window.innerHeight;
+        evilGeometry();
         evilClearNotes();
-        evilHold = [false, false, false, false];
         evilFloat = 0;
         evilPrev = now;
+        evilMovedAt = 0;
         evilNext = now + 900;
-        evilX = evilW * 0.5;
-        evilY = evilH * 0.88;
-        if (evilPad) {
-          evilPad.classList.remove('hot');
-          evilPad.style.left = evilX + 'px';
-          evilPad.style.top = evilY + 'px';
+        evilRow = 1;
+        if (evilKeyEl) {
+          evilKeyEl.classList.remove('hit');
+          evilKeyEl.style.transition = 'none';
+          evilKeyEl.style.left = (evilW * 0.72) + 'px';
+          evilKeyEl.style.top = (evilRowsTop + evilRowH * 3.5) + 'px';
         }
+        evilPlaceKey(false);
       }
 
-      // Returns true once the pad has landed and can be steered.
-      function evilMove(dt) {
-        if (!evilPad) return false;
-        if (evilFloat < 1) {
-          evilFloat = Math.min(1, evilFloat + dt / 0.9);
-          var ease = 1 - Math.pow(1 - evilFloat, 3);
-          evilX = evilW * (0.5 - 0.05 * ease);
-          evilY = evilH * (0.88 - 0.24 * ease);
-          return false;
-        }
-        var speed = evilW * 0.55;
-        var dx = 0;
-        var dy = 0;
-        if (evilHold[1]) dx -= 1;
-        if (evilHold[2]) dx += 1;
-        if (evilHold[0]) dy -= 1;
-        if (evilHold[3]) dy += 1;
-        if (dx || dy) {
-          var len = Math.sqrt(dx * dx + dy * dy);
-          evilX += (dx / len) * speed * dt;
-          evilY += (dy / len) * speed * dt;
-          evilPad.classList.add('hot');
-        } else {
-          evilPad.classList.remove('hot');
-        }
-        var half = evilPad.offsetWidth / 2;
-        var halfH = evilPad.offsetHeight / 2;
-        evilX = Math.max(evilW * 0.16, Math.min(evilW * 0.74, evilX));
-        evilY = Math.max(evilH * 0.38 + halfH, Math.min(evilH * 0.92 - halfH, evilY));
-        return true;
+      // One row up or down, then a short pause before the next hop.
+      function evilStep(dir) {
+        if (!evilOn || evilFloat < 1) return;
+        var now = Date.now();
+        if (now - evilMovedAt < 110) return;
+        var row = Math.max(0, Math.min(3, evilRow + dir));
+        if (row === evilRow) return;
+        evilRow = row;
+        evilMovedAt = now;
+        evilPlaceKey(true);
       }
 
       function evilSpawn() {
         var size = evilW / 1920 * 56;
-        var y = 0;
+        var row = Math.floor(Math.random() * 4);
         var tries = 0;
-        do {
-          y = evilH * (0.34 + Math.random() * 0.56);
+        while (tries < 10 && evilNotes.some(function (n) {
+          return n.row === row && n.x > evilW * 0.7;
+        })) {
+          row = Math.floor(Math.random() * 4);
           tries += 1;
-        } while (tries < 12 && evilNotes.some(function (n) {
-          return n.x > evilW * 0.78 && Math.abs(n.y - y) < size * 1.8;
-        }));
+        }
         var el = document.createElement('div');
         el.className = 'evil-note';
         var mark = document.createElement('i');
         mark.textContent = '!';
         el.appendChild(mark);
         el.style.left = (evilW + size) + 'px';
-        el.style.top = y + 'px';
+        el.style.top = evilRowY(row) + 'px';
         evilLayer.appendChild(el);
-        evilNotes.push({ x: evilW + size, y: y, size: size, el: el });
+        evilNotes.push({ x: evilW + size, row: row, size: size, el: el });
       }
 
       function evilHit() {
         if (!run || run.finished) return;
-        if (evilPad) {
-          evilPad.classList.remove('hot');
-          void evilPad.offsetWidth;
-          evilPad.classList.add('hot');
+        if (evilKeyEl) {
+          evilKeyEl.classList.remove('hit');
+          void evilKeyEl.offsetWidth;
+          evilKeyEl.classList.add('hit');
+          setTimeout(function () { if (evilKeyEl) evilKeyEl.classList.remove('hit'); }, 180);
         }
         run.combo = 0;
         run.score = Math.max(0, run.score - Math.round(200 * run.tune.scoreScale));
         run.judged += 1;
         run.counts.miss += 1;
-        run.health = Math.max(0, run.health - 8 * run.tune.penaltyScale);
         refreshHud();
         popJudge('miss');
-        if (run.health <= 0) endGame(false);
       }
 
       function tickEvil(now) {
@@ -3865,25 +3870,28 @@
           } else {
             gameEl.classList.remove('evil-mode');
             evilClearNotes();
-            evilHold = [false, false, false, false];
-            if (evilPad) evilPad.classList.remove('hot');
+            if (evilKeyEl) evilKeyEl.classList.remove('hit');
             return;
           }
         }
-        if (!evilOn || !evilPad) return;
+        if (!evilOn || !evilKeyEl) return;
         var dt = Math.min(0.05, Math.max(0.001, (now - evilPrev) / 1000));
         evilPrev = now;
-        var free = evilMove(dt);
-        evilPad.style.left = evilX + 'px';
-        evilPad.style.top = evilY + 'px';
-        if (!free) return;
+        if (evilFloat < 1) {
+          evilFloat = Math.min(1, evilFloat + dt / 0.7);
+          var ease = 1 - Math.pow(1 - evilFloat, 3);
+          var fromY = evilRowsTop + evilRowH * 3.5;
+          evilKeyEl.style.left = (evilW * 0.72 + (evilX - evilW * 0.72) * ease) + 'px';
+          evilKeyEl.style.top = (fromY + (evilRowY(evilRow) - fromY) * ease) + 'px';
+          if (evilFloat >= 1) evilPlaceKey(true);
+          return;
+        }
         if (now >= evilNext) {
           evilSpawn();
-          evilNext = now + 260 + Math.random() * 300;
+          evilNext = now + 300 + Math.random() * 300;
         }
         var speed = evilW * 0.45;
-        var half = evilPad.offsetWidth / 2;
-        var halfH = evilPad.offsetHeight / 2;
+        var reach = evilW / 1920 * 96 / 2;
         for (var i = evilNotes.length - 1; i >= 0; i--) {
           var n = evilNotes[i];
           n.x -= speed * dt;
@@ -3893,8 +3901,7 @@
             evilNotes.splice(i, 1);
             continue;
           }
-          var p = n.size / 2;
-          if (Math.abs(n.x - evilX) < (half + p) * 0.85 && Math.abs(n.y - evilY) < (halfH + p) * 0.85) {
+          if (n.row === evilRow && Math.abs(n.x - evilX) < (reach + n.size / 2) * 0.9) {
             n.el.remove();
             evilNotes.splice(i, 1);
             evilHit();
@@ -4324,12 +4331,12 @@
         if (!run || run.finished) return;
         if (e.key === 'Escape') { exitGame(); return; }
         if (e.repeat) return;
-        // The evil pad: the keys slide it instead of hitting notes.
+        // The evil key: D and F hop up a row, J and K hop down a row.
         if (evilOn) {
           var evilSlot = laneFor(e);
           if (evilSlot === -1) return;
           e.preventDefault();
-          evilHold[evilSlot] = true;
+          evilStep(evilSlot < 2 ? -1 : 1);
           return;
         }
         // The keys sleep during the mouse solo; the buttons take over.
@@ -4364,7 +4371,7 @@
       document.addEventListener('keyup', function (e) {
         var lane = laneFor(e);
         if (lane === -1) return;
-        if (evilOn) { evilHold[lane] = false; return; }
+        if (evilOn) return;
         setKeyHeld(lane, false);
         if (!run) return;
         var nowKey = clockMs();
@@ -4378,7 +4385,6 @@
 
       window.addEventListener('blur', function () {
         keyEls.forEach(function (el) { el.classList.remove('pressed'); });
-        evilHold = [false, false, false, false];
         if (!run || !run.holds.length) return;
         // Every held lane drops its bar when the window loses focus.
         var held = run.holds.map(function (h) { return h.lane; });
@@ -4653,7 +4659,7 @@
             'New achievement: duel the owner.',
             'Credits button in the bottom left of the menu.',
             'New song: Megalovania by Toby Fox. 240 BPM, 4/4, 484 notes.',
-            'Megalovania 1:52 to 2:24: evil keys. The four keys merge into one pad and you dodge red ! notes.',
+            'Megalovania 1:52 to 2:24: evil keys. The four keys merge into one, and you hop it between four rows to dodge red notes with a !.',
             'Play screen keeps its three tabs. A board opens on top of it.'
           ]
         }
