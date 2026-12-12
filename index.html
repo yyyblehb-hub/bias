@@ -516,7 +516,10 @@
     opacity: 0.8;
   }
 
-  .ach-card.got .badge {
+  /* A badge loses its gray the moment its achievement is done, in the card
+     and in the big detail pane alike. */
+  .ach-card.got .badge,
+  .badge.got {
     filter: none;
     opacity: 1;
     border-color: #ffffff;
@@ -1468,7 +1471,6 @@
     height: 42px;
     border-radius: 50%;
     object-fit: cover;
-    filter: grayscale(1);
     border: 1px solid #2a2a2a;
   }
 
@@ -1505,42 +1507,115 @@
     border-radius: 50%;
   }
 
-  .duel-head-row {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
+  /* Duel room: the same black board as the other screens. The left pane holds
+     the room code and the join field, the right pane the chart pick. */
+  /* Same board size as the leaderboard, the achievements and the song list. */
+  .duel-body {
+    display: grid;
+    grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr);
     gap: 16px;
-    margin-bottom: 16px;
+    flex: 1;
+    min-height: 0;
   }
 
-  .duel-head-row h2 {
-    margin-bottom: 0;
+  .duel-pane {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    min-height: 0;
+    padding: 14px;
+    background: #030303;
+    border: 1px solid #1c1c1c;
+    border-radius: 9px;
   }
 
-  .duel-head-row .close-btn {
-    width: 38px;
-    padding: 0;
-    font-size: 20px;
-    line-height: 1;
-  }
-
-  /* Duel room: the host picks one chart, the other player joins by code. */
   .duel-code {
-    margin: 10px 0;
-    padding: 8px;
-    background: rgba(22, 20, 24, 0.9);
-    border: 2px solid rgba(255, 255, 255, 0.14);
+    padding: 10px 8px;
+    background: #050505;
+    border: 1px solid #1f1f1f;
     border-radius: 9px;
     text-align: center;
     font-size: clamp(22px, 2vw, 30px);
     letter-spacing: 0.34em;
+    text-indent: 0.34em;
+    color: #f2f2f2;
   }
+
+  .duel-btn {
+    height: 40px;
+    padding: 0 16px;
+    background: #050505;
+    border: 1px solid #1f1f1f;
+    border-radius: 9px;
+    color: #f2f2f2;
+    font-family: inherit;
+    font-size: clamp(11px, 0.82vw, 13px);
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    cursor: pointer;
+    transition: border-color 0.18s ease, color 0.18s ease;
+  }
+
+  .duel-btn:hover { border-color: #ffffff; }
+
+  .duel-btn:disabled {
+    color: #5c5c5c;
+    border-color: #1f1f1f;
+    cursor: default;
+  }
+
+  /* The join row: a code plate and a button, both on the panel's own black. */
+  .duel-join {
+    display: flex;
+    gap: 8px;
+    margin: 0;
+  }
+
+  .duel-join input {
+    flex: 1;
+    min-width: 0;
+    height: 40px;
+    padding: 0 12px;
+    background: #050505;
+    border: 1px solid #1f1f1f;
+    border-radius: 9px;
+    color: #f2f2f2;
+    font-family: inherit;
+    font-size: clamp(12px, 0.9vw, 15px);
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+  }
+
+  .duel-join input:focus {
+    outline: none;
+    border-color: #ffffff;
+  }
+
+  .duel-join button {
+    flex: none;
+    height: 40px;
+    padding: 0 18px;
+    background: #050505;
+    border: 1px solid #1f1f1f;
+    border-radius: 9px;
+    color: #f2f2f2;
+    font-family: inherit;
+    font-size: clamp(11px, 0.82vw, 13px);
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    cursor: pointer;
+    transition: border-color 0.18s ease;
+  }
+
+  .duel-join button:hover { border-color: #ffffff; }
 
   .duel-list {
     display: flex;
     flex-direction: column;
-    gap: 6px;
-    margin: 8px 0;
+    gap: 8px;
+    min-height: 0;
+    overflow-y: auto;
+    padding-right: 4px;
   }
 
   .duel-pick {
@@ -1549,24 +1624,22 @@
     justify-content: space-between;
     gap: 12px;
     width: 100%;
-    height: 42px;
+    height: 46px;
     padding: 0 14px;
-    background: rgba(22, 20, 24, 0.9);
-    border: 2px solid rgba(0, 0, 0, 0.75);
+    background: #050505;
+    border: 1px solid #1f1f1f;
     border-radius: 9px;
     color: #f2f2f2;
     font-family: inherit;
     font-size: clamp(12px, 0.9vw, 15px);
     text-align: left;
     cursor: pointer;
+    transition: border-color 0.18s ease;
   }
 
   .duel-pick:hover { border-color: #3a3a3a; }
 
-  .duel-pick.on {
-    border-color: #ffffff;
-    background: #1c1c1c;
-  }
+  .duel-pick.on { border-color: #ffffff; }
 
   .duel-pick .duel-stars {
     flex: none;
@@ -1580,10 +1653,9 @@
 
   .duel-state {
     min-height: 20px;
-    margin-top: 12px;
-    color: #b9b6b0;
-    font-size: clamp(12px, 0.9vw, 14px);
-    text-align: center;
+    color: #9a9a9a;
+    font-size: clamp(11px, 0.82vw, 13px);
+    line-height: 1.45;
   }
 
   /* The duel line sits between the result tally and the two buttons. */
@@ -2108,20 +2180,29 @@
 
   <!-- Two players, one room, the same chart: the host picks, the others join. -->
   <div class="overlay" id="duel-overlay">
-    <div class="card">
-      <div class="duel-head-row">
+    <div class="ach-shell duel-shell">
+      <div class="ach-header">
         <h2>Duels</h2>
-        <button type="button" class="close-btn" data-close aria-label="Close">×</button>
+        <p class="lb-note">one room, one chart</p>
+        <button type="button" class="close-btn" data-close>Close</button>
       </div>
-      <button type="button" class="ghost" id="duel-create">Create a room</button>
-      <div class="duel-code" id="duel-code">----</div>
-      <form class="field" id="duel-form">
-        <input id="duel-input" maxlength="4" placeholder="code" autocomplete="off" spellcheck="false" aria-label="Room code">
-        <button type="submit">Join</button>
-      </form>
-      <div class="duel-list" id="duel-songs"></div>
-      <button type="button" class="ghost duel-hide" id="duel-start">Start duel</button>
-      <p class="duel-state" id="duel-state"></p>
+      <div class="duel-body">
+        <section class="duel-pane">
+          <h3 class="set-title">Room</h3>
+          <div class="duel-code" id="duel-code">----</div>
+          <button type="button" class="duel-btn" id="duel-create">Create a room</button>
+          <form class="field duel-join" id="duel-form">
+            <input id="duel-input" maxlength="4" placeholder="code" autocomplete="off" spellcheck="false" aria-label="Room code">
+            <button type="submit">Join</button>
+          </form>
+          <p class="duel-state" id="duel-state"></p>
+        </section>
+        <section class="duel-pane">
+          <h3 class="set-title">Chart</h3>
+          <div class="duel-list" id="duel-songs"></div>
+          <button type="button" class="duel-btn duel-hide" id="duel-start">Start duel</button>
+        </section>
+      </div>
     </div>
   </div>
 
@@ -2379,17 +2460,29 @@
       });
       var stats = read(KEY_STATS, { rounds: 0, last: 0, best: 0 });
       var unlocked = read(KEY_ACH, []);
+      // Every song cleared at least once, for the five clears achievement.
+      var KEY_CLEARS = 'bias.clears';
+      var clears = read(KEY_CLEARS, []);
 
-      // Empty for now: the list fills in once the game has things to award.
       var ACHIEVEMENTS = [
         { id: 'named', name: 'Hello', desc: 'Enter your name.', target: 1, glyph: '', icon: 'assets/ach-name.jpg' },
         { id: 'win', name: 'First win', desc: 'Win your first game.', target: 1, glyph: '', icon: 'assets/ach-win.jpg' },
+        { id: 'clear5', name: 'Five clears', desc: 'Clear five songs.', target: 5, glyph: '', icon: 'assets/ach-clear5.jpg' },
+        { id: 'rank1', name: 'Number one', desc: 'Take first place on the leaderboard.', target: 1, glyph: '', icon: 'assets/ach-rank1.jpg' },
       ];
 
       // How far along an achievement is right now (0..target).
       function achProgress(a) {
         if (a.id === 'named') return user ? 1 : 0;
+        if (a.id === 'clear5') return Math.min(clears.length, a.target);
+        if (a.id === 'rank1') return topOfBoard() ? 1 : 0;
         return unlocked.indexOf(a.id) !== -1 ? 1 : 0;
+      }
+
+      // Done means the goal is met, whether or not the toast was seen. Only a
+      // locked achievement keeps a gray badge.
+      function achDone(a) {
+        return unlocked.indexOf(a.id) !== -1 || achProgress(a) >= a.target;
       }
 
       var nameOverlay = document.getElementById('name-overlay');
@@ -2523,10 +2616,11 @@
             (count === 1 ? ' player' : ' players');
         }
         renderLeaderboard();
+        checkRankOne();
       }
 
       // A copy of an older build reloads once, so nobody plays an old game.
-      var BUILD = 'r76';
+      var BUILD = 'r77';
 
       function checkBuild() {
         try {
@@ -3718,6 +3812,7 @@
         document.getElementById('result-retry').addEventListener('click', function () { startGame(song); });
         document.getElementById('result-continue').addEventListener('click', exitGame);
         if (cleared) unlock('win');
+        if (cleared) markClear(song);
         if (cleared) sendRun(song, acc, finalScore);
         window.BIAS.reportRound(acc, 100, finalScore, Math.round(run.notes.length * 1000 * run.tune.scoreScale) + clearAward);
       }
@@ -3842,7 +3937,7 @@
       function renderAchDetail() {
         var a = achById(selectedAch) || ACHIEVEMENTS[0];
         if (!a) return;
-        var got = unlocked.indexOf(a.id) !== -1;
+        var got = achDone(a);
         var have = achProgress(a);
         detailBadge.textContent = '';
         if (a.icon) {
@@ -3867,7 +3962,7 @@
         achRows.textContent = '';
         var gotCount = 0;
         for (var g = 0; g < ACHIEVEMENTS.length; g++) {
-          if (unlocked.indexOf(ACHIEVEMENTS[g].id) !== -1) gotCount++;
+          if (achDone(ACHIEVEMENTS[g])) gotCount++;
         }
         achUnlockedCount.textContent = gotCount;
         achTotalCount.textContent = ACHIEVEMENTS.length;
@@ -3886,7 +3981,7 @@
         achDetailPanel.style.display = '';
 
         ACHIEVEMENTS.forEach(function (a) {
-          var got = unlocked.indexOf(a.id) !== -1;
+          var got = achDone(a);
           var have = achProgress(a);
 
           var card = document.createElement('button');
@@ -3940,6 +4035,33 @@
         unlocked.push(id);
         write(KEY_ACH, unlocked);
         achToast(id);
+      }
+
+      // A clear counts once per song, for the five clears achievement.
+      function markClear(song) {
+        if (!song || clears.indexOf(song.id) !== -1) return;
+        clears.push(song.id);
+        write(KEY_CLEARS, clears);
+        if (clears.length >= 5) unlock('clear5');
+      }
+
+      // First place means the most points on the board. The owner's row sits
+      // last on the list, but his points still count here.
+      function topOfBoard() {
+        if (!user) return false;
+        var list = ranked();
+        var best = 0;
+        var mine = null;
+        for (var i = 0; i < list.length; i++) {
+          var e = list[i];
+          if ((e.score || 0) > best) best = e.score || 0;
+          if (e.name === user) mine = e;
+        }
+        return !!(mine && best > 0 && (mine.score || 0) >= best);
+      }
+
+      function checkRankOne() {
+        if (topOfBoard()) unlock('rank1');
       }
 
       // The note slides in from the right, waits, then fades and removes itself.
@@ -4068,6 +4190,8 @@
             'No picture button over the covers.',
             'Every song counts its plays.',
             'Song boards take any player\'s clear.',
+            'Duel tab matches the other screens.',
+            'Two new achievements: five clears, and first place.',
             'Play screen keeps its three tabs. A board opens on top of it.'
           ]
         }
