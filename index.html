@@ -1488,28 +1488,41 @@
     opacity: 0.7;
   }
 
-  /* The one key you control: it sits in one of the four rows. */
+  /* The one key you control: the same diamond as the normal keys, a size up. */
   .evil-key {
     position: absolute;
     display: grid;
     place-items: center;
-    width: calc(96 * var(--u));
-    height: calc(96 * var(--u));
-    margin-left: calc(-48 * var(--u));
-    margin-top: calc(-48 * var(--u));
+    width: calc(72 * var(--u));
+    height: calc(72 * var(--u));
+    margin-left: calc(-36 * var(--u));
+    margin-top: calc(-36 * var(--u));
     border: calc(3 * var(--u)) solid #f2f2f2;
     border-radius: calc(10 * var(--u));
-    background: #0a0a0a;
+    background: #050505;
     color: #f2f2f2;
-    font-size: calc(24 * var(--u));
-    font-weight: 700;
-    letter-spacing: 0.06em;
+    transform: rotate(45deg);
     z-index: 7;
+  }
+
+  .evil-key span {
+    transform: rotate(-45deg);
+    font-size: calc(20 * var(--u));
+    font-weight: 700;
+    letter-spacing: 0.02em;
   }
 
   .evil-key.hit {
     border-color: #ff3b3b;
     color: #ff3b3b;
+  }
+
+  /* The column the key sits in, drawn behind it. */
+  .evil-col {
+    position: absolute;
+    width: calc(2 * var(--u));
+    background: rgba(255, 255, 255, 0.22);
+    z-index: 4;
   }
 
   /* The evil keys are bones. They keep the flash, so they read as a threat. */
@@ -2500,7 +2513,8 @@
     <div class="evil-layer" id="evil-layer">
       <div class="evil-title">evil keys<b>dodge the bones</b></div>
       <div class="evil-rows" id="evil-rows"><i></i><i></i><i></i><i></i><i></i></div>
-      <div class="evil-key" id="evil-key">DFJK</div>
+      <div class="evil-col" id="evil-col"></div>
+      <div class="evil-key" id="evil-key"><span>DFJK</span></div>
     </div>
     <div class="game-health"><i id="game-health-fill"></i></div>
     <div class="game-health-pct" id="game-health-pct">100%</div>
@@ -3711,6 +3725,7 @@
       var evilLayer = null;
       var evilKeyEl = null;
       var evilRowsEl = null;
+      var evilColEl = null;
       var evilWin = null;
       var evilOn = false;
       var evilNotes = [];
@@ -3735,10 +3750,12 @@
         evilLayer = document.getElementById('evil-layer');
         evilKeyEl = document.getElementById('evil-key');
         evilRowsEl = document.getElementById('evil-rows');
+        evilColEl = document.getElementById('evil-col');
         if (!evilKeyEl) return;
         var label = '';
         for (var i = 0; i < 4; i++) label += keyLabel(binds[i]);
-        evilKeyEl.textContent = label;
+        var cap = evilKeyEl.querySelector('span');
+        if (cap) cap.textContent = label; else evilKeyEl.textContent = label;
       }
 
       function evilGeometry() {
@@ -3746,10 +3763,15 @@
         evilH = gameEl.clientHeight || window.innerHeight;
         evilRowsTop = evilH * 0.3;
         evilRowH = (evilH * 0.56) / 4;
-        evilX = evilW * 0.44;
+        evilX = evilW * 0.2;
         if (evilRowsEl) {
           evilRowsEl.style.top = evilRowsTop + 'px';
           evilRowsEl.style.height = (evilRowH * 4) + 'px';
+        }
+        if (evilColEl) {
+          evilColEl.style.left = (evilX - evilW / 1920) + 'px';
+          evilColEl.style.top = evilRowsTop + 'px';
+          evilColEl.style.height = (evilRowH * 4) + 'px';
         }
       }
 
@@ -3878,7 +3900,7 @@
           evilNext = now + 300 + Math.random() * 300;
         }
         var speed = evilW * 0.45;
-        var reach = evilW / 1920 * 96 / 2;
+        var reach = evilW / 1920 * 72 / 2;
         for (var i = evilNotes.length - 1; i >= 0; i--) {
           var n = evilNotes[i];
           n.x -= speed * dt;
