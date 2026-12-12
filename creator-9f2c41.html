@@ -563,7 +563,7 @@
   <button class="btn" id="play" type="button">play</button>
   <button class="btn rec" id="rec" type="button" aria-pressed="true" title="keys place notes live while the song plays">rec on</button>
   <span class="clock" id="clock">0:00.000 / 0:00.000</span>
-  <span class="hint" id="hint">drag a box to pick many · click to place · del removes · space play · d f j k record · hold a key for a hold note</span>
+  <span class="hint" id="hint">drag a box to pick many · click to place · del removes · space play · d f j k record</span>
 </header>
 
 <main>
@@ -626,7 +626,7 @@
       </div>
       <p class="note" id="status">rec ready</p>
       <div class="warn" id="warn"></div>
-      <p class="note keys"><b>z</b> first note · <b>x</b> last note you placed<br><b>space</b> play · <b>del</b> remove · <b>ctrl+c / ctrl+v</b> copy and paste<br>keep a lane key down while the song plays to make a hold note<br><b>wheel</b> looks left and right</p>
+      <p class="note keys"><b>z</b> first note · <b>x</b> last note you placed<br><b>space</b> play · <b>del</b> remove · <b>ctrl+c / ctrl+v</b> copy and paste<br><b>wheel</b> looks left and right</p>
     </div>
 
     <div class="group">
@@ -854,9 +854,6 @@
     var noteEls = {};
     // The note placed most recently, so x can jump to it.
     var lastPlaced = 0;
-    // The lane key that is still down after a live hit, and its note.
-    var liveHold = null;
-    var lastHoldMeta = 0;
     // The last picked notes copied here, kept as offsets from the first one.
     var clip = null;
     var drag = null;
@@ -1236,35 +1233,6 @@
       if (Math.abs(audio.currentTime * 1000 - wantSeek) < 80) wantSeek = -1;
     });
 
-    // Letting the lane key go ends a live hold. The note keeps the time the
-    // key was down as its hold length, snapped to the grid.
-    function endLiveHold() {
-      if (!liveHold) return;
-      var held = liveHold;
-      liveHold = null;
-      var note = noteById(held.id);
-      if (!note) return;
-      var span = (audio.paused ? cursor : audio.currentTime * 1000) - note.t;
-      note.hold = span > 140 ? Math.max(0, snapLen(span)) : 0;
-      clampHold(note);
-      refreshMeta();
-      autosave();
-      statusEl.textContent = note.hold > 0
-        ? 'hold ' + Math.round(note.hold) + ' ms after the note'
-        : 'note at ' + fmtMs(note.t / 1000);
-    }
-
-    document.addEventListener('keyup', function (e) {
-      if (!liveHold) return;
-      var lane = laneForKey(e);
-      if (lane === -1 || lane !== liveHold.lane) return;
-      endLiveHold();
-    });
-
-    // Leaving the page drops the key, so the hold ends here instead of growing
-    // until the next keyup that may never come.
-    window.addEventListener('blur', function () { endLiveHold(); });
-
     // ------------------------------------------------------------- the canvas
     function drawRuler() {
       var ppx = pxPerMs();
@@ -1364,23 +1332,6 @@
         grid.style.backgroundPositionX = (-(state.at % stepMs) * ppx).toFixed(1) + 'px';
       } else {
         grid.style.backgroundImage = 'none';
-      }
-
-      // A lane key still down after a live hit keeps stretching its note, so
-      // the bar grows on screen while the song plays.
-      if (liveHold) {
-        var growing = noteById(liveHold.id);
-        if (!growing) {
-          liveHold = null;
-        } else {
-          var heldFor = now - growing.t;
-          growing.hold = heldFor > 140 ? Math.max(0, snapLen(heldFor)) : 0;
-          clampHold(growing);
-          if (performance.now() - lastHoldMeta > 150) {
-            lastHoldMeta = performance.now();
-            refreshMeta();
-          }
-        }
       }
 
       drawNotes();
@@ -2062,9 +2013,7 @@
       var lane = laneForKey(e);
       if (lane !== -1) {
         e.preventDefault();
-        // A key kept down after a live hit stretches that note into a hold.
-        var placed = stampLane(lane);
-        liveHold = placed && !audio.paused ? { id: placed.id, lane: lane } : null;
+        stampLane(lane);
         return;
       }
 
