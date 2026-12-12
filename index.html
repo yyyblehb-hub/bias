@@ -2085,9 +2085,86 @@
     color: #ffffff;
   }
 
+  /* Credits: a plain black screen, opened from the bottom left of the menu. */
+  .credits-btn {
+    position: fixed;
+    left: 28px;
+    bottom: 24px;
+    z-index: 12;
+    padding: 6px 2px;
+    background: none;
+    border: none;
+    color: #7a7a7a;
+    font-family: inherit;
+    font-size: clamp(10px, 0.78vw, 12px);
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    cursor: pointer;
+    transition: color 0.18s ease;
+  }
+
+  .credits-btn:hover { color: #ffffff; }
+
+  /* The menu owns this button: it stays out of a run. */
+  body.playing .credits-btn { display: none; }
+
+  .credits-screen {
+    background: #000000;
+    align-items: flex-start;
+    padding: 48px 24px;
+  }
+
+  .credits-inner {
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+    width: min(760px, 92vw);
+    max-height: 100%;
+    overflow-y: auto;
+    padding-right: 6px;
+  }
+
+  .credits-title {
+    font-size: clamp(22px, 1.9vw, 30px);
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: #f2f2f2;
+  }
+
+  .credits-block {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .credits-row {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 18px;
+    padding-bottom: 8px;
+    border-bottom: 1px solid #141414;
+    font-size: clamp(12px, 0.92vw, 15px);
+    color: #c8c8c8;
+  }
+
+  .credits-row b {
+    font-weight: 500;
+    color: #f2f2f2;
+  }
+
+  .credits-note {
+    font-size: clamp(11px, 0.85vw, 14px);
+    line-height: 1.6;
+    color: #9a9a9a;
+  }
+
+  .credits-close { align-self: flex-start; }
+
   /* Overlays and the HUD belong to the PC screen only. */
   @media (max-width: 900px), (pointer: coarse) {
-    .overlay, .overlay.open, .game, .game.on { display: none; }
+    .overlay, .overlay.open, .game, .game.on, .credits-btn { display: none; }
   }
 </style>
 </head>
@@ -2259,6 +2336,19 @@
         <button type="button" class="close-btn" data-close>Close</button>
       </div>
       <div class="news-body" id="log-body"></div>
+    </div>
+  </div>
+
+  <button type="button" class="credits-btn" id="btn-credits">Credits</button>
+
+  <!-- Credits: the whole screen goes black and lists every song and its maker. -->
+  <div class="overlay credits-screen" id="credits-overlay">
+    <div class="credits-inner">
+      <h2 class="credits-title">Credits</h2>
+      <div class="credits-block" id="credits-songs"></div>
+      <p class="credits-note">Charts by Sernik.</p>
+      <p class="credits-note">Disclaimer: Fearful Critter is actually called Gubby This Gubby That.</p>
+      <button type="button" class="news-btn credits-close" data-close>Close</button>
     </div>
   </div>
 
@@ -2491,6 +2581,7 @@
       var achOverlay = document.getElementById('ach-overlay');
       var notesOverlay = document.getElementById('notes-overlay');
       var logOverlay = document.getElementById('log-overlay');
+      var creditsOverlay = document.getElementById('credits-overlay');
       var lbRows = document.getElementById('lb-rows');
       var achRows = document.getElementById('ach-rows');
       var nameForm = document.getElementById('name-form');
@@ -2621,7 +2712,7 @@
       }
 
       // A copy of an older build reloads once, so nobody plays an old game.
-      var BUILD = 'r77';
+      var BUILD = 'r78';
 
       function checkBuild() {
         try {
@@ -4182,7 +4273,7 @@
       var UPDATES = [
         {
           name: 'Big Steps',
-          build: 'r76',
+          build: 'r78',
           items: [
             'New song: Fearful Critter. 153 BPM, 4/4, 520 notes.',
             'Song card: BPM, length, notes and plays bigger, on top.',
@@ -4194,6 +4285,7 @@
             'Duel tab matches the other screens.',
             'Two new achievements: five clears, and first place.',
             'New achievement: duel the owner.',
+            'Credits button in the bottom left of the menu.',
             'Play screen keeps its three tabs. A board opens on top of it.'
           ]
         }
@@ -4235,6 +4327,28 @@
         openOverlay(logOverlay);
       }
 
+      // Credits: every song with the name of the person who made it.
+      function renderCredits() {
+        var host = document.getElementById('credits-songs');
+        host.textContent = '';
+        SONGS.forEach(function (song) {
+          var row = document.createElement('p');
+          row.className = 'credits-row';
+          var name = document.createElement('b');
+          name.textContent = song.name;
+          var who = document.createElement('span');
+          who.textContent = song.artist || 'unknown artist';
+          row.appendChild(name);
+          row.appendChild(who);
+          host.appendChild(row);
+        });
+      }
+
+      document.getElementById('btn-credits').addEventListener('click', function () {
+        renderCredits();
+        openOverlay(creditsOverlay);
+      });
+
       ['notes-log', 'btn-log'].forEach(function (id) {
         var btn = document.getElementById(id);
         if (!btn) return;
@@ -4257,6 +4371,7 @@
         closeOverlay(songOverlay);
         closeOverlay(notesOverlay);
         closeOverlay(logOverlay);
+        closeOverlay(creditsOverlay);
         closeOverlay(duelOverlay);
         closeOverlay(setOverlay);
       });
