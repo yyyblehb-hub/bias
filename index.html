@@ -1482,7 +1482,7 @@
     border-radius: 50%;
   }
 
-  .spec-head-row {
+  .duel-head-row {
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -1490,18 +1490,19 @@
     margin-bottom: 16px;
   }
 
-  .spec-head-row h2 {
+  .duel-head-row h2 {
     margin-bottom: 0;
   }
 
-  .spec-head-row .close-btn {
+  .duel-head-row .close-btn {
     width: 38px;
     padding: 0;
     font-size: 20px;
     line-height: 1;
   }
 
-  .spec-code {
+  /* Duel room: the host picks one chart, the other player joins by code. */
+  .duel-code {
     margin: 14px 0;
     padding: 12px;
     background: rgba(22, 20, 24, 0.9);
@@ -1512,157 +1513,64 @@
     letter-spacing: 0.34em;
   }
 
-  .spec-state {
-    margin-top: 12px;
+  .duel-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin: 12px 0;
+  }
+
+  .duel-pick {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    width: 100%;
+    height: 50px;
+    padding: 0 14px;
+    background: rgba(22, 20, 24, 0.9);
+    border: 2px solid rgba(0, 0, 0, 0.75);
+    border-radius: 9px;
+    color: #f2f2f2;
+    font-family: inherit;
+    font-size: clamp(12px, 0.9vw, 15px);
+    text-align: left;
+    cursor: pointer;
+  }
+
+  .duel-pick:hover { border-color: #3a3a3a; }
+
+  .duel-pick.on {
+    border-color: #ffffff;
+    background: #1c1c1c;
+  }
+
+  .duel-pick .duel-stars {
+    flex: none;
+    font-family: "Segoe UI Symbol", "Noto Sans Symbols 2", "DejaVu Sans", sans-serif;
+    font-size: clamp(9px, 0.7vw, 11px);
+    letter-spacing: 0.16em;
+    color: #9c9c9c;
+  }
+
+  .duel-hide { display: none; }
+
+  .duel-state {
     min-height: 20px;
+    margin-top: 12px;
     color: #b9b6b0;
     font-size: clamp(12px, 0.9vw, 14px);
     text-align: center;
   }
 
-  .spec-view {
-    position: fixed;
-    inset: 0;
-    z-index: 12;
-    display: none;
-    flex-direction: column;
-    gap: 14px;
-    padding: 96px 34px 26px;
-    background: #050505;
-    color: #f2f2f2;
-    font-family: "Cinzel", "Times New Roman", serif;
-  }
-
-  .spec-view.on { display: flex; }
-
-  .spec-head {
-    display: flex;
-    padding-left: 110px;
-    align-items: baseline;
-    justify-content: space-between;
-    gap: 16px;
-  }
-
-  .spec-who {
-    font-size: clamp(18px, 1.9vw, 28px);
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-  }
-
-  .spec-live {
-    font-size: clamp(11px, 0.85vw, 13px);
-    letter-spacing: 0.3em;
-    text-transform: uppercase;
-    color: #9db7c6;
-  }
-
-  .spec-stats {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 10px;
-  }
-
-  .spec-stat {
-    flex: 1 1 150px;
-    padding: 12px 14px;
-    border: 1px solid rgba(242, 242, 242, 0.18);
-    border-radius: 10px;
-    color: #b9b6b0;
-    font-size: clamp(10px, 0.8vw, 12px);
-    letter-spacing: 0.18em;
-    text-transform: uppercase;
-  }
-
-  .spec-stat b {
-    display: block;
-    margin-top: 6px;
-    color: #f2f2f2;
-    font-size: clamp(17px, 1.5vw, 23px);
-    letter-spacing: 0.02em;
-  }
-
-  .lb-note {
-    grid-column: 1;
-    grid-row: 1;
-    text-align: center;
-    color: #9db7c6;
-    font-size: clamp(10px, 0.78vw, 12px);
-    letter-spacing: 0.18em;
-    text-transform: uppercase;
-  }
-
-  .spec-stage {
-    position: relative;
-    flex: 1 1 auto;
-    min-height: 200px;
-    display: flex;
-    gap: 12px;
-    padding: 10px;
-    border: 1px solid rgba(242, 242, 242, 0.18);
-    border-radius: 12px;
-    overflow: hidden;
-  }
-
-  .spec-lane {
-    position: relative;
-    flex: 1 1 0;
-    border-radius: 8px;
-    background: rgba(255, 255, 255, 0.035);
-    overflow: hidden;
-    transition: background 90ms linear;
-  }
-
-  .spec-lane.hit {
-    background: rgba(255, 255, 255, 0.18);
-  }
-
-  .spec-note {
-    position: absolute;
-    left: 12%;
-    width: 76%;
-    height: 2.6%;
-    min-height: 5px;
-    border-radius: 4px;
-    background: #f2f2f2;
-  }
-
-  .spec-hitline {
-    position: absolute;
-    left: 16px;
-    right: 16px;
-    top: 78%;
-    height: 2px;
-    background: #ffffff;
-    box-shadow: 0 0 12px rgba(255, 255, 255, 0.55);
-  }
-
-  .spec-feed {
-    flex: 1;
-    margin: 0;
-    padding: 0;
-    list-style: none;
-    overflow: hidden;
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
-  }
-
-  .spec-feed li {
-    display: flex;
-    gap: 14px;
-    padding: 6px 10px;
-    border-left: 3px solid rgba(242, 242, 242, 0.2);
-    font-size: clamp(13px, 1vw, 16px);
+  /* The duel line sits between the result tally and the two buttons. */
+  .result-duel {
+    margin-top: calc(16 * var(--u));
+    font-size: calc(16 * var(--u));
     letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: #9db7c6;
   }
-
-  .spec-feed li.perfect { border-left-color: #f2f2f2; }
-  .spec-feed li.great { border-left-color: #9db7c6; }
-  .spec-feed li.bad { border-left-color: #6f6f6f; }
-  .spec-feed li.miss { border-left-color: #4a4a4a; color: #8a8a8a; }
-  .spec-feed .lane { width: 22px; font-weight: 700; }
-  .spec-feed .judge { width: 92px; text-transform: uppercase; }
-  .spec-feed .off { color: #8a8a8a; }
 
   .game-health {
     position: absolute;
@@ -2002,7 +1910,7 @@
         <button type="button" id="btn-settings">Settings</button>
         <button type="button" id="btn-leaderboard">Leaderboard</button>
         <button type="button" id="btn-achievements">Achievements</button>
-        <button type="button" id="btn-spectate">Spectate</button>
+        <button type="button" id="btn-duel">Duels</button>
       </div>
     </div>
   </main>
@@ -2076,19 +1984,22 @@
     </div>
   </div>
 
-  <div class="overlay" id="spec-overlay">
+  <!-- Two players, one room, the same chart: the host picks, the others join. -->
+  <div class="overlay" id="duel-overlay">
     <div class="card">
-      <div class="spec-head-row">
-        <h2>Spectate</h2>
+      <div class="duel-head-row">
+        <h2>Duels</h2>
         <button type="button" class="close-btn" data-close aria-label="Close">×</button>
       </div>
-      <button type="button" class="ghost" id="spec-create">Create a room</button>
-      <div class="spec-code" id="spec-code">----</div>
-      <form class="field" id="spec-form">
-        <input id="spec-input" maxlength="4" placeholder="code" autocomplete="off" spellcheck="false" aria-label="Room code">
-        <button type="submit">Watch</button>
+      <button type="button" class="ghost" id="duel-create">Create a room</button>
+      <div class="duel-code" id="duel-code">----</div>
+      <form class="field" id="duel-form">
+        <input id="duel-input" maxlength="4" placeholder="code" autocomplete="off" spellcheck="false" aria-label="Room code">
+        <button type="submit">Join</button>
       </form>
-      <p class="spec-state" id="spec-state"></p>
+      <div class="duel-list" id="duel-songs"></div>
+      <button type="button" class="ghost duel-hide" id="duel-start">Start duel</button>
+      <p class="duel-state" id="duel-state"></p>
     </div>
   </div>
 
@@ -2154,29 +2065,6 @@
     <div class="game-count" id="game-count">GO!</div>
     <div class="judge-pop" id="judge-pop"></div>
     <div class="game-result" id="game-result"></div>
-  </section>
-
-  <section class="spec-view" id="spec-view" aria-hidden="true">
-    <button type="button" class="game-back" id="spec-back">Back</button>
-    <div class="spec-head">
-      <div class="spec-who" id="spec-who">waiting…</div>
-      <div class="spec-live">live</div>
-    </div>
-    <div class="spec-stage" id="spec-stage">
-      <div class="spec-lane" data-lane="0"></div>
-      <div class="spec-lane" data-lane="1"></div>
-      <div class="spec-lane" data-lane="2"></div>
-      <div class="spec-lane" data-lane="3"></div>
-      <div class="spec-hitline"></div>
-    </div>
-    <div class="spec-stats">
-      <div class="spec-stat">score<b id="spec-score">0</b></div>
-      <div class="spec-stat">combo<b id="spec-combo">0</b></div>
-      <div class="spec-stat">accuracy<b id="spec-acc">100.00%</b></div>
-      <div class="spec-stat">health<b id="spec-health">100%</b></div>
-      <div class="spec-stat">notes<b id="spec-notes">0 / 0</b></div>
-    </div>
-    <ol class="spec-feed" id="spec-feed"></ol>
   </section>
 
   <audio id="theme-track" src="assets/theme.m4a" preload="none" loop></audio>
@@ -2473,7 +2361,7 @@
       }
 
       // A copy of an older build reloads once, so nobody plays an old game.
-      var BUILD = 'r64';
+      var BUILD = 'r65';
 
       function checkBuild() {
         try {
@@ -3119,12 +3007,6 @@
         }
         refreshHud();
         popJudge(j.name);
-        specSend({
-          t: 'hit', lane: note.lane, j: j.name, off: Math.round(clockMs() - note.t),
-          nt: Math.round(note.t),
-          score: run.score, combo: run.combo, acc: accuracy(), health: Math.round(run.health),
-          i: run.judged, total: run.notes.length
-        });
         if (run.health <= 0) endGame(false);
       }
 
@@ -3463,8 +3345,6 @@
         var noteEnd = lastNote ? lastNote.t + lastNote.hold + 1400 : 0;
         run.endAt = Math.max(noteEnd, duration || CHART.fallback);
 
-        specSend({ t: 'start', name: user || 'player', stars: star, total: run.notes.length, chart: song.chart });
-
         refreshHud();
         gameTimeEl.textContent = clockText(run.endAt);
         document.body.classList.add('playing');
@@ -3539,7 +3419,6 @@
         // Every clear also pays a flat award: 1,000 points per star.
         var clearAward = cleared ? Math.round(1000 * run.tune.scoreScale) : 0;
         var finalScore = Math.max(0, Math.round(run.score * completion)) + clearAward;
-        specSend({ t: 'end', score: finalScore, acc: acc, counts: run.counts, maxCombo: run.maxCombo, cleared: !!cleared });
         if (run.media) { try { run.media.pause(); } catch (e) {} }
         if (run.videoEl) { try { run.videoEl.pause(); } catch (e) {} }
         for (var l = 0; l < 4; l++) {
@@ -3573,6 +3452,11 @@
             '</div>' +
           '</div>';
         gameResult.classList.add('show');
+        if (duel.on) {
+          duel.mine = { name: user || 'player', acc: acc, score: finalScore };
+          duelPost({ t: 'done', acc: acc, score: finalScore, cleared: !!cleared });
+          duelResultLine();
+        }
         document.getElementById('result-retry').addEventListener('click', function () { startGame(song); });
         document.getElementById('result-continue').addEventListener('click', exitGame);
         if (cleared) unlock('win');
@@ -3591,11 +3475,13 @@
           }
         }
         if (run) run.finished = true;
+        // A joined duel stays open, so the next run is compared again.
+        if (duel.on) { duel.mine = null; duel.theirs = null; duel.started = false; }
         if (run && run.holds) {
           run.holds.forEach(function (h) { if (h.tailEl) h.tailEl.remove(); });
           run.holds = [];
         }
-        specSend({ t: 'stop' });
+        if (duel.on) duelPost({ t: 'stop' });
         gameEl.classList.remove('on');
         gameEl.setAttribute('aria-hidden', 'true');
         document.body.classList.remove('playing');
@@ -3908,7 +3794,7 @@
         closeOverlay(lbOverlay);
         closeOverlay(achOverlay);
         closeOverlay(songOverlay);
-        closeOverlay(specOverlay);
+        closeOverlay(duelOverlay);
         closeOverlay(setOverlay);
       });
 
@@ -4039,234 +3925,235 @@
         openOverlay(setOverlay);
       });
 
-      // ------------------------------------------------------------ spectate
-      // A room is a short code on the small relay in relay/server.js. The
-      // player posts one line per judgement; the watcher listens on one stream.
-      var SPEC_RELAY = 'https://bias-relay.onrender.com';
+      // ----------------------------------------------------------------- duels
+      // A duel is one room on the small relay in relay/server.js. Two players
+      // take the same chart and compare accuracy at the end. The room carries
+      // four short events: join, chart, go and done. Nothing is saved there.
+      var DUEL_RELAY = 'https://bias-relay.onrender.com';
       try {
         var relayArg = new URLSearchParams(location.search).get('relay');
-        if (relayArg) SPEC_RELAY = relayArg.replace(/\/+$/, '');
+        if (relayArg) DUEL_RELAY = relayArg.replace(/\/+$/, '');
       } catch (e) {}
-      var spec = { code: '', host: false, on: false, source: null };
-      var specOverlay = document.getElementById('spec-overlay');
-      var specView = document.getElementById('spec-view');
-      var specCodeEl = document.getElementById('spec-code');
-      var specStateEl = document.getElementById('spec-state');
-      var specInput = document.getElementById('spec-input');
-      var specFeed = document.getElementById('spec-feed');
 
-      function specSet(id, text) {
-        var el = document.getElementById(id);
-        if (el) el.textContent = text;
+      var duel = {
+        code: '', host: false, on: false, source: null,
+        song: null, rival: '', mine: null, theirs: null,
+        started: false, me: ''
+      };
+      var duelOverlay = document.getElementById('duel-overlay');
+      var duelCodeEl = document.getElementById('duel-code');
+      var duelStateEl = document.getElementById('duel-state');
+      var duelInput = document.getElementById('duel-input');
+      var duelSongs = document.getElementById('duel-songs');
+      var duelStart = document.getElementById('duel-start');
+
+      function duelState(text) {
+        if (duelStateEl) duelStateEl.textContent = text || '';
       }
 
-      function specNewCode() {
+      function duelNewCode() {
         var letters = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
         var out = '';
         for (var i = 0; i < 4; i++) out += letters.charAt(Math.floor(Math.random() * letters.length));
         return out;
       }
 
-      function specSend(payload) {
-        if (!spec.on || !spec.host || !spec.code) return;
+      // Every event carries the name and the sender's id, so a player can drop
+      // the copy of his own event that the room sends back to him.
+      function duelPost(payload) {
+        if (!duel.on || !duel.code) return;
+        var body = { by: duel.me, name: user || 'player' };
+        for (var k in payload) body[k] = payload[k];
         try {
-          fetch(SPEC_RELAY + '/room/' + spec.code, {
+          fetch(DUEL_RELAY + '/room/' + duel.code, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(payload),
+            body: JSON.stringify(body),
             keepalive: true
           }).catch(function () {});
         } catch (e) {}
       }
 
-      function specRow(d) {
-        var li = document.createElement('li');
-        li.className = d.j;
-        var lane = document.createElement('span');
-        lane.className = 'lane';
-        lane.textContent = 'DFJK'.charAt(d.lane);
-        var judge = document.createElement('span');
-        judge.className = 'judge';
-        judge.textContent = d.j;
-        var off = document.createElement('span');
-        off.className = 'off';
-        off.textContent = (d.off >= 0 ? '+' : '') + d.off + ' ms';
-        li.appendChild(lane);
-        li.appendChild(judge);
-        li.appendChild(off);
-        specFeed.insertBefore(li, specFeed.firstChild);
-        while (specFeed.children.length > 14) specFeed.removeChild(specFeed.lastChild);
+      function duelSongById(id) {
+        for (var i = 0; i < SONGS.length; i++) if (SONGS[i].id === id) return SONGS[i];
+        return null;
       }
 
-      // --------------------------------------------- watching the screen
-      // The watcher already has the same chart in this page, so it draws the
-      // notes itself and keeps its place with the player's own hits.
-      var specStage = document.getElementById('spec-stage');
-      var specPlay = { notes: null, idx: 0, pos: 0, approach: 900, playing: false, raf: 0, last: 0, live: [] };
-
-      function specLanes() {
-        return specStage ? specStage.querySelectorAll('.spec-lane') : [];
+      // The host picks the chart everyone plays. The pick is sent again when a
+      // rival arrives, so a late joiner still learns the chart.
+      function duelRenderSongs() {
+        duelSongs.textContent = '';
+        if (!duel.host) return;
+        SONGS.forEach(function (song) {
+          var b = document.createElement('button');
+          b.type = 'button';
+          b.className = 'duel-pick' + (duel.song === song ? ' on' : '');
+          var nm = document.createElement('span');
+          nm.textContent = song.name;
+          var st = document.createElement('span');
+          st.className = 'duel-stars';
+          st.textContent = starGlyphs(song.stars);
+          b.appendChild(nm);
+          b.appendChild(st);
+          b.addEventListener('click', function () {
+            duel.song = song;
+            duelRenderSongs();
+            duelPost({ t: 'chart', id: song.id, chart: song.chart, stars: song.stars });
+            duelState(duel.rival
+              ? 'chart sent. rival: ' + duel.rival + '. start when ready.'
+              : 'chart sent. waiting for a rival…');
+            duelReady();
+          });
+          duelSongs.appendChild(b);
+        });
       }
 
-      function specClearNotes() {
-        for (var i = 0; i < specPlay.live.length; i++) {
-          var el = specPlay.live[i].el;
-          if (el && el.parentNode) el.parentNode.removeChild(el);
+      function duelReady() {
+        var go = duel.host && !!duel.song && !!duel.rival;
+        duelStart.disabled = !go;
+        duelStart.classList.toggle('duel-hide', !go);
+      }
+
+      function duelStartRun() {
+        if (!duel.song || duel.started) return;
+        duel.started = true;
+        duel.mine = null;
+        duel.theirs = null;
+        closeOverlay(duelOverlay);
+        startGame(duel.song);
+      }
+
+      // One line inside the result card: the two accuracies and the winner.
+      function duelResultLine() {
+        if (!duel.on) return;
+        var card = gameResult.querySelector('.result-card');
+        if (!card) return;
+        var line = card.querySelector('.result-duel');
+        if (!line) {
+          line = document.createElement('div');
+          line.className = 'result-duel';
+          var actions = card.querySelector('.result-actions');
+          if (actions) card.insertBefore(line, actions);
+          else card.appendChild(line);
         }
-        specPlay.live = [];
-      }
-
-      function specPaint() {
-        var notes = specPlay.notes;
-        if (!notes) return;
-        var pos = specPlay.pos, approach = specPlay.approach, lanes = specLanes();
-        while (specPlay.idx < notes.length && notes[specPlay.idx][0] < pos + approach) {
-          var n = notes[specPlay.idx];
-          specPlay.idx += 1;
-          if (n[0] > pos - 140 && lanes[n[1]]) {
-            var el = document.createElement('i');
-            el.className = 'spec-note';
-            if (n[2]) {
-              var long = Math.max(2.6, (n[2] / approach) * 78);
-              el.style.height = Math.min(78, long) + '%';
-            }
-            lanes[n[1]].appendChild(el);
-            specPlay.live.push({ el: el, t: n[0] });
-          }
-        }
-        for (var i = specPlay.live.length - 1; i >= 0; i--) {
-          var it = specPlay.live[i];
-          var rel = (it.t - pos) / approach;
-          if (rel < -0.22) {
-            if (it.el.parentNode) it.el.parentNode.removeChild(it.el);
-            specPlay.live.splice(i, 1);
-            continue;
-          }
-          it.el.style.top = (78 * (1 - rel)) + '%';
-        }
-      }
-
-      function specTick(ts) {
-        if (!specPlay.playing) return;
-        var dt = Math.min(60, ts - (specPlay.last || ts));
-        specPlay.last = ts;
-        specPlay.pos += dt;
-        specPaint();
-        specPlay.raf = requestAnimationFrame(specTick);
-      }
-
-      function specStartMirror(d) {
-        specStopMirror();
-        specPlay.notes = d && d.chart ? (CHART_DATA[d.chart] || null) : null;
-        specPlay.approach = starTuning((d && d.stars) || 2).approach;
-        specPlay.idx = 0;
-        specPlay.pos = 0;
-        specPlay.last = 0;
-        if (!specPlay.notes) return;
-        specPlay.playing = true;
-        specPlay.raf = requestAnimationFrame(specTick);
-      }
-
-      function specStopMirror() {
-        specPlay.playing = false;
-        if (specPlay.raf) cancelAnimationFrame(specPlay.raf);
-        specPlay.raf = 0;
-        specPlay.last = 0;
-        specClearNotes();
-      }
-
-      function specLaneFlash(lane) {
-        var lanes = specLanes();
-        if (!lanes[lane]) return;
-        var el = lanes[lane];
-        el.classList.add('hit');
-        setTimeout(function () { el.classList.remove('hit'); }, 110);
-      }
-
-      function specApply(d) {
-        if (!d || !d.t) return;
-        if (d.t === 'start') {
-          specView.classList.add('on');
-          specSet('spec-who', (d.name || 'player') + '  ' + starGlyphs(d.stars || 2));
-          specSet('spec-score', '0');
-          specSet('spec-combo', '0');
-          specSet('spec-acc', '100.00%');
-          specSet('spec-health', '100%');
-          specSet('spec-notes', '0 / ' + (d.total || 0));
-          specFeed.textContent = '';
-          specStartMirror(d);
+        if (!duel.mine) { line.textContent = 'duel: your run is open'; return; }
+        if (!duel.theirs) {
+          line.textContent = 'duel: waiting for ' + (duel.rival || 'the other player') + '…';
           return;
         }
-        if (d.t === 'hit') {
-          specView.classList.add('on');
-          specRow(d);
-          if (d.nt > specPlay.pos) specPlay.pos = d.nt;
-          specLaneFlash(d.lane);
-          specSet('spec-score', String(d.score));
-          specSet('spec-combo', String(d.combo));
-          specSet('spec-acc', Number(d.acc || 0).toFixed(2) + '%');
-          specSet('spec-health', (d.health || 0) + '%');
-          specSet('spec-notes', d.i + ' / ' + d.total);
+        var mine = duel.mine.acc, theirs = duel.theirs.acc;
+        var who = duel.theirs.name || duel.rival || 'rival';
+        var end = mine > theirs ? 'you win' : (mine < theirs ? who + ' wins' : 'a draw');
+        line.textContent = 'duel: you ' + mine.toFixed(2) + '% vs ' + who + ' ' + theirs.toFixed(2) + '% — ' + end;
+      }
+
+      function duelApply(d) {
+        if (!d || !d.t || d.by === duel.me) return;
+        if (d.t === 'join') {
+          if (!duel.host) return;
+          duel.rival = d.name || 'player';
+          if (duel.song) duelPost({ t: 'chart', id: duel.song.id, chart: duel.song.chart, stars: duel.song.stars });
+          duelState(duel.song
+            ? 'rival: ' + duel.rival + '. start when ready.'
+            : 'rival: ' + duel.rival + '. pick a chart.');
+          duelReady();
           return;
         }
-        if (d.t === 'end') {
-          specSet('spec-notes', 'run over — ' + d.score + ' points, ' + Number(d.acc || 0).toFixed(2) + '%');
-          specStopMirror();
+        if (d.t === 'chart') {
+          if (duel.host) return;
+          var song = duelSongById(d.id);
+          if (!song) return;
+          duel.song = song;
+          duelState('chart: ' + song.name + ' ' + starGlyphs(song.stars) + '. waiting for the host…');
+          return;
+        }
+        if (d.t === 'go') {
+          if (duel.host) return;
+          duelStartRun();
+          return;
+        }
+        if (d.t === 'done') {
+          duel.theirs = { name: d.name || 'rival', acc: Number(d.acc) || 0, score: Number(d.score) || 0 };
+          duelResultLine();
           return;
         }
         if (d.t === 'stop') {
-          specSet('spec-notes', 'the player left');
-          specStopMirror();
+          if (!duel.mine) duelState('the other player left the duel.');
+          return;
         }
       }
 
-      function specWatch(code) {
-        spec.code = code;
-        spec.host = false;
-        spec.on = true;
-        specView.classList.add('on');
-        specSet('spec-who', 'connecting…');
-        specFeed.textContent = '';
-        if (spec.source) { try { spec.source.close(); } catch (e) {} }
+      function duelConnect(code, host) {
+        if (duel.source) { try { duel.source.close(); } catch (e) {} duel.source = null; }
+        duel.code = code;
+        duel.host = host;
+        duel.on = true;
+        duel.rival = '';
+        duel.song = null;
+        duel.mine = null;
+        duel.theirs = null;
+        duel.started = false;
+        duel.me = Math.random().toString(36).slice(2, 10);
+        duelCodeEl.textContent = code;
+        duelSongs.textContent = '';
+        duelStart.classList.add('duel-hide');
+        duelStart.disabled = true;
+        if (host) {
+          duelRenderSongs();
+          duelState('room ready. pick a chart and give the code to your rival.');
+        } else {
+          duelState('joining room ' + code + '…');
+        }
         try {
-          spec.source = new EventSource(SPEC_RELAY + '/room/' + code + '/events');
-          spec.source.onmessage = function (e) {
+          duel.source = new EventSource(DUEL_RELAY + '/room/' + code + '/events');
+          duel.source.onmessage = function (e) {
             var ev;
             try { ev = JSON.parse(e.data); } catch (err) { return; }
-            specApply(ev.d || ev);
+            duelApply(ev.d || ev);
           };
-          spec.source.onerror = function () { specSet('spec-who', 'waiting for the player…'); };
+          duel.source.onerror = function () {
+            if (!duel.song && !duel.rival) duelState('the room is not answering. try again.');
+          };
         } catch (e) {
-          specSet('spec-who', 'spectate is offline');
+          duelState('duels are offline');
         }
+        if (!host) duelPost({ t: 'join' });
       }
 
-      document.getElementById('btn-spectate').addEventListener('click', function () {
-        specStateEl.textContent = '';
-        openOverlay(specOverlay);
+      document.getElementById('btn-duel').addEventListener('click', function () {
+        if (duel.source) { try { duel.source.close(); } catch (e) {} }
+        duel.on = false;
+        duel.source = null;
+        duel.code = '';
+        duel.song = null;
+        duel.rival = '';
+        duel.mine = null;
+        duel.theirs = null;
+        duel.started = false;
+        duelCodeEl.textContent = '----';
+        duelSongs.textContent = '';
+        duelInput.value = '';
+        duelStart.classList.add('duel-hide');
+        duelStart.disabled = true;
+        duelState('');
+        openOverlay(duelOverlay);
       });
 
-      document.getElementById('spec-create').addEventListener('click', function () {
-        spec.code = specNewCode();
-        spec.host = true;
-        spec.on = true;
-        specCodeEl.textContent = spec.code;
-        specStateEl.textContent = '';
+      document.getElementById('duel-create').addEventListener('click', function () {
+        duelConnect(duelNewCode(), true);
       });
 
-      document.getElementById('spec-form').addEventListener('submit', function (e) {
+      document.getElementById('duel-form').addEventListener('submit', function (e) {
         e.preventDefault();
-        var code = specInput.value.toUpperCase().replace(/[^A-Z]/g, '').slice(0, 4);
-        if (code.length !== 4) { specStateEl.textContent = 'the code is 4 letters'; return; }
-        closeOverlay(specOverlay);
-        specWatch(code);
+        var code = duelInput.value.toUpperCase().replace(/[^A-Z]/g, '').slice(0, 4);
+        if (code.length !== 4) { duelState('the code is 4 letters'); return; }
+        duelConnect(code, false);
       });
 
-      document.getElementById('spec-back').addEventListener('click', function () {
-        spec.on = false;
-        specStopMirror();
-        if (spec.source) { try { spec.source.close(); } catch (e) {} spec.source = null; }
-        specView.classList.remove('on');
+      duelStart.addEventListener('click', function () {
+        if (!duel.host || !duel.song || !duel.rival) return;
+        duelPost({ t: 'go' });
+        duelStartRun();
       });
 
       applyBg();
