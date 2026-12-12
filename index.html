@@ -930,9 +930,21 @@
     min-height: 0;
     padding: 12px;
     overflow-y: auto;
+    /* A thin dark bar, so the list can scroll without a white stripe. */
+    scrollbar-width: thin;
+    scrollbar-color: #2b2b2b #050505;
     background: #030303;
     border: 1px solid #1c1c1c;
     border-radius: 9px;
+  }
+
+  .song-list::-webkit-scrollbar { width: 8px; }
+
+  .song-list::-webkit-scrollbar-track { background: #050505; }
+
+  .song-list::-webkit-scrollbar-thumb {
+    background: #2b2b2b;
+    border-radius: 4px;
   }
 
   /* One row per song: the whole cover on the left, the text beside it. The
