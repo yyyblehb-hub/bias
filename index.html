@@ -2469,6 +2469,7 @@
         { id: 'win', name: 'First win', desc: 'Win your first game.', target: 1, glyph: '', icon: 'assets/ach-win.jpg' },
         { id: 'clear5', name: 'Five clears', desc: 'Clear five songs.', target: 5, glyph: '', icon: 'assets/ach-clear5.jpg' },
         { id: 'rank1', name: 'Number one', desc: 'Take first place on the leaderboard.', target: 1, glyph: '', icon: 'assets/ach-rank1.jpg' },
+        { id: 'duelowner', name: 'Owner duel', desc: 'Play a duel with the owner.', target: 1, glyph: '', icon: 'assets/ach-duel.jpg' },
       ];
 
       // How far along an achievement is right now (0..target).
@@ -4192,6 +4193,7 @@
             'Song boards take any player\'s clear.',
             'Duel tab matches the other screens.',
             'Two new achievements: five clears, and first place.',
+            'New achievement: duel the owner.',
             'Play screen keeps its three tabs. A board opens on top of it.'
           ]
         }
@@ -4517,6 +4519,9 @@
 
       function duelApply(d) {
         if (!d || !d.t || d.by === duel.me) return;
+        // An event from the owner means the room has him in it: the other
+        // player earns the owner duel achievement.
+        if (d.name && isOwner(d.name)) unlock('duelowner');
         if (d.t === 'join') {
           if (!duel.host) return;
           duel.rival = d.name || 'player';
