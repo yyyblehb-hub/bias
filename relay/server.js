@@ -27,7 +27,7 @@ const MAX_RUNS = 50;
 
 // The owner plays for fun: the name never takes a place on a board.
 const OWNER = 'sernik';
-const BUILD = 'r57';
+const BUILD = 'r58';
 const STARTED = Date.now();
 // Names that only ever came from test runs. "duelhost" was one test page in a
 // two-page duel run; its empty row is dropped on the next load.
@@ -43,7 +43,7 @@ function isRetired(name) {
 
 // Only the songs in the game can be counted, so a stray request cannot fill
 // the store with made-up ids.
-const SONGS = new Set(['bad-apple', 'verity', 'jane', 'cutie-mew-mew-magic', 'your-reality', 'fearful-critter']);
+const SONGS = new Set(['bad-apple', 'verity', 'jane', 'cutie-mew-mew-magic', 'your-reality', 'fearful-critter', 'megalovania']);
 const plays = new Map(); // song id -> runs started
 
 const board = new Map(); // name -> { name, score, max, at }
