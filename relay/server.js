@@ -25,10 +25,11 @@ const MAX_RUNS = 50;
 
 // The owner plays for fun: the name never takes a place on a board.
 const OWNER = 'sernik';
-const BUILD = 'r54';
+const BUILD = 'r55';
 const STARTED = Date.now();
-// Names that only ever came from test runs.
-const BLOCKED = new Set(['me', 'bot', 'tester', 'player', 'buffy', 'buffytest', 'alice', 'bob']);
+// Names that only ever came from test runs. "duelhost" was one test page in a
+// two-page duel run; its empty row is dropped on the next load.
+const BLOCKED = new Set(['me', 'bot', 'tester', 'player', 'buffy', 'buffytest', 'alice', 'bob', 'duelhost']);
 // Names deleted from the board on purpose: a copy of the board kept in some
 // browser must not put them back, so they are refused and dropped on load.
 // Compared as written, so the real "radmehr" is not touched by "Radmehr".
