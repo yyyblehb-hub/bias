@@ -2473,7 +2473,7 @@
       }
 
       // A copy of an older build reloads once, so nobody plays an old game.
-      var BUILD = 'r54';
+      var BUILD = 'r55';
 
       function checkBuild() {
         try {
@@ -3438,8 +3438,11 @@
           counts: { perfect: 0, great: 0, bad: 0, miss: 0 }
         };
 
+        // The chart may stop before the music does. The run still plays to the
+        // end of the song, so the last bars are heard instead of cut off.
         var lastNote = run.notes[run.notes.length - 1];
-        run.endAt = lastNote ? lastNote.t + lastNote.hold + 1400 : (duration || CHART.fallback);
+        var noteEnd = lastNote ? lastNote.t + lastNote.hold + 1400 : 0;
+        run.endAt = Math.max(noteEnd, duration || CHART.fallback);
 
         specSend({ t: 'start', name: user || 'player', stars: star, total: run.notes.length, chart: song.chart });
 
