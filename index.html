@@ -2359,7 +2359,7 @@
       }
 
       // A copy of an older build reloads once, so nobody plays an old game.
-      var BUILD = 'r67';
+      var BUILD = 'r68';
 
       function checkBuild() {
         try {
@@ -3717,7 +3717,19 @@
         }, 3200);
       }
 
+      // The panel that opened last sits on top, so a board opened from the play
+      // screen covers it and hands the screen back when it closes.
+      var overlayTop = 15;
+
       function openOverlay(el) {
+        // The counter never climbs near the fade sheet (z 80): it starts over
+        // once the small range is used up.
+        if (overlayTop > 40) {
+          var all = document.querySelectorAll('.overlay');
+          for (var i = 0; i < all.length; i++) all[i].style.zIndex = '';
+          overlayTop = 15;
+        }
+        el.style.zIndex = String(++overlayTop);
         el.classList.add('open');
       }
 
