@@ -957,21 +957,11 @@
 
   .pack-row:hover { border-color: #4c4c4c; }
 
-  .pack-logos {
-    display: flex;
-    align-items: center;
-    gap: 6px;
+  .pack-icon {
     flex: 0 0 auto;
-  }
-
-  .pack-logos img {
-    height: 44px;
-    width: auto;
-    max-width: 76px;
-    object-fit: cover;
-    background: #000000;
-    border: 1px solid #1f1f1f;
-    border-radius: 4px;
+    height: 56px;
+    width: 56px;
+    object-fit: contain;
   }
 
   .pack-name {
@@ -2884,7 +2874,7 @@
       }
 
       // A copy of an older build reloads once, so nobody plays an old game.
-      var BUILD = 'r85';
+      var BUILD = 'r86';
 
       function checkBuild() {
         try {
@@ -3215,7 +3205,11 @@
 
       // Packs group songs behind one row. They start closed.
       var PACKS = {
-        'sansfull-desire': { name: 'sansfull desire', open: false }
+        'sansfull-desire': {
+          name: 'sansfull desire',
+          art: 'assets/sansfull-desire.webp',
+          open: false
+        }
       };
 
       var songList = document.getElementById('song-list');
@@ -3486,14 +3480,11 @@
         row.setAttribute('tabindex', '0');
         row.setAttribute('aria-expanded', pack.open ? 'true' : 'false');
 
-        var logos = document.createElement('span');
-        logos.className = 'pack-logos';
-        inside.forEach(function (s) {
-          var img = document.createElement('img');
-          img.src = s.art;
-          img.alt = '';
-          logos.appendChild(img);
-        });
+        // One icon, made of the three covers: two on top, one below.
+        var logo = document.createElement('img');
+        logo.className = 'pack-icon';
+        logo.src = pack.art;
+        logo.alt = '';
 
         var meta = document.createElement('span');
         var title = document.createElement('span');
@@ -3509,7 +3500,7 @@
         chev.className = 'pack-chev';
         chev.textContent = pack.open ? '▲' : '▼';
 
-        row.appendChild(logos);
+        row.appendChild(logo);
         row.appendChild(meta);
         row.appendChild(chev);
 
