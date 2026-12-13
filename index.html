@@ -3823,7 +3823,7 @@
       }
 
       // A copy of an older build reloads once, so nobody plays an old game.
-      var BUILD = 'r126';
+      var BUILD = 'r127';
 
       function checkBuild() {
         try {
@@ -5581,9 +5581,9 @@
         // The quiet is measured against the loud part of the song, so a quiet
         // passage holds the storm and only a real fade stops it.
         if (level > pickPeak) pickPeak = level;
-        else pickPeak = Math.max(0.02, pickPeak - 0.004);
+        else pickPeak = Math.max(0.05, pickPeak - 0.0002);
         if (!pickCalm && !pickDone) {
-          if (level < pickPeak * 0.5) {
+          if (level < pickPeak * 0.55) {
             if (!pickQuietAt) pickQuietAt = now;
             if (now - pickQuietAt > 450) {
               pickCalm = true;
