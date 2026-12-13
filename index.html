@@ -1623,15 +1623,16 @@
   .game.evil-mode .game-health,
   .game.evil-mode .game-health-pct { opacity: 0; }
 
-  /* The pick: the last stretch of a song. The board, the keys, the numbers and
-     the picture all step aside; the background walks through ninety colours and
-     four red bars mix fast until each takes a colour of its own. The first key
-     to glow is blue, and blue is the answer. */
+  /* The pick: the last stretch of a song. The board goes dark and a quiet
+     field takes over, copied from the reference clip: thin white lines, a faint
+     word, a white zigzag with a pointer at its end, and glowing key icons. The
+     four keys at the bottom answer, and the blue one always glows first. */
   .pick-layer {
     position: absolute;
     inset: 0;
     z-index: 7;
     display: none;
+    overflow: hidden;
   }
 
   .game.pick-mode .pick-layer { display: block; }
@@ -1651,121 +1652,147 @@
     pointer-events: none;
   }
 
-  .pick-flash {
+  .pick-field {
     position: absolute;
     inset: 0;
-    background: #000;
+    background: radial-gradient(125% 95% at 50% 58%, #142a35 0%, #0a161d 42%, #02060a 100%);
   }
 
-  .pick-cols {
+  .pick-word {
     position: absolute;
-    inset: 0;
-    display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-  }
-
-  .pick-col {
-    position: relative;
-    background: linear-gradient(180deg, rgba(0, 0, 0, 0) 6%, var(--pc) 98%);
-    opacity: 0.5;
-  }
-
-  .pick-col::before {
-    content: "";
-    position: absolute;
-    top: 0;
-    bottom: 0;
+    left: 0;
     right: 0;
-    width: 2px;
-    background: var(--pc);
-    opacity: 0.85;
+    top: 30%;
+    text-align: center;
+    font-size: min(19vw, 24vh);
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    color: #13272f;
+    opacity: 0.42;
+    user-select: none;
+    pointer-events: none;
   }
 
-  .pick-bar,
-  .pick-col.c0,
-  .pick-key.c0 { --pc: #ff2f45; }
-  .pick-bar.c1,
-  .pick-col.c1,
-  .pick-key.c1 { --pc: #21d17a; }
-  .pick-bar.c2,
-  .pick-col.c2,
-  .pick-key.c2 { --pc: #2b8bff; }
-  .pick-bar.c3,
-  .pick-col.c3,
-  .pick-key.c3 { --pc: #ffd60a; }
-
-  .pick-bars { position: absolute; inset: 0; }
-
-  /* A bar is red until the mix ends, then it keeps the colour of its lane. */
-  .pick-bar {
+  .pick-lines,
+  .pick-wave {
     position: absolute;
-    top: 18%;
-    height: 40%;
-    width: calc(58 * var(--u));
-    margin-left: calc(-29 * var(--u));
-    border-radius: calc(12 * var(--u));
-    background: #ff2d2d;
-    box-shadow: 0 0 calc(18 * var(--u)) rgba(255, 45, 45, 0.5);
-    opacity: 0;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
   }
 
-  .pick-bars.on .pick-bar { animation: pickIn 1100ms linear forwards; }
+  .pick-lines line { stroke: #ffffff; stroke-width: 1; }
 
-  .pick-bar.settled { box-shadow: 0 0 calc(20 * var(--u)) var(--pc); }
+  /* The zigzag draws itself from the left edge, like the clip. */
+  .pick-wave {
+    clip-path: inset(0 100% 0 0);
+    transition: clip-path 1900ms linear;
+  }
 
-  @keyframes pickIn { to { opacity: 1; } }
+  .pick-layer.on .pick-wave { clip-path: inset(0 0 0 0); }
+
+  .pick-wave polyline {
+    fill: none;
+    stroke: #ffffff;
+    stroke-width: 3;
+    stroke-linejoin: miter;
+    vector-effect: non-scaling-stroke;
+  }
+
+  .pick-cursor {
+    fill: none;
+    stroke: #ffffff;
+    stroke-width: 2;
+    vector-effect: non-scaling-stroke;
+  }
+
+  .pick-bars,
+  .pick-deco { position: absolute; inset: 0; }
+
+  /* A note is a key: ring, shaft and teeth, in the colour of its lane. */
+  .pick-bar,
+  .pick-deco i {
+    position: absolute;
+    width: calc(86 * var(--u));
+    height: calc(48 * var(--u));
+    margin-left: calc(-43 * var(--u));
+    margin-top: calc(-24 * var(--u));
+    opacity: 0;
+    transition: opacity 700ms linear, left 100ms linear, top 130ms linear, filter 240ms linear;
+  }
+
+  .pick-bar svg,
+  .pick-deco i svg { display: block; width: 100%; height: 100%; }
+
+  .pick-bars.on .pick-bar,
+  .pick-deco.on i { opacity: 1; }
 
   .pick-keys {
     position: absolute;
     left: 0;
     right: 0;
-    top: calc(var(--hit) + 8 * var(--v));
+    top: calc(var(--hit) + 26 * var(--v));
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 
   .pick-key {
     justify-self: center;
-    display: grid;
-    place-items: center;
-    width: calc(64 * var(--u));
-    height: calc(64 * var(--u));
-    border: calc(3 * var(--u)) solid rgba(255, 255, 255, 0.22);
-    border-radius: calc(10 * var(--u));
-    background: #050505;
-    color: #ffffff;
-    font-weight: 700;
-    font-size: calc(22 * var(--u));
+    position: relative;
+    /* Four keys must fit one screen width, so a narrow phone shrinks them. */
+    width: min(calc(118 * var(--u)), 92%);
+    height: calc(66 * var(--u));
     cursor: pointer;
     touch-action: none;
-    transition: border-color 180ms linear, color 180ms linear, box-shadow 180ms linear;
+    opacity: 0.4;
+    filter: drop-shadow(0 0 calc(8 * var(--u)) var(--pc));
+    transition: opacity 180ms linear, filter 180ms linear, transform 180ms linear;
+  }
+
+  .pick-key.c0 { --pc: #ff3b30; }
+  .pick-key.c1 { --pc: #2ee65a; }
+  .pick-key.c2 { --pc: #2f6bff; }
+  .pick-key.c3 { --pc: #ffe94a; }
+
+  .pick-key svg { display: block; width: 100%; height: 100%; }
+
+  .pick-key span {
+    position: absolute;
+    left: 20%;
+    top: 50%;
+    transform: translate(-50%, -50%);
+    font-size: calc(15 * var(--u));
+    font-weight: 700;
+    color: #ffffff;
   }
 
   /* The blue key glows first, so it reads as the answer. */
   .pick-key.glow {
-    border-color: var(--pc);
-    color: var(--pc);
-    box-shadow: 0 0 calc(22 * var(--u)) var(--pc);
+    opacity: 1;
+    transform: scale(1.1);
+    filter: drop-shadow(0 0 calc(16 * var(--u)) var(--pc));
   }
 
-  .pick-key.right { border-color: #ffffff; color: #ffffff; }
-  .pick-key.wrong { border-color: #6b6b6b; color: #6b6b6b; }
+  .pick-key.right { filter: drop-shadow(0 0 calc(18 * var(--u)) #ffffff); }
+  .pick-key.wrong { opacity: 0.2; filter: none; }
 
-  .pick-title {
+  .pick-hint {
     position: absolute;
     top: calc(26 * var(--v));
     left: calc(34 * var(--u));
-    color: #ffffff;
+    color: #cfe6f2;
     font-size: clamp(10px, 0.8vw, 13px);
-    letter-spacing: 0.34em;
+    letter-spacing: 0.3em;
     text-transform: uppercase;
+    opacity: 0.8;
   }
 
   .pick-say {
     position: absolute;
     left: 0;
     right: 0;
-    top: 44%;
+    top: 61%;
     text-align: center;
     color: #ffffff;
     font-size: clamp(14px, 1.6vw, 22px);
@@ -3295,11 +3322,18 @@
       <div class="evil-key" id="evil-key"><span>DFJK</span></div>
     </div>
     <div class="pick-layer" id="pick-layer">
-      <div class="pick-flash" id="pick-flash"></div>
-      <div class="pick-cols" id="pick-cols"></div>
-      <div class="pick-bars" id="pick-bars"></div>
-      <div class="pick-title">pick the key that glowed first</div>
+      <div class="pick-field" id="pick-field">
+        <svg class="pick-lines" id="pick-lines" viewBox="0 0 1600 900" preserveAspectRatio="none" aria-hidden="true"></svg>
+        <div class="pick-word" id="pick-word">ISOLATION</div>
+        <svg class="pick-wave" id="pick-wave" viewBox="0 0 1600 900" preserveAspectRatio="none" aria-hidden="true">
+          <polyline id="pick-zig" points=""></polyline>
+          <path class="pick-cursor" id="pick-cursor" d=""></path>
+        </svg>
+      </div>
+      <div class="pick-deco" id="pick-deco" aria-hidden="true"></div>
+      <div class="pick-bars" id="pick-bars" aria-hidden="true"></div>
       <div class="pick-keys" id="pick-keys"></div>
+      <div class="pick-hint">pick the key that glowed first</div>
       <div class="pick-say" id="pick-say"></div>
     </div>
     <div class="game-health"><i id="game-health-fill"></i></div>
@@ -3675,7 +3709,7 @@
       }
 
       // A copy of an older build reloads once, so nobody plays an old game.
-      var BUILD = 'r116';
+      var BUILD = 'r117';
 
       function checkBuild() {
         try {
@@ -5094,20 +5128,28 @@
       }
 
       // ------------------------------------------------------------ the pick
-      // The last stretch of a song. The board goes dark, the background walks
-      // through ninety colours and four red bars mix fast until each takes a
-      // colour of its own. The first key to glow is always blue, so blue is the
-      // answer. Any other key ends the run.
-      var PICK_COLORS = ['#ff2f45', '#21d17a', '#2b8bff', '#ffd60a'];
+      // The last stretch of a song. The board goes dark and a quiet field takes
+      // over, copied from the reference clip: thin white lines, a faint word, a
+      // white zigzag with a pointer at its end, and glowing key icons. Four keys
+      // at the bottom answer, and the blue one always glows first.
+      var PICK_COLORS = ['#ff3b30', '#2ee65a', '#2f6bff', '#ffe94a'];
       var PICK_BLUE = 2;
       var PICK_GLOW = [2, 0, 1, 3];
       var PICK_MIX_MS = 5200;
       var PICK_GLOW_MS = 280;
       var PICK_CHOOSE_MS = 9000;
-      var pickLayer = null, pickFlashEl = null, pickBarsEl = null, pickSayEl = null;
-      var pickBarEls = [], pickKeyEls = [], pickColEls = [];
+      var PICK_TOP = 22;    // where a settled key sits, in percent of the field
+      var PICK_HOME = 46;
+      var PICK_DECO = [
+        [16, 15, '#ff4fd8'], [33, 8, '#2f6bff'], [47, 21, '#a259ff'],
+        [61, 9, '#ff3b30'], [77, 20, '#ffe94a'], [88, 33, '#6df0ff'],
+        [71, 31, '#b6ff2e'], [40, 30, '#2ee65a']
+      ];
+      var SVGNS = 'http://www.w3.org/2000/svg';
+      var pickLayer = null, pickBarsEl = null, pickDecoEl = null, pickSayEl = null;
+      var pickBarEls = [], pickKeyEls = [];
       var pickWin = null, pickOn = false, pickDone = false, pickFail = false;
-      var pickMixNext = 0, pickStep = -1, pickSettleAt = 0;
+      var pickMixNext = 0, pickSettleAt = 0;
 
       // A song names its window: guess: { from, to, choose }. The choose window
       // defaults to the last nine seconds.
@@ -5121,36 +5163,110 @@
         return { from: from, to: to, choose: choose };
       }
 
-      function pickCenter(lane) { return (lane + 0.5) * 25; }
+      // One key: a ring, a shaft and two teeth, in the colour you pass in.
+      function pickKeyGlyph(color) {
+        var svg = document.createElementNS(SVGNS, 'svg');
+        svg.setAttribute('viewBox', '0 0 100 56');
+        var parts = [
+          ['circle', { cx: 20, cy: 28, r: 16, fill: 'none', stroke: color, 'stroke-width': 11 }],
+          ['rect', { x: 30, y: 24.5, width: 66, height: 7, fill: color }],
+          ['rect', { x: 74, y: 31, width: 8, height: 12, fill: color }],
+          ['rect', { x: 86, y: 31, width: 8, height: 7, fill: color }]
+        ];
+        parts.forEach(function (p) {
+          var el = document.createElementNS(SVGNS, p[0]);
+          Object.keys(p[1]).forEach(function (k) { el.setAttribute(k, p[1][k]); });
+          svg.appendChild(el);
+        });
+        return svg;
+      }
+
+      // The white zigzag and the pointer at its end, drawn in the pixels of the
+      // field so a phone gets the same shape instead of a squashed one.
+      function pickWaveShape() {
+        var zigEl = document.getElementById('pick-zig');
+        var cursorEl = document.getElementById('pick-cursor');
+        if (!zigEl) return;
+        var fieldW = (pickLayer && pickLayer.clientWidth) || (gameEl && gameEl.clientWidth) || 1280;
+        var fieldH = (pickLayer && pickLayer.clientHeight) || (gameEl && gameEl.clientHeight) || 720;
+        var svgEl = zigEl.ownerSVGElement || zigEl.parentNode;
+        if (svgEl) svgEl.setAttribute('viewBox', '0 0 ' + fieldW + ' ' + fieldH);
+        var mid = fieldH * 0.52;
+        var stepX = Math.max(40, fieldW * 0.05);
+        var pts = [], x = 0, y = mid, up = true;
+        while (x < fieldW * 0.48) {
+          pts.push([Math.round(x), Math.round(y)]);
+          x += stepX;
+          // The peaks keep the same steepness on a phone and on a PC.
+          y = mid + (up ? -1 : 1) * stepX * (1.7 + Math.random() * 0.7);
+          up = !up;
+        }
+        pts.push([Math.round(x), Math.round(mid)]);
+        zigEl.setAttribute('points', pts.map(function (p) { return p[0] + ',' + p[1]; }).join(' '));
+        if (cursorEl) {
+          var last = pts[pts.length - 1];
+          var r = Math.round(fieldH * 0.026);
+          cursorEl.setAttribute('d', 'M' + last[0] + ',' + last[1] +
+            ' l-' + (r * 2) + ',-' + Math.round(r * 0.5) + ' l' + Math.round(r * 0.45) + ',-' + (r * 1.5) + ' z');
+        }
+      }
 
       function pickSetup() {
         pickLayer = document.getElementById('pick-layer');
-        pickFlashEl = document.getElementById('pick-flash');
         pickBarsEl = document.getElementById('pick-bars');
+        pickDecoEl = document.getElementById('pick-deco');
         pickSayEl = document.getElementById('pick-say');
         var keys = document.getElementById('pick-keys');
-        var cols = document.getElementById('pick-cols');
-        pickBarEls = []; pickKeyEls = []; pickColEls = [];
-        if (!pickBarsEl || !keys || !cols) return;
+        var linesEl = document.getElementById('pick-lines');
+        var zigEl = document.getElementById('pick-zig');
+        var cursorEl = document.getElementById('pick-cursor');
+        pickBarEls = []; pickKeyEls = [];
+        if (!pickBarsEl || !keys) return;
         pickBarsEl.textContent = '';
+        if (pickDecoEl) pickDecoEl.textContent = '';
         keys.textContent = '';
-        cols.textContent = '';
-        for (var i = 0; i < 4; i++) {
-          var col = document.createElement('div');
-          col.className = 'pick-col c' + i;
-          cols.appendChild(col);
-          pickColEls.push(col);
 
+        // Thin lines across the field, like the clip.
+        if (linesEl) {
+          linesEl.textContent = '';
+          for (var li = 0; li < 26; li++) {
+            var line = document.createElementNS(SVGNS, 'line');
+            line.setAttribute('x1', Math.round(Math.random() * 1600));
+            line.setAttribute('y1', Math.round((Math.random() * 1.2 - 0.1) * 900));
+            line.setAttribute('x2', Math.round(Math.random() * 1600));
+            line.setAttribute('y2', Math.round((Math.random() * 1.2 - 0.1) * 900));
+            line.setAttribute('opacity', (0.12 + Math.random() * 0.35).toFixed(2));
+            linesEl.appendChild(line);
+          }
+        }
+
+        pickWaveShape();
+
+        // Keys that float in the field only for the look.
+        if (pickDecoEl) {
+          PICK_DECO.forEach(function (d) {
+            var el = document.createElement('i');
+            el.style.left = d[0] + '%';
+            el.style.top = d[1] + '%';
+            el.style.filter = 'drop-shadow(0 0 10px ' + d[2] + ')';
+            el.appendChild(pickKeyGlyph(d[2]));
+            pickDecoEl.appendChild(el);
+          });
+        }
+
+        for (var i = 0; i < 4; i++) {
           var bar = document.createElement('div');
           bar.className = 'pick-bar';
-          bar.style.left = pickCenter(i) + '%';
+          bar.style.left = (i + 0.5) * 25 + '%';
+          bar.style.top = PICK_HOME + '%';
+          bar.appendChild(pickKeyGlyph('#ff2d2d'));
           pickBarsEl.appendChild(bar);
           pickBarEls.push(bar);
 
-          // A phone picks with the same four keys, so each one listens too.
           var key = document.createElement('div');
           key.className = 'pick-key c' + i;
           key.setAttribute('data-lane', String(i));
+          key.appendChild(pickKeyGlyph(PICK_COLORS[i]));
           var cap = document.createElement('span');
           cap.textContent = keyLabel(binds[i]);
           key.appendChild(cap);
@@ -5166,18 +5282,18 @@
         pickOn = false;
         pickDone = false;
         pickFail = false;
-        pickStep = -1;
         pickSettleAt = 0;
+        if (pickLayer) pickLayer.classList.remove('on');
         if (gameEl) gameEl.classList.remove('pick-mode');
         if (pickBarsEl) pickBarsEl.classList.remove('on');
+        if (pickDecoEl) pickDecoEl.classList.remove('on');
         pickBarEls.forEach(function (b) {
           b.className = 'pick-bar';
           b.style.transition = 'none';
-          b.style.background = '';
+          b.style.filter = '';
         });
         pickKeyEls.forEach(function (k) { k.classList.remove('glow', 'right', 'wrong'); });
         if (pickSayEl) { pickSayEl.textContent = ''; pickSayEl.className = 'pick-say'; }
-        if (pickFlashEl) pickFlashEl.style.background = '#000';
       }
 
       function pickStart(now) {
@@ -5185,17 +5301,20 @@
         pickFail = false;
         pickSettleAt = 0;
         pickMixNext = 0;
-        pickStep = -1;
         if (pickSayEl) { pickSayEl.textContent = ''; pickSayEl.className = 'pick-say'; }
         pickKeyEls.forEach(function (k) { k.classList.remove('glow', 'right', 'wrong'); });
         pickBarEls.forEach(function (b, i) {
           b.className = 'pick-bar';
           b.style.transition = 'none';
-          b.style.background = '';
-          b.style.left = pickCenter(i) + '%';
+          b.style.left = (i + 0.5) * 25 + '%';
+          b.style.top = PICK_HOME + '%';
+          b.style.filter = 'drop-shadow(0 0 8px #ff2d2d)';
         });
+        if (pickLayer) pickLayer.classList.add('on');
         if (pickBarsEl) pickBarsEl.classList.add('on');
-        if (pickFlashEl) pickFlashEl.style.background = '#000';
+        if (pickDecoEl) pickDecoEl.classList.add('on');
+        // The field has its size now, so the zigzag can be drawn to fit it.
+        pickWaveShape();
       }
 
       // One key takes the answer. Too early is no answer at all: the keys only
@@ -5232,37 +5351,32 @@
           }
         }
         if (!pickOn || !pickBarsEl) return;
-        // Ninety colours, one after another, for the whole stretch.
-        var step = Math.floor((now - pickWin.from) / 110) % 90;
-        if (step !== pickStep) {
-          pickStep = step;
-          if (pickFlashEl) {
-            var light = 10 + (step % 3) * 6;
-            pickFlashEl.style.background = 'hsl(' + Math.round(step * 4) + ', 76%, ' + light + '%)';
-          }
-        }
+
         if (now < pickWin.from + PICK_MIX_MS) {
-          // The red bars fade in and jump from lane to lane very fast.
+          // The red keys jump from place to place very fast.
           if (now >= pickMixNext) {
-            pickMixNext = now + 80;
-            pickBarEls.forEach(function (b, i) {
-              b.style.transition = 'left 90ms linear';
-              b.style.left = pickCenter(Math.floor(Math.random() * 4)) + '%';
+            pickMixNext = now + 90;
+            pickBarEls.forEach(function (b) {
+              b.style.transition = 'left 100ms linear, top 130ms linear';
+              b.style.left = ((Math.floor(Math.random() * 4) + 0.5) * 25) + '%';
+              b.style.top = (PICK_TOP + Math.random() * 22) + '%';
             });
           }
           return;
         }
         if (!pickSettleAt) {
-          // The mix stops: every bar lands in its own lane with its own colour.
+          // The mix stops: every key lands over its own lane and takes its colour.
           pickSettleAt = now;
           pickBarEls.forEach(function (b, i) {
-            b.style.transition = 'left 220ms ease-out, background 260ms linear';
-            b.style.left = pickCenter(i) + '%';
-            b.style.background = PICK_COLORS[i];
-            b.className = 'pick-bar c' + i + ' settled';
+            b.style.transition = 'left 220ms ease-out, top 220ms ease-out, filter 240ms linear';
+            b.style.left = ((i + 0.5) * 25) + '%';
+            b.style.top = PICK_HOME + '%';
+            b.textContent = '';
+            b.appendChild(pickKeyGlyph(PICK_COLORS[i]));
+            b.style.filter = 'drop-shadow(0 0 12px ' + PICK_COLORS[i] + ')';
           });
         }
-        // The keys light one by one, and the blue one is always first.
+        // The answer keys light one by one, and the blue one is always first.
         var since = now - pickSettleAt;
         for (var gi = 0; gi < 4; gi++) {
           if (since >= gi * PICK_GLOW_MS) pickKeyEls[PICK_GLOW[gi]].classList.add('glow');
