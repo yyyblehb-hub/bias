@@ -152,8 +152,11 @@
     display: flex;
     align-items: flex-end;
     justify-content: center;
-    padding-bottom: 8vh;
+    padding: 0 0 8vh;
     background: #000;
+    border: 0;
+    font: inherit;
+    color: inherit;
     cursor: pointer;
     opacity: 1;
     transition: opacity 0.28s ease;
@@ -2437,14 +2440,46 @@
     body { touch-action: manipulation; }
 
     /* --- menu ------------------------------------------------------- */
-    .frame-wrap { width: min(336px, 76vw); }
+    /* A smaller picture to decode: the 3772 px one costs a phone too much
+       memory for a backdrop. */
+    /* The art keeps its four corner characters: the whole picture fits the
+       phone instead of the middle of a black sheet. */
+    .main-bg {
+      background-image: url("assets/main-bg-phone.webp");
+      background-size: contain;
+      background-position: center;
+      background-repeat: no-repeat;
+      background-color: #000;
+    }
+
+    .frame-wrap { width: min(360px, 84vw); }
     .title {
-      font-size: clamp(30px, 8.5vw, 46px);
+      font-size: clamp(32px, 9vw, 48px);
       text-shadow: 2px 2px 0 rgba(0, 0, 0, 0.85);
     }
-    .panel button { font-size: 18px; padding: 16px 10px; }
-    .start-gate span { font-size: 11px; }
-    .credits-btn { left: 16px; bottom: 14px; font-size: 10px; }
+    .panel button { font-size: 20px; padding: 20px 10px; }
+
+    /* The gate is a real button to hit, not a line of small text. */
+    .start-gate {
+      align-items: flex-end;
+      padding-bottom: calc(9vh + env(safe-area-inset-bottom));
+    }
+    .start-gate span {
+      display: grid;
+      place-items: center;
+      width: min(78vw, 320px);
+      height: 66px;
+      background: rgba(242, 242, 242, 0.94);
+      border: 2px solid #f2f2f2;
+      border-radius: 12px;
+      color: #050505;
+      font-size: 18px;
+      font-weight: 700;
+      letter-spacing: 0.12em;
+      opacity: 1;
+    }
+
+    .credits-btn { left: 16px; bottom: 14px; padding: 12px 4px; font-size: 11px; }
 
     /* --- the boards: one column, full screen ------------------------ */
     .ach-shell {
@@ -2466,7 +2501,7 @@
     .ach-header h2 { font-size: 18px; }
     .ach-header .close-btn { grid-column: 2; grid-row: 1 / span 2; margin-top: 0; }
     .ach-count { font-size: 11px; }
-    .close-btn { width: 62px; height: 34px; font-size: 11px; }
+    .close-btn { width: 78px; height: 44px; font-size: 12px; }
 
     .card { width: min(360px, 88vw); max-height: 86vh; padding: 18px; }
     .card h2 { font-size: 20px; }
@@ -2497,18 +2532,18 @@
     /* --- settings -------------------------------------------------- */
     .set-body { padding-right: 0; }
     .set-rows { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
-    .set-row { height: 56px; padding: 0 14px; font-size: 13px; }
-    .set-row.key-row { min-height: 56px; padding: 10px 8px; }
-    .set-row.set-slider { height: 56px; }
+    .set-row { height: 62px; padding: 0 14px; font-size: 14px; }
+    .set-row.key-row { min-height: 62px; padding: 10px 8px; }
+    .set-row.set-slider { height: 62px; }
 
     /* --- leaderboard ----------------------------------------------- */
     .lb-rows { gap: 8px; padding-right: 0; }
-    .lb-row { height: 56px; padding: 0 14px; font-size: 13px; }
+    .lb-row { height: 60px; padding: 0 14px; font-size: 13px; }
     .lb-rows .empty { min-height: 180px; }
 
     /* --- song select: list on top, details under it ----------------- */
-    .song-tabs { gap: 6px; }
-    .song-tab { height: 36px; font-size: 11px; }
+    .song-tabs { gap: 8px; }
+    .song-tab { height: 46px; font-size: 12px; }
     .song-body {
       display: flex;
       flex-direction: column;
@@ -2523,11 +2558,12 @@
     /* Nothing picked yet: the list keeps the whole screen. */
     .song-body:not(.sel) .song-info,
     .song-body:not(.sel) .song-board { display: none; }
-    .song-row { height: 60px; padding-right: 10px; }
+    .song-row { height: 78px; padding-right: 12px; }
     .song-row.in-pack { margin-left: 14px; width: calc(100% - 14px); }
-    .song-row-name { font-size: 14px; }
-    .pack-row { height: 60px; padding: 0 12px; gap: 12px; }
-    .pack-icon { height: 48px; width: 48px; }
+    .song-row-name { font-size: 15px; }
+    .diff-btn { min-height: 30px; padding: 5px 10px; font-size: 11px; }
+    .pack-row { height: 78px; padding: 0 12px; gap: 12px; }
+    .pack-icon { height: 58px; width: 58px; }
     .song-info h3 { font-size: 16px; }
 
     /* --- duel ------------------------------------------------------ */
@@ -2540,16 +2576,18 @@
     .duel-pane { flex: 0 0 auto; padding: 12px; }
     .duel-pane:last-child { flex: 1 1 auto; min-height: 0; }
     .duel-code { font-size: 24px; }
-    .duel-btn, .duel-join input, .duel-join button { height: 44px; }
+    .duel-btn, .duel-join input, .duel-join button { height: 50px; font-size: 13px; }
+    .duel-pick { height: 56px; font-size: 14px; }
 
     .ach-toasts { left: 12px; right: 12px; bottom: 12px; }
     .ach-toast { max-width: none; min-width: 0; }
 
     /* --- the playfield --------------------------------------------- */
     .game {
-      --lane: min(calc(100vw / 4), calc(27.5vh), 160px);
+      --lane: min(calc(100vw / 4), calc(27.5vh), 170px);
       --band: calc(var(--lane) * 4);
-      --u: calc(var(--lane) / 113);
+      /* A smaller divisor makes every note and key a little bigger. */
+      --u: calc(var(--lane) / 104);
       --v: calc(100vh / 932);
       --hit: 78%;
     }
@@ -2565,7 +2603,30 @@
     .mouse-btn::before { animation: none; filter: none; opacity: 0.14; }
     .mouse-title { display: none; }
 
-    .game-video { filter: brightness(0.5) contrast(1.02); }
+    /* No filter on the clip: a full-screen filter is the costliest thing a
+       phone can do every frame. A plain dark sheet over it is almost free. */
+    .game-video { filter: none; }
+
+    .game::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      z-index: 1;
+      background: rgba(0, 0, 0, 0.45);
+      pointer-events: none;
+    }
+
+    .note { box-shadow: none; }
+
+    /* Blurred text shadows repaint the whole label every frame; a plain one
+       still reads on the picture. */
+    .game-time,
+    .game-acc,
+    .game-score,
+    .game-judges,
+    .game-health-pct { text-shadow: 0 2px 0 rgba(0, 0, 0, 0.8); }
+    .judge-pop { text-shadow: 0 3px 0 #05050a; }
+    .game-count { text-shadow: 0 4px 0 #05050a; }
 
     /* The top lines are laid out in pixels on a phone: the screen is short,
        so the timer, the accuracy and the four tallies each own a row. */
@@ -2611,6 +2672,9 @@
 
     .game-lanes { top: 54px; height: calc(var(--hit) - 54px); }
 
+    /* The pads already carry the key letters, so the diamonds stay clean. */
+    .game-key span { display: none; }
+
     .game-count { font-size: calc(110 * var(--u)); }
     .judge-pop { font-size: calc(38 * var(--u)); }
 
@@ -2620,29 +2684,36 @@
       position: absolute;
       left: 0;
       right: 0;
-      top: calc(var(--hit) + 30 * var(--u));
+      top: calc(var(--hit) + 26 * var(--u));
       bottom: 0;
       z-index: 2;
       display: grid;
       grid-template-columns: repeat(4, minmax(0, 1fr));
-      gap: 6px;
-      padding: 6px 6px calc(8px + env(safe-area-inset-bottom));
+      gap: 8px;
+      padding: 6px 8px calc(10px + env(safe-area-inset-bottom));
       touch-action: none;
       user-select: none;
       -webkit-user-select: none;
     }
 
+    /* Real buttons, so a thumb on the edge still counts the press. */
     .touch-pad {
+      appearance: none;
+      -webkit-appearance: none;
       display: grid;
       place-items: center;
-      background: rgba(255, 255, 255, 0.05);
-      border: 1px solid rgba(255, 255, 255, 0.18);
-      border-radius: 10px;
-      color: rgba(255, 255, 255, 0.55);
-      font-size: 15px;
+      margin: 0;
+      padding: 0;
+      background: rgba(255, 255, 255, 0.07);
+      border: 2px solid rgba(255, 255, 255, 0.22);
+      border-radius: 12px;
+      color: rgba(255, 255, 255, 0.6);
+      font-family: inherit;
+      font-size: 17px;
       font-weight: 700;
       letter-spacing: 0.06em;
       text-transform: uppercase;
+      touch-action: none;
       transition: background 60ms linear, color 60ms linear, border-color 60ms linear;
     }
 
@@ -2693,14 +2764,15 @@
     .result-combo { margin-top: 8px; font-size: 11px; }
     .result-combo b { font-size: 15px; }
     .result-actions { margin-top: 12px; gap: 10px; }
-    .result-btn { padding: 12px 22px; border-radius: 9px; font-size: 14px; }
+    .result-btn { flex: 1 1 0; min-height: 56px; padding: 0 18px; border-radius: 10px; font-size: 16px; }
     .result-duel { margin-top: 8px; font-size: 12px; }
   }
 
-  /* An upright phone: the art fills the screen instead of sitting between
-     two black bars, and the lanes float over it as they do on the PC. */
+  /* An upright phone: the art keeps its own shape and shows whole, so no
+     face is cut in half by the screen edge. The lanes float over it. */
   @media (orientation: portrait) and (max-width: 900px) {
-    .game-video { object-fit: cover; }
+    .game-video { object-fit: contain; }
+    .game { background: #050505; }
   }
 
   /* A phone held sideways has little height, so the top lines come down
@@ -2745,9 +2817,9 @@
     </div>
   </main>
 
-  <div class="start-gate" id="gate" role="button" tabindex="0" aria-label="Click to start">
-    <span>click to start</span>
-  </div>
+  <button type="button" class="start-gate" id="gate" aria-label="Tap to start">
+    <span>tap to start</span>
+  </button>
 
   <!-- Name has to be set before Play opens a round. -->
   <div class="overlay" id="name-overlay">
@@ -3288,7 +3360,7 @@
       }
 
       // A copy of an older build reloads once, so nobody plays an old game.
-      var BUILD = 'r94';
+      var BUILD = 'r95';
 
       function checkBuild() {
         try {
@@ -4555,7 +4627,12 @@
         var now = clockMs();
         var endAt = run.endAt;
 
-        gameTimeEl.textContent = clockText(endAt - now);
+        // Only touch the clock text when the second actually changes.
+        var timeText = clockText(endAt - now);
+        if (timeText !== run.shownTime) {
+          run.shownTime = timeText;
+          gameTimeEl.textContent = timeText;
+        }
 
         tickMouse(now);
         tickEvil(now);
@@ -4583,7 +4660,13 @@
           }
           var pct = 100 * (1 - delta / approach);
           var headPct = Math.max(0, Math.min(100, pct));
-          n.el.style.top = headPct + '%';
+          // A rounded string is written only when it moves, so a still note
+          // costs the phone nothing.
+          var headTxt = (Math.round(headPct * 10) / 10) + '%';
+          if (n.topTxt !== headTxt) {
+            n.topTxt = headTxt;
+            n.el.style.top = headTxt;
+          }
           if (n.tailEl) {
             var rawTail = 100 * (1 - (delta + n.hold) / approach);
             var tailPct = Math.max(0, Math.min(100, rawTail));
@@ -4637,7 +4720,8 @@
         host.textContent = '';
         padEls = [];
         for (var i = 0; i < 4; i++) {
-          var pad = document.createElement('div');
+          var pad = document.createElement('button');
+          pad.type = 'button';
           pad.className = 'touch-pad';
           pad.setAttribute('data-lane', String(i));
           var label = document.createElement('span');
