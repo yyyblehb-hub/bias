@@ -2555,12 +2555,124 @@
     .song-info .set-title { margin-top: 6px; }
     .song-info .info-line { font-size: 12px; }
     .song-board { order: 3; flex: 0 0 auto; max-height: 22vh; }
-    /* Nothing picked yet: the list keeps the whole screen. */
-    .song-body:not(.sel) .song-info,
-    .song-body:not(.sel) .song-board { display: none; }
+    /* The phone opens a song on its own screen, so the list needs no side
+       panes at all. */
+    .song-info, .song-board { display: none; }
+
+    /* --- the song screen ------------------------------------------- */
+    .bio-shell { gap: 12px; }
+
+    /* A long name stays on one line up top; the full one is just below. */
+    #bio-title {
+      overflow: hidden;
+      white-space: nowrap;
+      text-overflow: ellipsis;
+    }
+
+    .bio-body {
+      flex: 1 1 auto;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      overflow-y: auto;
+      padding-right: 2px;
+    }
+
+    .bio-cover {
+      width: 100%;
+      max-height: 32vh;
+      object-fit: contain;
+      background: #000;
+      border: 1px solid #1f1f1f;
+      border-radius: 10px;
+    }
+
+    .bio-art-name {
+      font-size: 20px;
+      font-weight: 500;
+      letter-spacing: 0.01em;
+      color: #f2f2f2;
+    }
+
+    .bio-art-by {
+      margin-top: -4px;
+      font-size: 13px;
+      color: #9a9a9a;
+    }
+
+    .bio-stars {
+      font-family: "Segoe UI Symbol", "Noto Sans Symbols 2", "DejaVu Sans", sans-serif;
+      font-size: 20px;
+      letter-spacing: 0.14em;
+      color: #f2f2f2;
+    }
+
+    .bio-stars.soon {
+      font-family: "Cinzel", "Times New Roman", serif;
+      font-size: 12px;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      color: #9a9a9a;
+    }
+
+    .bio-rows { display: flex; flex-direction: column; gap: 6px; }
+
+    .bio-row {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 10px 12px;
+      background: #050505;
+      border: 1px solid #1f1f1f;
+      border-radius: 8px;
+      font-size: 13px;
+      color: #a6a6a6;
+    }
+
+    .bio-row b { font-weight: 500; color: #f2f2f2; }
+
+    .bio-sec {
+      margin-top: 4px;
+      font-size: 11px;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      color: #6e6e6e;
+    }
+
+    .bio-board .sb-row { font-size: 13px; padding: 7px 0; }
+    .bio-board .sb-empty { font-size: 13px; }
+
+    .bio-foot { flex: 0 0 auto; }
+
+    .bio-play {
+      width: 100%;
+      min-height: 58px;
+      background: #f2f2f2;
+      border: 0;
+      border-radius: 12px;
+      color: #050505;
+      font-family: inherit;
+      font-size: 18px;
+      font-weight: 700;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+    }
+
+    .bio-play[disabled] {
+      background: #141414;
+      border: 1px solid #262626;
+      color: #6e6e6e;
+    }
     .song-row { height: 78px; padding-right: 12px; }
     .song-row.in-pack { margin-left: 14px; width: calc(100% - 14px); }
-    .song-row-name { font-size: 15px; }
+    .song-row-name {
+      font-size: 15px;
+      overflow: hidden;
+      white-space: nowrap;
+      text-overflow: ellipsis;
+    }
     .diff-btn { min-height: 30px; padding: 5px 10px; font-size: 11px; }
     .pack-row { height: 78px; padding: 0 12px; gap: 12px; }
     .pack-icon { height: 58px; width: 58px; }
@@ -2859,6 +2971,21 @@
         <aside class="song-info" id="song-info"></aside>
         <div class="song-list" id="song-list"></div>
         <aside class="song-board" id="song-board"></aside>
+      </div>
+    </div>
+  </div>
+
+  <!-- The phone's song screen: one picture, every number, the board, and a
+       big Play. It keeps the small card out of the list. -->
+  <div class="overlay bio-screen" id="bio-overlay">
+    <div class="ach-shell bio-shell">
+      <div class="ach-header">
+        <h2 id="bio-title">Song</h2>
+        <button type="button" class="close-btn" data-close>Close</button>
+      </div>
+      <div class="bio-body" id="bio-body"></div>
+      <div class="bio-foot">
+        <button type="button" class="bio-play" id="bio-play">Play</button>
       </div>
     </div>
   </div>
@@ -3360,7 +3487,7 @@
       }
 
       // A copy of an older build reloads once, so nobody plays an old game.
-      var BUILD = 'r95';
+      var BUILD = 'r96';
 
       function checkBuild() {
         try {
@@ -3517,6 +3644,134 @@
             })
             .catch(function () {});
         } catch (e) {}
+      }
+
+      // ---------------------------------------------------- the song screen
+      // On a phone a song opens on a page of its own: the picture, every
+      // number, the board and one big Play. The list stays a list.
+      var bioOverlay = document.getElementById('bio-overlay');
+      var bioBody = document.getElementById('bio-body');
+      var bioTitle = document.getElementById('bio-title');
+      var bioPlay = document.getElementById('bio-play');
+      var bioSong = null;
+
+      function bioRow(label, value) {
+        var row = document.createElement('div');
+        row.className = 'bio-row';
+        var a = document.createElement('span');
+        a.textContent = label;
+        var b = document.createElement('b');
+        b.textContent = value;
+        row.appendChild(a);
+        row.appendChild(b);
+        return row;
+      }
+
+      function drawBioBoard(song, data, host) {
+        host.textContent = '';
+        var rows = (data && data.rows) || [];
+        if (!rows.length) {
+          var empty = document.createElement('p');
+          empty.className = 'sb-empty';
+          empty.textContent = 'no clears yet';
+          host.appendChild(empty);
+        }
+        rows.forEach(function (r, i) {
+          var row = document.createElement('div');
+          row.className = 'sb-row' + (r.name === user ? ' me' : '');
+          var who = document.createElement('span');
+          who.className = 'who';
+          who.textContent = (i + 1) + '. ' + r.name;
+          var val = document.createElement('span');
+          val.className = 'val';
+          val.textContent = Number(r.acc || 0).toFixed(2) + '%';
+          row.appendChild(who);
+          row.appendChild(val);
+          host.appendChild(row);
+        });
+        var owner = data && data.owner;
+        if (owner) {
+          var line = document.createElement('p');
+          line.className = 'sb-owner';
+          line.textContent = owner.name + ' — owner (unranked)';
+          host.appendChild(line);
+        }
+      }
+
+      function fillBioBoard(song, host) {
+        host.textContent = 'loading…';
+        try {
+          fetch(RUNS_URL + '?song=' + encodeURIComponent(song.id), { cache: 'no-store' })
+            .then(function (r) { return r.json(); })
+            .then(function (data) {
+              if (bioSong === song) drawBioBoard(song, data, host);
+            })
+            .catch(function () { host.textContent = 'board offline'; });
+        } catch (e) { host.textContent = 'board offline'; }
+      }
+
+      function openBio(song) {
+        bioSong = song;
+        bioTitle.textContent = song.name;
+        bioBody.textContent = '';
+
+        var cover = document.createElement('img');
+        cover.className = 'bio-cover';
+        cover.src = song.bg || song.art;
+        cover.alt = '';
+        bioBody.appendChild(cover);
+
+        var name = document.createElement('h3');
+        name.className = 'bio-art-name';
+        name.textContent = song.name;
+        bioBody.appendChild(name);
+
+        if (song.artist) {
+          var by = document.createElement('p');
+          by.className = 'bio-art-by';
+          by.textContent = song.artist;
+          bioBody.appendChild(by);
+        }
+
+        var stars = document.createElement('p');
+        stars.className = 'bio-stars' + (song.soon ? ' soon' : '');
+        stars.textContent = starLabel(song, song.stars);
+        bioBody.appendChild(stars);
+
+        var rows = document.createElement('div');
+        rows.className = 'bio-rows';
+        rows.appendChild(bioRow('BPM', song.bpm ? String(song.bpm) : '—'));
+        rows.appendChild(bioRow('Length', song.length || '—'));
+        rows.appendChild(bioRow('Notes', song.notes == null ? '—' : String(song.notes)));
+        rows.appendChild(bioRow('Played', playText(song)));
+        if (song.time) rows.appendChild(bioRow('Time', song.time));
+        if (song.key) rows.appendChild(bioRow('Key', song.key));
+        rows.appendChild(bioRow('Charted by', song.chartedBy || '—'));
+        rows.appendChild(bioRow('Charted', song.chartedOn || '—'));
+        bioBody.appendChild(rows);
+
+        var sec = document.createElement('p');
+        sec.className = 'bio-sec';
+        sec.textContent = 'Top 50 · accuracy';
+        bioBody.appendChild(sec);
+
+        var board = document.createElement('div');
+        board.className = 'bio-board';
+        bioBody.appendChild(board);
+        fillBioBoard(song, board);
+
+        bioPlay.disabled = !!song.soon;
+        bioPlay.textContent = song.soon ? 'coming soon' : 'Play';
+        bioBody.scrollTop = 0;
+        openOverlay(bioOverlay);
+      }
+
+      if (bioPlay) {
+        bioPlay.addEventListener('click', function () {
+          if (!bioSong || bioSong.soon) return;
+          closeOverlay(bioOverlay);
+          enterLevel(bioSong);
+        });
       }
 
       // A cleared run goes to that song's board. The best accuracy per player
@@ -3942,6 +4197,8 @@
           row.addEventListener('mouseenter', function () { selectSong(song, row); });
           row.addEventListener('focus', function () { selectSong(song, row); });
           row.addEventListener('click', function () {
+            // A phone opens the song on its own screen; the PC starts it here.
+            if (isTouch) { openBio(song); return; }
             if (song.noAudio || song.soon) { selectSong(song, row); return; }
             enterLevel(song);
           });
@@ -5675,7 +5932,14 @@
       // rival arrives, so a late joiner still learns the chart.
       function duelRenderSongs() {
         duelSongs.textContent = '';
-        if (!duel.host) return;
+        if (!duel.host) {
+          // A guest cannot pick: say so instead of leaving an empty pane.
+          var hint = document.createElement('p');
+          hint.className = 'sb-empty';
+          hint.textContent = 'create or join a room to pick a chart';
+          duelSongs.appendChild(hint);
+          return;
+        }
         SONGS.forEach(function (song) {
           // A song with no chart yet cannot be duelled.
           if (song.soon) return;
