@@ -3515,7 +3515,7 @@
       }
 
       // A copy of an older build reloads once, so nobody plays an old game.
-      var BUILD = 'r109';
+      var BUILD = 'r110';
 
       function checkBuild() {
         try {
@@ -3928,7 +3928,6 @@
           note: 'hardest thing ig',
           name: 'Megalovania',
           artist: 'Toby Fox',
-          pack: 'sansfull-desire',
           bpm: 240,
           length: '2:36',
           art: 'assets/megalovania.webp',
@@ -3949,7 +3948,6 @@
           note: 'i love tungsten1775 on youtube. subscribe',
           name: 'Megalovania',
           artist: 'tungsten1775',
-          pack: 'sansfull-desire',
           bpm: 240,
           length: '2:24',
           art: 'assets/megalovania-tungsten.jpg',
@@ -3959,32 +3957,10 @@
             { stars: 3, chart: 'megalovania-tungsten-normal', notes: 435 }
           ]
         },
-        {
-          id: 'sans-fight',
-          name: 'Song That Might Play When You Fight Sans',
-          artist: 'Toby Fox',
-          pack: 'sansfull-desire',
-          bpm: 120,
-          length: '1:02',
-          art: 'assets/sans-fight.jpg',
-          bg: 'assets/sans-fight.jpg',
-          audio: 'assets/sans-fight.mp3',
-          // No chart yet: the song waits on Sernik's pen.
-          soon: true,
-          charts: [
-            { stars: 0, chart: 'sans-fight-normal', notes: 0 }
-          ]
-        }
       ];
 
-      // Packs group songs behind one row. They start closed.
-      var PACKS = {
-        'sansfull-desire': {
-          name: 'sansfull desire',
-          art: 'assets/sansfull-desire.webp',
-          open: false
-        }
-      };
+      // Packs group songs behind one row. There are none right now.
+      var PACKS = {};
 
       var songList = document.getElementById('song-list');
       var songInfo = document.getElementById('song-info');
@@ -4911,7 +4887,7 @@
         }
         if (now >= evilNext) {
           evilSpawn();
-          evilNext = now + 300 + Math.random() * 300;
+          evilNext = now + 150 + Math.random() * 150;
         }
         var speed = evilW * 0.45;
         var reach = evilW / 1920 * 72 / 2;
