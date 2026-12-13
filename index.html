@@ -2442,15 +2442,10 @@
     /* --- menu ------------------------------------------------------- */
     /* A smaller picture to decode: the 3772 px one costs a phone too much
        memory for a backdrop. */
-    /* The art keeps its four corner characters: the whole picture fits the
-       phone instead of the middle of a black sheet. */
-    .main-bg {
-      background-image: url("assets/main-bg-phone.webp");
-      background-size: contain;
-      background-position: center;
-      background-repeat: no-repeat;
-      background-color: #000;
-    }
+    /* The phone menu is black. The art is a wide picture with its characters
+       in the corners, so on a tall screen it only shows as a strip behind
+       the panel. */
+    .main-bg { background-image: none; }
 
     .frame-wrap { width: min(360px, 84vw); }
     .title {
@@ -3487,7 +3482,7 @@
       }
 
       // A copy of an older build reloads once, so nobody plays an old game.
-      var BUILD = 'r96';
+      var BUILD = 'r97';
 
       function checkBuild() {
         try {
