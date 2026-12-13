@@ -1623,6 +1623,158 @@
   .game.evil-mode .game-health,
   .game.evil-mode .game-health-pct { opacity: 0; }
 
+  /* The pick: the last stretch of a song. The board, the keys, the numbers and
+     the picture all step aside; the background walks through ninety colours and
+     four red bars mix fast until each takes a colour of its own. The first key
+     to glow is blue, and blue is the answer. */
+  .pick-layer {
+    position: absolute;
+    inset: 0;
+    z-index: 7;
+    display: none;
+  }
+
+  .game.pick-mode .pick-layer { display: block; }
+
+  .game-video { transition: opacity 260ms linear; }
+
+  .game.pick-mode .game-video,
+  .game.pick-mode .game-lanes,
+  .game.pick-mode .game-keys,
+  .game.pick-mode .touch-pads,
+  .game.pick-mode .game-top,
+  .game.pick-mode .game-score,
+  .game.pick-mode .game-judges,
+  .game.pick-mode .game-health,
+  .game.pick-mode .game-health-pct {
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  .pick-flash {
+    position: absolute;
+    inset: 0;
+    background: #000;
+  }
+
+  .pick-cols {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .pick-col {
+    position: relative;
+    background: linear-gradient(180deg, rgba(0, 0, 0, 0) 6%, var(--pc) 98%);
+    opacity: 0.5;
+  }
+
+  .pick-col::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    right: 0;
+    width: 2px;
+    background: var(--pc);
+    opacity: 0.85;
+  }
+
+  .pick-bar,
+  .pick-col.c0,
+  .pick-key.c0 { --pc: #ff2f45; }
+  .pick-bar.c1,
+  .pick-col.c1,
+  .pick-key.c1 { --pc: #21d17a; }
+  .pick-bar.c2,
+  .pick-col.c2,
+  .pick-key.c2 { --pc: #2b8bff; }
+  .pick-bar.c3,
+  .pick-col.c3,
+  .pick-key.c3 { --pc: #ffd60a; }
+
+  .pick-bars { position: absolute; inset: 0; }
+
+  /* A bar is red until the mix ends, then it keeps the colour of its lane. */
+  .pick-bar {
+    position: absolute;
+    top: 18%;
+    height: 40%;
+    width: calc(58 * var(--u));
+    margin-left: calc(-29 * var(--u));
+    border-radius: calc(12 * var(--u));
+    background: #ff2d2d;
+    box-shadow: 0 0 calc(18 * var(--u)) rgba(255, 45, 45, 0.5);
+    opacity: 0;
+  }
+
+  .pick-bars.on .pick-bar { animation: pickIn 1100ms linear forwards; }
+
+  .pick-bar.settled { box-shadow: 0 0 calc(20 * var(--u)) var(--pc); }
+
+  @keyframes pickIn { to { opacity: 1; } }
+
+  .pick-keys {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: calc(var(--hit) + 8 * var(--v));
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .pick-key {
+    justify-self: center;
+    display: grid;
+    place-items: center;
+    width: calc(64 * var(--u));
+    height: calc(64 * var(--u));
+    border: calc(3 * var(--u)) solid rgba(255, 255, 255, 0.22);
+    border-radius: calc(10 * var(--u));
+    background: #050505;
+    color: #ffffff;
+    font-weight: 700;
+    font-size: calc(22 * var(--u));
+    cursor: pointer;
+    touch-action: none;
+    transition: border-color 180ms linear, color 180ms linear, box-shadow 180ms linear;
+  }
+
+  /* The blue key glows first, so it reads as the answer. */
+  .pick-key.glow {
+    border-color: var(--pc);
+    color: var(--pc);
+    box-shadow: 0 0 calc(22 * var(--u)) var(--pc);
+  }
+
+  .pick-key.right { border-color: #ffffff; color: #ffffff; }
+  .pick-key.wrong { border-color: #6b6b6b; color: #6b6b6b; }
+
+  .pick-title {
+    position: absolute;
+    top: calc(26 * var(--v));
+    left: calc(34 * var(--u));
+    color: #ffffff;
+    font-size: clamp(10px, 0.8vw, 13px);
+    letter-spacing: 0.34em;
+    text-transform: uppercase;
+  }
+
+  .pick-say {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 44%;
+    text-align: center;
+    color: #ffffff;
+    font-size: clamp(14px, 1.6vw, 22px);
+    letter-spacing: 0.24em;
+    text-transform: uppercase;
+  }
+
+  .pick-say.wrong { color: #ff2d2d; }
+
   /* The four rows, drawn as five white lines. */
   .evil-rows {
     position: absolute;
@@ -3142,6 +3294,14 @@
       <div class="evil-col" id="evil-col"></div>
       <div class="evil-key" id="evil-key"><span>DFJK</span></div>
     </div>
+    <div class="pick-layer" id="pick-layer">
+      <div class="pick-flash" id="pick-flash"></div>
+      <div class="pick-cols" id="pick-cols"></div>
+      <div class="pick-bars" id="pick-bars"></div>
+      <div class="pick-title">pick the key that glowed first</div>
+      <div class="pick-keys" id="pick-keys"></div>
+      <div class="pick-say" id="pick-say"></div>
+    </div>
     <div class="game-health"><i id="game-health-fill"></i></div>
     <div class="game-health-pct" id="game-health-pct">100%</div>
     <div class="game-score">score<b id="game-score">0</b></div>
@@ -3515,7 +3675,7 @@
       }
 
       // A copy of an older build reloads once, so nobody plays an old game.
-      var BUILD = 'r110';
+      var BUILD = 'r111';
 
       function checkBuild() {
         try {
@@ -3957,6 +4117,26 @@
             { stars: 3, chart: 'megalovania-tungsten-normal', notes: 435 }
           ]
         },
+        {
+          id: 'isolation',
+          name: 'Isolation',
+          artist: 'NightHawk22',
+          bpm: 100,
+          length: '3:19',
+          art: 'assets/isolation-cover.webp',
+          bg: 'assets/isolation-cover.webp',
+          audio: 'assets/isolation.mp3',
+          // The chart is not written yet, so the song waits in the list.
+          soon: true,
+          // 2:52 to the end: the pick. The answer window is the last 9 seconds.
+          guess: { from: 172000, to: 199000 },
+          // The player reads no length from this clip, so the song names it.
+          ms: 199000,
+          charts: [
+            { stars: 0, chart: 'isolation-normal' }
+          ],
+          chartedBy: 'Sernik'
+        },
       ];
 
       // Packs group songs behind one row. There are none right now.
@@ -4055,8 +4235,8 @@
       // A song can take the run over halfway: evil keys or a mouse solo. The
       // song screens only need a yes or a no.
       function songHasEvent(song) {
-        if (!song || song.soon) return false;
-        return !!(evilWindowFor(song) || soloWindowFor(song));
+        if (!song) return false;
+        return !!(evilWindowFor(song) || soloWindowFor(song) || pickWindowFor(song));
       }
 
       // The card always shows the song the list is pointing at, so a count that
@@ -4430,7 +4610,9 @@
         // The evil keys take over for one stretch, so there is nothing to hit
         // there: the pad dodges instead.
         var rows = (CHART_DATA[song.chart] || []).filter(function (r) {
-          return !(evilWin && r[0] >= evilWin.from && r[0] < evilWin.to);
+          if (evilWin && r[0] >= evilWin.from && r[0] < evilWin.to) return false;
+          if (pickWin && r[0] >= pickWin.from && r[0] < pickWin.to) return false;
+          return true;
         });
         var seen = 0;
         return rows.map(function (r) {
@@ -4596,7 +4778,9 @@
       // off the high-resolution timer.
       function clockMs() {
         var media = run && run.media;
-        if (media && !media.paused && media.currentTime > 0) return media.currentTime * 1000;
+        // A clip that stalls keeps its last position, so a short pause never
+        // throws the run forward. Once the clip is over the timer takes back.
+        if (media && !media.ended && media.currentTime > 0) return media.currentTime * 1000;
         return performance.now() - run.started;
       }
 
@@ -4909,6 +5093,185 @@
         }
       }
 
+      // ------------------------------------------------------------ the pick
+      // The last stretch of a song. The board goes dark, the background walks
+      // through ninety colours and four red bars mix fast until each takes a
+      // colour of its own. The first key to glow is always blue, so blue is the
+      // answer. Any other key ends the run.
+      var PICK_COLORS = ['#ff2f45', '#21d17a', '#2b8bff', '#ffd60a'];
+      var PICK_BLUE = 2;
+      var PICK_GLOW = [2, 0, 1, 3];
+      var PICK_MIX_MS = 5200;
+      var PICK_GLOW_MS = 280;
+      var PICK_CHOOSE_MS = 9000;
+      var pickLayer = null, pickFlashEl = null, pickBarsEl = null, pickSayEl = null;
+      var pickBarEls = [], pickKeyEls = [], pickColEls = [];
+      var pickWin = null, pickOn = false, pickDone = false, pickFail = false;
+      var pickMixNext = 0, pickStep = -1, pickSettleAt = 0;
+
+      // A song names its window: guess: { from, to, choose }. The choose window
+      // defaults to the last nine seconds.
+      function pickWindowFor(song) {
+        var p = song && song.guess;
+        if (!p) return null;
+        var from = Number(p.from), to = Number(p.to);
+        if (!(from >= 0 && to > from)) return null;
+        var choose = Number(p.choose);
+        if (!(choose > from && choose < to)) choose = Math.max(from, to - PICK_CHOOSE_MS);
+        return { from: from, to: to, choose: choose };
+      }
+
+      function pickCenter(lane) { return (lane + 0.5) * 25; }
+
+      function pickSetup() {
+        pickLayer = document.getElementById('pick-layer');
+        pickFlashEl = document.getElementById('pick-flash');
+        pickBarsEl = document.getElementById('pick-bars');
+        pickSayEl = document.getElementById('pick-say');
+        var keys = document.getElementById('pick-keys');
+        var cols = document.getElementById('pick-cols');
+        pickBarEls = []; pickKeyEls = []; pickColEls = [];
+        if (!pickBarsEl || !keys || !cols) return;
+        pickBarsEl.textContent = '';
+        keys.textContent = '';
+        cols.textContent = '';
+        for (var i = 0; i < 4; i++) {
+          var col = document.createElement('div');
+          col.className = 'pick-col c' + i;
+          cols.appendChild(col);
+          pickColEls.push(col);
+
+          var bar = document.createElement('div');
+          bar.className = 'pick-bar';
+          bar.style.left = pickCenter(i) + '%';
+          pickBarsEl.appendChild(bar);
+          pickBarEls.push(bar);
+
+          // A phone picks with the same four keys, so each one listens too.
+          var key = document.createElement('div');
+          key.className = 'pick-key c' + i;
+          key.setAttribute('data-lane', String(i));
+          var cap = document.createElement('span');
+          cap.textContent = keyLabel(binds[i]);
+          key.appendChild(cap);
+          key.addEventListener('pointerdown', (function (lane) {
+            return function (e) { e.preventDefault(); pickChoose(lane); };
+          })(i));
+          keys.appendChild(key);
+          pickKeyEls.push(key);
+        }
+      }
+
+      function pickReset() {
+        pickOn = false;
+        pickDone = false;
+        pickFail = false;
+        pickStep = -1;
+        pickSettleAt = 0;
+        if (gameEl) gameEl.classList.remove('pick-mode');
+        if (pickBarsEl) pickBarsEl.classList.remove('on');
+        pickBarEls.forEach(function (b) {
+          b.className = 'pick-bar';
+          b.style.transition = 'none';
+          b.style.background = '';
+        });
+        pickKeyEls.forEach(function (k) { k.classList.remove('glow', 'right', 'wrong'); });
+        if (pickSayEl) { pickSayEl.textContent = ''; pickSayEl.className = 'pick-say'; }
+        if (pickFlashEl) pickFlashEl.style.background = '#000';
+      }
+
+      function pickStart(now) {
+        pickDone = false;
+        pickFail = false;
+        pickSettleAt = 0;
+        pickMixNext = 0;
+        pickStep = -1;
+        if (pickSayEl) { pickSayEl.textContent = ''; pickSayEl.className = 'pick-say'; }
+        pickKeyEls.forEach(function (k) { k.classList.remove('glow', 'right', 'wrong'); });
+        pickBarEls.forEach(function (b, i) {
+          b.className = 'pick-bar';
+          b.style.transition = 'none';
+          b.style.background = '';
+          b.style.left = pickCenter(i) + '%';
+        });
+        if (pickBarsEl) pickBarsEl.classList.add('on');
+        if (pickFlashEl) pickFlashEl.style.background = '#000';
+      }
+
+      // One key takes the answer. Too early is no answer at all: the keys only
+      // answer inside the choose window.
+      function pickChoose(lane) {
+        if (!pickOn || pickDone || pickFail) return;
+        if (!run || run.finished || !pickWin) return;
+        if (clockMs() < pickWin.choose) return;
+        pickDone = true;
+        var key = pickKeyEls[lane];
+        if (lane === PICK_BLUE) {
+          if (key) key.classList.add('right');
+          if (pickSayEl) { pickSayEl.textContent = 'right'; pickSayEl.className = 'pick-say'; }
+          return;
+        }
+        if (key) key.classList.add('wrong');
+        if (pickSayEl) { pickSayEl.textContent = 'wrong key'; pickSayEl.className = 'pick-say wrong'; }
+        pickFail = true;
+        endGame(false);
+      }
+
+      function tickPick(now) {
+        if (!pickWin) return;
+        var active = now >= pickWin.from && now < pickWin.to;
+        if (active !== pickOn) {
+          pickOn = active;
+          if (active) {
+            pickSetup();
+            if (gameEl) gameEl.classList.add('pick-mode');
+            pickStart(now);
+          } else if (gameEl) {
+            gameEl.classList.remove('pick-mode');
+            return;
+          }
+        }
+        if (!pickOn || !pickBarsEl) return;
+        // Ninety colours, one after another, for the whole stretch.
+        var step = Math.floor((now - pickWin.from) / 110) % 90;
+        if (step !== pickStep) {
+          pickStep = step;
+          if (pickFlashEl) {
+            var light = 10 + (step % 3) * 6;
+            pickFlashEl.style.background = 'hsl(' + Math.round(step * 4) + ', 76%, ' + light + '%)';
+          }
+        }
+        if (now < pickWin.from + PICK_MIX_MS) {
+          // The red bars fade in and jump from lane to lane very fast.
+          if (now >= pickMixNext) {
+            pickMixNext = now + 80;
+            pickBarEls.forEach(function (b, i) {
+              b.style.transition = 'left 90ms linear';
+              b.style.left = pickCenter(Math.floor(Math.random() * 4)) + '%';
+            });
+          }
+          return;
+        }
+        if (!pickSettleAt) {
+          // The mix stops: every bar lands in its own lane with its own colour.
+          pickSettleAt = now;
+          pickBarEls.forEach(function (b, i) {
+            b.style.transition = 'left 220ms ease-out, background 260ms linear';
+            b.style.left = pickCenter(i) + '%';
+            b.style.background = PICK_COLORS[i];
+            b.className = 'pick-bar c' + i + ' settled';
+          });
+        }
+        // The keys light one by one, and the blue one is always first.
+        var since = now - pickSettleAt;
+        for (var gi = 0; gi < 4; gi++) {
+          if (since >= gi * PICK_GLOW_MS) pickKeyEls[PICK_GLOW[gi]].classList.add('glow');
+        }
+        if (!pickDone && now >= pickWin.choose && pickSayEl && !pickSayEl.textContent) {
+          pickSayEl.textContent = 'now';
+        }
+      }
+
       // The clip is scenery: let it run with the music and only nudge it back
       // when the two drift apart (rare, and never mid-frame).
       function syncVideo() {
@@ -4969,6 +5332,7 @@
 
         tickMouse(now);
         tickEvil(now);
+        tickPick(now);
 
         var approach = run.tune.approach;
         var missAt = HIT_WINDOW * run.tune.windowScale;
@@ -5027,7 +5391,8 @@
           }
         }
 
-        if (now > endAt) { endGame(true); return; }
+        // A pick that never got an answer is a failed run.
+        if (now > endAt) { endGame(!pickWin || (pickDone && !pickFail)); return; }
         runFrame = requestAnimationFrame(tickGame);
       }
 
@@ -5183,7 +5548,7 @@
           } catch (e) {}
           var dur = isFinite(chartAudio.duration) && chartAudio.duration > 1
             ? chartAudio.duration * 1000
-            : CHART.fallback;
+            : (Number(song.ms) || CHART.fallback);
           beginRun(song, dur);
         };
         chartAudio.addEventListener('loadedmetadata', go, { once: true });
@@ -5215,6 +5580,9 @@
         evilSetup();
         evilWin = evilWindowFor(song);
         evilReset();
+        pickSetup();
+        pickWin = pickWindowFor(song);
+        pickReset();
         gameEl.classList.toggle('theme-verity', song.theme === 'verity');
 
         // The chart's own rating drives the tuning; 1 star if a song omits it.
@@ -5332,6 +5700,7 @@
         countReset();
         soloReset();
         evilReset();
+        pickReset();
 
         var tiers = '';
         JUDGE_NAMES.forEach(function (k) {
@@ -5452,6 +5821,8 @@
         if (padEls[lane]) padEls[lane].classList.add('on');
         // The lane under the finger lifts a little, so a tap shows at once.
         if (gameLanes.children[lane]) gameLanes.children[lane].classList.add('on');
+        // The pick: the four keys answer once, and only the blue one is right.
+        if (pickOn) { pickChoose(lane); return; }
         // The evil key: left keys hop up a row, right keys hop down one.
         if (evilOn) { evilStep(lane < 2 ? -1 : 1); return; }
         if (soloOn) return;
@@ -5462,7 +5833,7 @@
         setKeyHeld(lane, false);
         if (padEls[lane]) padEls[lane].classList.remove('on');
         if (gameLanes.children[lane]) gameLanes.children[lane].classList.remove('on');
-        if (!run || evilOn) return;
+        if (!run || evilOn || pickOn) return;
         var nowKey = clockMs();
         for (var k = 0; k < run.holds.length; k++) {
           if (run.holds[k].lane === lane && nowKey < run.holds[k].end - 90) {

@@ -43,7 +43,7 @@ function isRetired(name) {
 
 // Only the songs in the game can be counted, so a stray request cannot fill
 // the store with made-up ids.
-const SONGS = new Set(['bad-apple', 'verity', 'jane', 'cutie-mew-mew-magic', 'your-reality', 'megalovania', 'megalovania-tungsten']);
+const SONGS = new Set(['bad-apple', 'verity', 'jane', 'cutie-mew-mew-magic', 'your-reality', 'megalovania', 'megalovania-tungsten', 'isolation']);
 const plays = new Map(); // song id -> runs started
 
 const board = new Map(); // name -> { name, score, max, at }
