@@ -158,6 +158,7 @@
 
   /* The boot gate: black screen, one click to go fullscreen + unlock audio. */
   .start-gate {
+    display: none;
     position: fixed;
     inset: 0;
     z-index: 20;
@@ -3479,7 +3480,7 @@
       }
 
       // A copy of an older build reloads once, so nobody plays an old game.
-      var BUILD = 'r99';
+      var BUILD = 'r100';
 
       function checkBuild() {
         try {
@@ -6208,10 +6209,21 @@
         getStats: function () { return stats; }
       };
 
-      gate.addEventListener('click', enter);
-      gate.addEventListener('keydown', function (e) {
-        if (e.key === 'Enter' || e.key === ' ') enter();
-      });
+      // No start screen any more: the menu is up from the first paint. The
+      // first tap or key still unlocks sound and fullscreen, as the gate did.
+      enter();
+
+      function firstTouch() {
+        document.removeEventListener('pointerdown', firstTouch);
+        document.removeEventListener('keydown', firstTouch);
+        unlockAudio();
+        primeMedia();
+        goFullscreen();
+        startTheme();
+      }
+
+      document.addEventListener('pointerdown', firstTouch);
+      document.addEventListener('keydown', firstTouch);
     })();
   </script>
   <div id="curtain" aria-hidden="true"></div>
