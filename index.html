@@ -957,6 +957,32 @@
 
   #god-block[hidden] { display: none; }
 
+  /* What the chart maker says about his own chart. */
+  .bio-note {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin-top: 8px;
+    padding: 12px;
+    background: #050505;
+    border: 1px solid #1f1f1f;
+    border-radius: 8px;
+  }
+
+  .bio-note-label {
+    font-size: 10px;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: #6e6e6e;
+  }
+
+  .bio-note-text {
+    margin: 0;
+    font-size: 13px;
+    line-height: 1.5;
+    color: #dcdcdc;
+  }
+
   /* A chart still to be written: words, not stars. */
   .star-read.soon {
     font-family: "Cinzel", "Times New Roman", serif;
@@ -3489,7 +3515,7 @@
       }
 
       // A copy of an older build reloads once, so nobody plays an old game.
-      var BUILD = 'r107';
+      var BUILD = 'r108';
 
       function checkBuild() {
         try {
@@ -3752,6 +3778,20 @@
         rows.appendChild(bioRow('Charted', song.chartedOn || '—'));
         bioBody.appendChild(rows);
 
+        if (song.note) {
+          var noteBox = document.createElement('div');
+          noteBox.className = 'bio-note';
+          var noteLabel = document.createElement('span');
+          noteLabel.className = 'bio-note-label';
+          noteLabel.textContent = 'Creator note';
+          var noteText = document.createElement('p');
+          noteText.className = 'bio-note-text';
+          noteText.textContent = '“' + song.note + '”';
+          noteBox.appendChild(noteLabel);
+          noteBox.appendChild(noteText);
+          bioBody.appendChild(noteBox);
+        }
+
         var sec = document.createElement('p');
         sec.className = 'bio-sec';
         sec.textContent = 'Top 50 · accuracy';
@@ -3800,6 +3840,7 @@
       var SONGS = [
         {
           id: 'bad-apple',
+          note: "This is the first chart i've ever created and also the most changed one.",
           name: 'Bad Apple!!',
           artist: 'nomico',
           bpm: 139,
@@ -3818,6 +3859,7 @@
         },
         {
           id: 'verity',
+          note: 'radmehr requested this',
           name: "it's me, it's verity",
           artist: 'horror Skunx',
           bpm: 126,
@@ -3834,6 +3876,7 @@
         },
         {
           id: 'jane',
+          note: 'prolly boring ngl',
           name: 'Jane!',
           artist: 'The Long Faces',
           bpm: 146,
@@ -3849,7 +3892,9 @@
         },
         {
           id: 'cutie-mew-mew-magic',
+          note: 'i spent 3 hours creating this chart',
           name: 'cutie mew mew magic',
+          artist: 'Toby Fox',
           bpm: 180,
           length: '3:39',
           art: 'assets/cutie-mew-mew-magic.webp',
@@ -3864,6 +3909,7 @@
         },
         {
           id: 'your-reality',
+          note: 'anyone a ddlc fan?',
           name: 'Your Reality',
           artist: 'Dan Salvato',
           bpm: 105,
@@ -3879,6 +3925,7 @@
         },
         {
           id: 'megalovania',
+          note: 'hardest thing ig',
           name: 'Megalovania',
           artist: 'Toby Fox',
           pack: 'sansfull-desire',
@@ -3899,6 +3946,7 @@
         },
         {
           id: 'megalovania-tungsten',
+          note: 'i love tungsten1775 on youtube. subscribe',
           name: 'Megalovania',
           artist: 'tungsten1775',
           pack: 'sansfull-desire',
@@ -4063,6 +4111,20 @@
         songInfo.appendChild(creditTitle);
         songInfo.appendChild(infoLine('Charted by', song.chartedBy || '—'));
         songInfo.appendChild(infoLine('Charted', song.chartedOn || '—'));
+
+        if (song.note) {
+          var noteBox = document.createElement('div');
+          noteBox.className = 'bio-note';
+          var noteLabel = document.createElement('span');
+          noteLabel.className = 'bio-note-label';
+          noteLabel.textContent = 'Creator note';
+          var noteText = document.createElement('p');
+          noteText.className = 'bio-note-text';
+          noteText.textContent = '“' + song.note + '”';
+          noteBox.appendChild(noteLabel);
+          noteBox.appendChild(noteText);
+          songInfo.appendChild(noteBox);
+        }
 
         var starTitle = document.createElement('h4');
         starTitle.className = 'set-title';
