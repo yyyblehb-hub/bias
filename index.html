@@ -955,6 +955,8 @@
     color: #f2f2f2;
   }
 
+  #god-block[hidden] { display: none; }
+
   /* A chart still to be written: words, not stars. */
   .star-read.soon {
     font-family: "Cinzel", "Times New Roman", serif;
@@ -3059,6 +3061,14 @@
             <span class="set-value" id="grain-state">off</span>
           </button>
         </section>
+        <!-- The owner only: the health bar stops falling. -->
+        <section class="set-block" id="god-block" hidden>
+          <h3 class="set-title">Owner</h3>
+          <button type="button" class="set-row" id="god-toggle" aria-pressed="false">
+            <span class="set-label">Invincibility</span>
+            <span class="set-value" id="god-state">off</span>
+          </button>
+        </section>
       </div>
     </div>
   </div>
@@ -3479,7 +3489,7 @@
       }
 
       // A copy of an older build reloads once, so nobody plays an old game.
-      var BUILD = 'r106';
+      var BUILD = 'r107';
 
       function checkBuild() {
         try {
@@ -4524,7 +4534,8 @@
         run.accSum += j.acc;
         run.counts[j.name] += 1;
         var health = j.health < 0 ? j.health * run.tune.penaltyScale : j.health * run.tune.healScale;
-        run.health = Math.max(0, Math.min(100, run.health + health));
+        // The owner never dies: his bar stays full.
+        run.health = godActive() ? 100 : Math.max(0, Math.min(100, run.health + health));
         if (j.name === 'miss') {
           run.combo = 0;
         } else {
@@ -5432,7 +5443,7 @@
         run.judged += 1;
         run.counts.miss += 1;
         run.combo = 0;
-        run.health = Math.max(0, run.health - 10 * run.tune.penaltyScale);
+        if (!godActive()) run.health = Math.max(0, run.health - 10 * run.tune.penaltyScale);
         refreshHud();
         popJudge('miss');
         if (run.health <= 0) endGame(false);
@@ -5928,10 +5939,43 @@
         applyGrain();
       });
 
+      // ------------------------------------------------ owner invincibility
+      // The chart's maker plays with the health bar switched off. The row in
+      // settings shows for the name Sernik and for nobody else.
+      var KEY_GOD = 'bias.god';
+      var godOn = read(KEY_GOD, false) === true;
+      var godBlock = document.getElementById('god-block');
+      var godToggle = document.getElementById('god-toggle');
+      var godState = document.getElementById('god-state');
+
+      function godActive() {
+        return godOn && isOwner(user);
+      }
+
+      function paintGod() {
+        var owner = isOwner(user);
+        if (!owner) godOn = false;
+        if (godBlock) godBlock.hidden = !owner;
+        if (godToggle) godToggle.setAttribute('aria-pressed', godOn ? 'true' : 'false');
+        if (godState) godState.textContent = godOn ? 'on' : 'off';
+      }
+
+      if (godToggle) {
+        godToggle.addEventListener('click', function () {
+          if (!isOwner(user)) return;
+          godOn = !godOn;
+          write(KEY_GOD, godOn);
+          paintGod();
+        });
+      }
+
+      paintGod();
+
       document.getElementById('btn-settings').addEventListener('click', function () {
         listening = -1;
         renderBinds();
         applyBg();
+        paintGod();
         openOverlay(setOverlay);
       });
 
