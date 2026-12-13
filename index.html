@@ -1686,11 +1686,15 @@
     content: "";
     position: absolute;
     inset: calc(12 * var(--u));
-    transform: rotate(45deg);
+    /* No two notes sit at the same angle or the same size: a hand set them. */
+    transform: rotate(calc(45deg + var(--tilt, 0deg))) scale(var(--sz, 1));
     background: #050505;
     border: calc(6 * var(--u)) solid var(--pc);
     border-radius: calc(10 * var(--u));
-    box-shadow: 0 0 calc(20 * var(--u)) var(--pc);
+    box-shadow:
+      0 0 calc(20 * var(--u)) var(--pc),
+      calc(2 * var(--u)) 0 rgba(255, 0, 70, 0.45),
+      calc(-2 * var(--u)) 0 rgba(0, 210, 255, 0.4);
   }
 
   .pick-note span {
@@ -1735,6 +1739,51 @@
     to { transform: scale(1.7); opacity: 0.55; }
   }
 
+  /* Grain, dark corners and scanlines: the screen looks like old film, not a
+     clean picture made by a machine. */
+  .pick-grain {
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    opacity: 0.3;
+    mix-blend-mode: overlay;
+    background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='200' height='200'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/></filter><rect width='200' height='200' filter='url(%23n)' opacity='0.6'/></svg>");
+    background-size: 200px 200px;
+    animation: pickGrain 520ms steps(1) infinite;
+    pointer-events: none;
+  }
+
+  @keyframes pickGrain {
+    0% { background-position: 0 0; }
+    20% { background-position: -37px 21px; }
+    40% { background-position: 19px -43px; }
+    60% { background-position: -52px -11px; }
+    80% { background-position: 33px 47px; }
+    100% { background-position: -8px -29px; }
+  }
+
+  .pick-vignette {
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    background: radial-gradient(ellipse at 50% 46%,
+      rgba(0, 0, 0, 0) 40%,
+      rgba(0, 0, 0, 0.5) 76%,
+      rgba(0, 0, 0, 0.88) 100%);
+    pointer-events: none;
+  }
+
+  .pick-scan {
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    background: repeating-linear-gradient(to bottom,
+      rgba(0, 0, 0, 0.3) 0 1px,
+      rgba(0, 0, 0, 0) 1px 3px);
+    opacity: 0.55;
+    pointer-events: none;
+  }
+
   .pick-layer.on { animation: pickShake 640ms ease-in-out infinite alternate; }
 
   @keyframes pickShake {
@@ -1752,9 +1801,21 @@
     font-size: min(17vw, 22vh);
     letter-spacing: 0.14em;
     opacity: 0;
+    text-shadow:
+      calc(3 * var(--u)) 0 rgba(255, 0, 70, 0.45),
+      calc(-3 * var(--u)) 0 rgba(0, 210, 255, 0.4);
   }
 
-  .pick-focus.on { opacity: 1; }
+  .pick-focus.on {
+    opacity: 1;
+    animation: pickFocusWobble 240ms steps(2) infinite;
+  }
+
+  @keyframes pickFocusWobble {
+    0% { transform: translate(-2px, 1px) rotate(-0.6deg); }
+    50% { transform: translate(2px, -1px) rotate(0.5deg); }
+    100% { transform: translate(-1px, 0) rotate(-0.3deg); }
+  }
 
   /* The flashbang after the pick: black, then either the board or the result. */
   .pick-black {
@@ -3333,6 +3394,9 @@
       <div class="pick-flash" id="pick-flash"></div>
       <div class="pick-rays" id="pick-rays" aria-hidden="true"></div>
       <div class="pick-pulse" id="pick-pulse" aria-hidden="true"></div>
+      <div class="pick-grain" aria-hidden="true"></div>
+      <div class="pick-vignette" aria-hidden="true"></div>
+      <div class="pick-scan" aria-hidden="true"></div>
       <div class="pick-ring" id="pick-ring" aria-hidden="true"></div>
       <div class="pick-focus" id="pick-focus">FOCUS</div>
       <div class="pick-black" id="pick-black"></div>
@@ -3710,7 +3774,7 @@
       }
 
       // A copy of an older build reloads once, so nobody plays an old game.
-      var BUILD = 'r122';
+      var BUILD = 'r123';
 
       function checkBuild() {
         try {
@@ -5177,6 +5241,25 @@
       var PICK_GOTH = ['#2a0a1a', '#4a0a24', '#6b0f2e', '#3a0b4a', '#5c0a5c',
                        '#1a0a2e', '#0f1a2b', '#3d0a0a', '#7a0f3a', '#12001a',
                        '#4b0f4f', '#050505'];
+      // The order of the colours and the black frames are shuffled every run,
+      // so the strobe never falls into a pattern.
+      var pickFlashOrder = [], pickFlashDark = [];
+
+      function pickFlashPlan() {
+        pickFlashOrder = [];
+        pickFlashDark = [];
+        var i;
+        for (i = 0; i < PICK_FLASHES; i++) {
+          pickFlashOrder.push(i);
+          pickFlashDark.push(Math.random() < 0.22);
+        }
+        for (i = pickFlashOrder.length - 1; i > 0; i--) {
+          var j = Math.floor(Math.random() * (i + 1));
+          var tmp = pickFlashOrder[i];
+          pickFlashOrder[i] = pickFlashOrder[j];
+          pickFlashOrder[j] = tmp;
+        }
+      }
       var SVGNS = 'http://www.w3.org/2000/svg';
       var pickLayer = null, pickFlashEl = null, pickFocusEl = null;
       var pickRingEl = null, pickBlackEl = null;
@@ -5199,17 +5282,34 @@
         return { from: from, to: to, choose: choose };
       }
 
+      // Each note gets its own angle, size and small offset, so the ring never
+      // looks drawn with a ruler.
+      var pickJit = [];
+
+      function pickJitter() {
+        pickJit = [];
+        for (var i = 0; i < 4; i++) {
+          pickJit.push({
+            tilt: (Math.random() * 16 - 8).toFixed(1) + 'deg',
+            size: (0.88 + Math.random() * 0.24).toFixed(2),
+            dx: (Math.random() * 2 - 1) * 1.8,
+            dy: (Math.random() * 2 - 1) * 1.8
+          });
+        }
+      }
+
       // Where a note sits on the circle: lane 0 at the top, then clockwise.
       function pickSpot(i, sec) {
         var size = Math.min(pickField.w, pickField.h);
+        var jit = pickJit[i] || { dx: 0, dy: 0 };
         // The ring turns as one, and each note sits on its own little orbit, so
         // the four stay apart while they move.
         var r = size * (0.24 + i * 0.014);
         var a = -Math.PI / 2 + i * (Math.PI / 2) + sec * 0.45;
         var bob = Math.sin(sec * 1.7 + i * 1.3) * size * 0.018;
         return {
-          x: 50 + (Math.cos(a) * r / pickField.w) * 100,
-          y: 46 + (Math.sin(a) * r / pickField.h) * 100 + (bob / pickField.h) * 100
+          x: 50 + (Math.cos(a) * r / pickField.w) * 100 + jit.dx,
+          y: 46 + (Math.sin(a) * r / pickField.h) * 100 + (bob / pickField.h) * 100 + jit.dy
         };
       }
 
@@ -5276,6 +5376,12 @@
         if (pickFlashEl) pickFlashEl.style.background = '#050505';
         pickField.w = (pickLayer && pickLayer.clientWidth) || 1280;
         pickField.h = (pickLayer && pickLayer.clientHeight) || 720;
+        pickJitter();
+        pickFlashPlan();
+        pickNoteEls.forEach(function (n, i) {
+          n.style.setProperty('--tilt', pickJit[i].tilt);
+          n.style.setProperty('--sz', pickJit[i].size);
+        });
 
         // The four notes stand on their lanes first, then float up.
         pickNoteEls.forEach(function (n, i) {
@@ -5325,16 +5431,18 @@
 
         // The whole screen flashes through ninety colours, one after another.
         var span = Math.max(1, (pickWin.to - pickWin.from - PICK_FLOAT_MS) / PICK_FLASHES);
-        var step = Math.floor((t - PICK_FLOAT_MS) / span);
+        // The steps are not all the same length: the strobe stumbles.
+        var raw = (t - PICK_FLOAT_MS) / span;
+        var step = Math.floor(raw + 0.4 * Math.sin(raw * 2.3));
         if (step < 0) step = 0;
         if (step > PICK_FLASHES - 1) step = PICK_FLASHES - 1;
         if (step !== pickFlashStep) {
           pickFlashStep = step;
           if (pickFlashEl) {
-            // Every fifth flash is black, so the colours hit the eyes harder.
-            pickFlashEl.style.background = step % 5 === 4
+            // Some flashes are black, so the colours hit the eyes harder.
+            pickFlashEl.style.background = pickFlashDark[step]
               ? '#050505'
-              : PICK_GOTH[step % PICK_GOTH.length];
+              : PICK_GOTH[pickFlashOrder[step] % PICK_GOTH.length];
           }
         }
 
