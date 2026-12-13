@@ -3675,7 +3675,7 @@
       }
 
       // A copy of an older build reloads once, so nobody plays an old game.
-      var BUILD = 'r119';
+      var BUILD = 'r120';
 
       function checkBuild() {
         try {
@@ -4799,10 +4799,21 @@
       // off the high-resolution timer.
       function clockMs() {
         var media = run && run.media;
-        // A clip that stalls keeps its last position, so a short pause never
-        // throws the run forward. Once the clip is over the timer takes back.
-        if (media && !media.ended && media.currentTime > 0) return media.currentTime * 1000;
-        return performance.now() - run.started;
+        var now;
+        if (media && media.currentTime > 0) {
+          now = media.currentTime * 1000;
+          // The song is the clock. When the clip runs out, the clock walks on
+          // from its last point, so the run always ends.
+          if (media.ended) {
+            if (!run.endedWall) run.endedWall = performance.now();
+            now += performance.now() - run.endedWall;
+          }
+        } else {
+          now = performance.now() - run.started;
+        }
+        // A stalled clip must not pull the run backwards.
+        if (!(run.maxNow > now)) run.maxNow = now;
+        return run.maxNow;
       }
 
       // ------------------------------------------------------ the mouse solo
