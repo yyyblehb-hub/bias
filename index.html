@@ -128,6 +128,18 @@
     -webkit-tap-highlight-color: transparent;
   }
 
+  /* Bottom right of the menu: the layout this screen is using. */
+  .device-tag {
+    position: absolute;
+    right: 26px;
+    bottom: 24px;
+    pointer-events: none;
+    font-size: clamp(10px, 0.78vw, 12px);
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: #7a7a7a;
+  }
+
   .panel button.primary {
     background: #3a3a3a;
     border-color: rgba(255, 255, 255, 0.1);
@@ -2475,6 +2487,7 @@
     }
 
     .credits-btn { left: 16px; bottom: 14px; padding: 12px 4px; font-size: 11px; }
+    .device-tag { right: 16px; bottom: 18px; font-size: 11px; }
 
     /* --- the boards: one column, full screen ------------------------ */
     .ach-shell {
@@ -2922,6 +2935,9 @@
         <button type="button" id="btn-achievements">Achievements</button>
       </div>
     </div>
+
+    <!-- Which layout is running: the phone one or the PC one. -->
+    <p class="device-tag" id="device-tag">PC</p>
   </main>
 
   <button type="button" class="start-gate" id="gate" aria-label="Tap to start">
@@ -3482,7 +3498,7 @@
       }
 
       // A copy of an older build reloads once, so nobody plays an old game.
-      var BUILD = 'r97';
+      var BUILD = 'r98';
 
       function checkBuild() {
         try {
@@ -4407,6 +4423,18 @@
         } catch (e) { return false; }
       })();
 
+      // The menu says which layout it is: phone or PC.
+      (function labelDevice() {
+        var tag = document.getElementById('device-tag');
+        function setLabel() {
+          var touch = false;
+          try { touch = window.matchMedia('(pointer: coarse)').matches || window.innerWidth <= 900; } catch (e) {}
+          if (tag) tag.textContent = touch ? 'phone' : 'pc';
+        }
+        setLabel();
+        window.addEventListener('resize', setLabel);
+      })();
+
       // The black sheet that carries the song select into the chart.
       function fadeUp() {
         // Two frames so the covered screen is painted before it lifts.
@@ -4489,7 +4517,10 @@
         // holds can be alive at the same time, so every one keeps its own
         // bar instead of replacing the bar before it.
         if (note.hold && j.name !== 'miss') {
-          run.holds.push({ lane: note.lane, end: note.t + note.hold, tailEl: note.tailEl });
+          // Two thumbs is all a phone has. From the third hold on, the bar
+          // keeps itself, so a chart cannot ask for a hand nobody has.
+          var selfHold = isTouch && run.holds.length >= 2;
+          run.holds.push({ lane: note.lane, end: note.t + note.hold, tailEl: note.tailEl, auto: selfHold });
         } else if (note.tailEl) {
           note.tailEl.remove();
           note.tailEl = null;
@@ -5358,6 +5389,8 @@
           if (run.holds[i].lane === lane) { at = i; break; }
         }
         if (at < 0) return;
+        // A hold that keeps itself cannot be dropped by a lifted finger.
+        if (run.holds[at].auto) return;
         var dropped = run.holds[at];
         run.holds.splice(at, 1);
         if (dropped.tailEl) dropped.tailEl.remove();
