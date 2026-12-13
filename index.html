@@ -1708,7 +1708,7 @@
     inset: -40%;
     z-index: 1;
     background: repeating-conic-gradient(from 0deg,
-      rgba(255, 255, 255, 0.26) 0deg 5deg,
+      rgba(24, 0, 34, 0.55) 0deg 5deg,
       rgba(0, 0, 0, 0) 5deg 17deg);
     mix-blend-mode: overlay;
     animation: pickRays 2.2s linear infinite;
@@ -1722,9 +1722,9 @@
     inset: 0;
     z-index: 1;
     background: radial-gradient(circle at 50% 46%,
-      rgba(255, 255, 255, 0.6) 0%,
-      rgba(255, 255, 255, 0.12) 38%,
-      rgba(255, 255, 255, 0) 62%);
+      rgba(196, 168, 255, 0.55) 0%,
+      rgba(120, 60, 160, 0.16) 38%,
+      rgba(0, 0, 0, 0) 62%);
     mix-blend-mode: screen;
     animation: pickPulse 620ms ease-in-out infinite alternate;
     pointer-events: none;
@@ -3710,7 +3710,7 @@
       }
 
       // A copy of an older build reloads once, so nobody plays an old game.
-      var BUILD = 'r121';
+      var BUILD = 'r122';
 
       function checkBuild() {
         try {
@@ -5173,6 +5173,10 @@
       var PICK_FOCUS_MS = 1500;     // FOCUS starts blinking
       var PICK_LIGHT_MS = 3800;     // notes take their colours
       var PICK_FLASHES = 90;
+      // Goth colours: wine, blood, violet, midnight. No bright rainbow.
+      var PICK_GOTH = ['#2a0a1a', '#4a0a24', '#6b0f2e', '#3a0b4a', '#5c0a5c',
+                       '#1a0a2e', '#0f1a2b', '#3d0a0a', '#7a0f3a', '#12001a',
+                       '#4b0f4f', '#050505'];
       var SVGNS = 'http://www.w3.org/2000/svg';
       var pickLayer = null, pickFlashEl = null, pickFocusEl = null;
       var pickRingEl = null, pickBlackEl = null;
@@ -5330,7 +5334,7 @@
             // Every fifth flash is black, so the colours hit the eyes harder.
             pickFlashEl.style.background = step % 5 === 4
               ? '#050505'
-              : 'hsl(' + (step * 4) + ', 92%, 46%)';
+              : PICK_GOTH[step % PICK_GOTH.length];
           }
         }
 
