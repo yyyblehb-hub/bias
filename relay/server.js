@@ -35,7 +35,7 @@ const BLOCKED = new Set(['me', 'bot', 'tester', 'player', 'buffy', 'buffytest', 
 // Names deleted from the board on purpose: a copy of the board kept in some
 // browser must not put them back, so they are refused and dropped on load.
 // Compared as written, so the real "radmehr" is not touched by "Radmehr".
-const RETIRED = new Set(['Radmehr', 'zed']);
+const RETIRED = new Set(['Radmehr', 'zed', 'MobileTest']);
 
 function isRetired(name) {
   return RETIRED.has(String(name || ''));

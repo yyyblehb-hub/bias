@@ -2,7 +2,11 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#000000">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
 <link rel="icon" type="image/svg+xml" href="assets/favicon-black.svg">
 <title>Rhythm</title>
 <style>
@@ -130,22 +134,14 @@
     box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
   }
 
-  /* ---------------------------------------------------------------
-     PC only. Phones and tablets get a black screen: the game assumes
-     a keyboard, and leaderboards can't be shared across both inputs.
-     --------------------------------------------------------------- */
+  /* Phones and tablets play the same game now, so this old "PC only"
+     cover never shows. It stays in the page, switched off. */
   .mobile-block {
     display: none;
     position: fixed;
     inset: 0;
     z-index: 10;
     background: #000;
-  }
-
-  @media (max-width: 900px), (pointer: coarse) {
-    body { background: #000; }
-    .scrim, .menu, .start-gate { display: none; }
-    .mobile-block { display: block; }
   }
 
   /* The boot gate: black screen, one click to go fullscreen + unlock audio. */
@@ -2405,9 +2401,296 @@
 
   .credits-close { align-self: flex-start; }
 
-  /* Overlays and the HUD belong to the PC screen only. */
+  /* -------------------------------------------------------- touch screens
+     The same game on a phone or a tablet. The four lanes take the whole
+     width, the keys drop to thumb height, and every board becomes one
+     column that scrolls. The PC screen keeps its own layout. */
   @media (max-width: 900px), (pointer: coarse) {
-    .overlay, .overlay.open, .game, .game.on, .credits-btn { display: none; }
+    * { -webkit-tap-highlight-color: transparent; }
+
+    html, body {
+      overscroll-behavior: none;
+      -webkit-text-size-adjust: 100%;
+    }
+
+    body { touch-action: manipulation; }
+
+    /* --- menu ------------------------------------------------------- */
+    .frame-wrap { width: min(336px, 76vw); }
+    .title {
+      font-size: clamp(30px, 8.5vw, 46px);
+      text-shadow: 2px 2px 0 rgba(0, 0, 0, 0.85);
+    }
+    .panel button { font-size: 18px; padding: 16px 10px; }
+    .start-gate span { font-size: 11px; }
+    .credits-btn { left: 16px; bottom: 14px; font-size: 10px; }
+
+    /* --- the boards: one column, full screen ------------------------ */
+    .ach-shell {
+      width: 100%;
+      height: 100%;
+      height: 100dvh;
+      max-height: 100dvh;
+      margin: 0;
+      padding: calc(12px + env(safe-area-inset-top)) 12px calc(14px + env(safe-area-inset-bottom));
+      border: 0;
+      border-radius: 0;
+    }
+
+    .ach-header {
+      grid-template-columns: minmax(0, 1fr) auto;
+      column-gap: 10px;
+      align-items: center;
+    }
+    .ach-header h2 { font-size: 18px; }
+    .ach-header .close-btn { grid-column: 2; grid-row: 1 / span 2; margin-top: 0; }
+    .ach-count { font-size: 11px; }
+    .close-btn { width: 62px; height: 34px; font-size: 11px; }
+
+    .card { width: min(360px, 88vw); max-height: 86vh; padding: 18px; }
+    .card h2 { font-size: 20px; }
+    .credits-screen { padding: 28px 18px; }
+
+    /* --- achievements ---------------------------------------------- */
+    .ach-body {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      min-height: 0;
+    }
+    .ach-left { flex: 1 1 auto; min-height: 30%; }
+    .ach-grid {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 8px;
+      padding-right: 0;
+    }
+    .ach-card { height: 64px; padding: 10px; }
+    .ach-detail {
+      flex: 0 0 auto;
+      max-height: 34vh;
+      padding: 14px;
+    }
+    .ach-detail .badge { width: 64px; height: 64px; margin-bottom: 10px; font-size: 26px; }
+    .ach-detail h3 { font-size: 16px; }
+
+    /* --- settings -------------------------------------------------- */
+    .set-body { padding-right: 0; }
+    .set-rows { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+    .set-row { height: 56px; padding: 0 14px; font-size: 13px; }
+    .set-row.key-row { min-height: 56px; padding: 10px 8px; }
+    .set-row.set-slider { height: 56px; }
+
+    /* --- leaderboard ----------------------------------------------- */
+    .lb-rows { gap: 8px; padding-right: 0; }
+    .lb-row { height: 56px; padding: 0 14px; font-size: 13px; }
+    .lb-rows .empty { min-height: 180px; }
+
+    /* --- song select: list on top, details under it ----------------- */
+    .song-tabs { gap: 6px; }
+    .song-tab { height: 36px; font-size: 11px; }
+    .song-body {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      min-height: 0;
+    }
+    .song-list { order: 1; flex: 1 1 auto; min-height: 34%; padding: 8px; gap: 8px; }
+    .song-info { order: 2; flex: 0 0 auto; max-height: 28vh; padding: 12px; }
+    .song-board { order: 3; flex: 0 0 auto; max-height: 22vh; }
+    /* Nothing picked yet: the list keeps the whole screen. */
+    .song-body:not(.sel) .song-info,
+    .song-body:not(.sel) .song-board { display: none; }
+    .song-row { height: 60px; padding-right: 10px; }
+    .song-row.in-pack { margin-left: 14px; width: calc(100% - 14px); }
+    .song-row-name { font-size: 14px; }
+    .pack-row { height: 60px; padding: 0 12px; gap: 12px; }
+    .pack-icon { height: 48px; width: 48px; }
+    .song-info h3 { font-size: 16px; }
+
+    /* --- duel ------------------------------------------------------ */
+    .duel-body {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      min-height: 0;
+    }
+    .duel-pane { flex: 0 0 auto; padding: 12px; }
+    .duel-pane:last-child { flex: 1 1 auto; min-height: 0; }
+    .duel-code { font-size: 24px; }
+    .duel-btn, .duel-join input, .duel-join button { height: 44px; }
+
+    .ach-toasts { left: 12px; right: 12px; bottom: 12px; }
+    .ach-toast { max-width: none; min-width: 0; }
+
+    /* --- the playfield --------------------------------------------- */
+    .game {
+      --lane: min(calc(100vw / 4), calc(27.5vh), 160px);
+      --band: calc(var(--lane) * 4);
+      --u: calc(var(--lane) / 113);
+      --v: calc(100vh / 932);
+      --hit: 78%;
+    }
+
+    .game-video { filter: brightness(0.5) contrast(1.02); }
+
+    /* The top lines are laid out in pixels on a phone: the screen is short,
+       so the timer, the accuracy and the four tallies each own a row. */
+    .game-back {
+      top: 6px;
+      left: 6px;
+      padding: 3px 8px;
+      border-width: 1px;
+      border-radius: 6px;
+      font-size: 10px;
+    }
+
+    .game-time { top: 6px; font-size: 20px; }
+    .game-acc { top: 30px; font-size: 13px; }
+
+    .game-score { top: 8px; right: 10px; font-size: 13px; }
+    .game-score b { margin-left: 5px; font-size: 14px; }
+
+    /* A slim bar on the far edge, clear of the notes in lane one. */
+    .game-health {
+      left: 2px;
+      top: 54px;
+      bottom: 24%;
+      width: 5px;
+      height: auto;
+    }
+
+    .game-health-pct {
+      left: auto;
+      right: 10px;
+      top: 30px;
+      transform: none;
+      font-size: 12px;
+    }
+
+    .game-judges {
+      top: 56px;
+      right: 10px;
+      gap: 2px;
+      font-size: 13px;
+      opacity: 0.92;
+    }
+
+    .game-lanes { top: 54px; height: calc(var(--hit) - 54px); }
+
+    .game-count { font-size: calc(110 * var(--u)); }
+    .judge-pop { font-size: calc(38 * var(--u)); }
+
+    /* The four touch keys: wide, low, and under a thumb. They sit just
+       under the key row so no note or key hides behind them. */
+    .touch-pads {
+      position: absolute;
+      left: 0;
+      right: 0;
+      top: calc(var(--hit) + 30 * var(--u));
+      bottom: 0;
+      z-index: 2;
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 6px;
+      padding: 6px 6px calc(8px + env(safe-area-inset-bottom));
+      touch-action: none;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    .touch-pad {
+      display: grid;
+      place-items: center;
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      border-radius: 10px;
+      color: rgba(255, 255, 255, 0.5);
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      transition: background 60ms linear, color 60ms linear, border-color 60ms linear;
+    }
+
+    .touch-pad.on {
+      background: rgba(242, 242, 242, 0.92);
+      border-color: #f2f2f2;
+      color: #050505;
+    }
+
+    .game.theme-verity .touch-pad.on {
+      background: #ffd60a;
+      border-color: #ffd60a;
+      color: #050505;
+    }
+
+    /* The mouse solo has its own two buttons, so the four go away. */
+    .game.mouse-mode .touch-pads { display: none; }
+    .game.mouse-mode .mouse-solo { pointer-events: auto; }
+
+    .mouse-btn { font-size: 24px; }
+
+    /* --- results --------------------------------------------------- */
+    /* The card is tight on a phone, and a short screen can still scroll it. */
+    .game-result {
+      padding: 10px 0;
+      overflow-y: auto;
+      overscroll-behavior: contain;
+    }
+    .result-card {
+      width: min(94vw, 400px);
+      padding: 16px 14px 18px;
+      border-width: 1px;
+      border-radius: 14px;
+    }
+    .result-title { font-size: 24px; }
+    .result-sub { margin-top: 4px; font-size: 12px; }
+    .result-score { margin-top: 10px; font-size: 30px; }
+    .result-acc-label { margin-top: 6px; font-size: 11px; }
+    .result-acc-value { margin-top: 0; font-size: 22px; }
+    .result-tiers { margin-top: 10px; gap: 6px; }
+    .result-tier {
+      flex: 0 0 calc((100% - 6px) / 2);
+      padding: 6px 3px;
+      border-width: 1px;
+      font-size: 11px;
+    }
+    .result-tier b { margin-top: 2px; font-size: 15px; }
+    .result-combo { margin-top: 8px; font-size: 11px; }
+    .result-combo b { font-size: 15px; }
+    .result-actions { margin-top: 12px; gap: 10px; }
+    .result-btn { padding: 12px 22px; border-radius: 9px; font-size: 14px; }
+    .result-duel { margin-top: 8px; font-size: 12px; }
+  }
+
+  /* An upright phone: the art fills the screen instead of sitting between
+     two black bars, and the lanes float over it as they do on the PC. */
+  @media (orientation: portrait) and (max-width: 900px) {
+    .game-video { object-fit: cover; }
+  }
+
+  /* A phone held sideways has little height, so the top lines come down
+     and the fall area keeps the room it needs. */
+  @media (max-width: 900px) and (max-height: 520px) {
+    /* Sideways the lanes can be wider, and the keys sit a touch higher so
+       the pads keep the height a thumb needs. */
+    .game {
+      --lane: min(calc(100vw / 4), calc(34vh), 170px);
+      --hit: 74%;
+    }
+    .touch-pads { top: calc(var(--hit) + 18 * var(--u)); }
+    .game-time { font-size: 17px; }
+    .game-acc { top: 26px; font-size: 12px; }
+    .game-score { top: 6px; font-size: 12px; }
+    .game-score b { font-size: 13px; }
+    .game-health { top: 48px; }
+    .game-health-pct { top: 26px; font-size: 11px; }
+    .game-judges { top: 50px; gap: 1px; font-size: 11px; }
+    .game-lanes { top: 48px; height: calc(var(--hit) - 48px); }
+    .judge-pop { font-size: 30px; }
+    .game-count { font-size: 90px; }
+    .song-info { max-height: 40vh; }
+    .ach-detail { max-height: 44vh; }
   }
 </style>
 </head>
@@ -2585,6 +2868,7 @@
         <div class="lane" data-lane="3"></div>
       </div>
       <div class="game-keys" id="game-keys"></div>
+      <div class="touch-pads" id="touch-pads" aria-hidden="true"></div>
     </div>
     <div class="mouse-solo" id="mouse-solo">
       <div class="mouse-title">mouse solo</div>
@@ -2635,6 +2919,31 @@
           src.start(0);
           window.AUDIO = audio;
         } catch (e) { /* audio is optional, never block the menu */ }
+      }
+
+      // iOS only lets an audio element play later if it was started inside a
+      // tap once. A silent tenth of a second in the gate does that for the
+      // chart music and the countdown, so a phone can start a song.
+      var SILENT_WAV = 'data:audio/wav;base64,UklGRmQGAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YUAGAACAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICA';
+
+      function primeMedia() {
+        try {
+          var c = document.getElementById('chart-audio');
+          if (c && !c.currentSrc) {
+            c.src = SILENT_WAV;
+            c.volume = 0;
+            var p = c.play();
+            var stop = function () {
+              try { c.pause(); c.volume = 1; } catch (e) {}
+            };
+            if (p && typeof p.then === 'function') p.then(stop).catch(function () { c.volume = 1; });
+          }
+        } catch (e) { /* a silent chart is still a playable chart */ }
+        // The countdown lives in the game's own script, so it primes itself
+        // through this hook when the gate is tapped.
+        if (window.BIAS_PRIME_COUNT) {
+          try { window.BIAS_PRIME_COUNT(); } catch (e) { /* ignore */ }
+        }
       }
 
       // Must run inside the click handler; browsers refuse otherwise. It can
@@ -2689,6 +2998,7 @@
         // The update note waits for the menu to settle, then shows once per
         // build. A player who closed it is not shown it again.
         unlockAudio();
+        primeMedia();
         goFullscreen();
         gate.classList.add('gone');
         setTimeout(function () { gate.style.display = 'none'; }, 320);
@@ -2928,7 +3238,7 @@
       }
 
       // A copy of an older build reloads once, so nobody plays an old game.
-      var BUILD = 'r90';
+      var BUILD = 'r91';
 
       function checkBuild() {
         try {
@@ -3624,6 +3934,19 @@
       var countAudio = new Audio('assets/countdown.mp3');
       countAudio.preload = 'auto';
 
+      // A phone plays the count only if its sound was started inside a tap
+      // once, so the gate calls this while the finger is still down.
+      window.BIAS_PRIME_COUNT = function () {
+        try {
+          countAudio.volume = 0;
+          var p = countAudio.play();
+          var stop = function () {
+            try { countAudio.pause(); countAudio.currentTime = 0; countAudio.volume = 1; } catch (e) {}
+          };
+          if (p && typeof p.then === 'function') p.then(stop).catch(function () { countAudio.volume = 1; });
+        } catch (e) { /* ignore */ }
+      };
+
       function rollMs() {
         return isFinite(countAudio.duration) && countAudio.duration > 1
           ? countAudio.duration * 1000
@@ -3710,6 +4033,7 @@
       var judgePop = document.getElementById('judge-pop');
       var judgeCounters = {};
       var keyEls = [];
+      var padEls = [];
       var lastSync = 0;
       JUDGE_NAMES.forEach(function (name) {
         judgeCounters[name] = document.getElementById('j-' + name);
@@ -3873,6 +4197,23 @@
         e.preventDefault();
         soloClick(e.button);
       });
+
+      // A phone has no right button, so the left half of the field plays the
+      // left lane and the right half plays the right one.
+      if (mouseSoloEl) {
+        mouseSoloEl.addEventListener('pointerdown', function (e) {
+          if (!run || run.finished || !soloOn) return;
+          e.preventDefault();
+          var box = gameLanes.getBoundingClientRect();
+          if (e.clientX < box.left + box.width / 2) {
+            soloFlash(mouseLeftEl);
+            pressLane(0);
+          } else {
+            soloFlash(mouseRightEl);
+            pressLane(3);
+          }
+        });
+      }
 
       function pressLane(lane) {
         if (!run || run.finished) return;
@@ -4217,6 +4558,51 @@
         }
       }
 
+      // The touch keys: four wide pads under the key row, one per lane. They
+      // answer pointer events, so two thumbs and a slide both work.
+      function buildPads() {
+        var host = document.getElementById('touch-pads');
+        if (!host) return;
+        host.textContent = '';
+        padEls = [];
+        for (var i = 0; i < 4; i++) {
+          var pad = document.createElement('div');
+          pad.className = 'touch-pad';
+          pad.setAttribute('data-lane', String(i));
+          var label = document.createElement('span');
+          label.textContent = keyLabel(binds[i]);
+          pad.appendChild(label);
+          host.appendChild(pad);
+          padEls.push(pad);
+        }
+      }
+
+      (function wirePads() {
+        var host = document.getElementById('touch-pads');
+        if (!host || !host.addEventListener) return;
+        // Each finger keeps its own lane, so a lift only ends its own hold.
+        var owner = {};
+        host.addEventListener('pointerdown', function (e) {
+          var pad = e.target && e.target.closest ? e.target.closest('.touch-pad') : null;
+          if (!pad || !run || run.finished) return;
+          e.preventDefault();
+          var lane = Number(pad.getAttribute('data-lane'));
+          if (!(lane >= 0 && lane < 4)) return;
+          owner[e.pointerId] = lane;
+          try { host.setPointerCapture(e.pointerId); } catch (err) {}
+          laneDown(lane);
+        });
+        function drop(e) {
+          var lane = owner[e.pointerId];
+          if (lane === undefined) return;
+          delete owner[e.pointerId];
+          laneUp(lane);
+        }
+        host.addEventListener('pointerup', drop);
+        host.addEventListener('pointercancel', drop);
+        host.addEventListener('lostpointercapture', drop);
+      })();
+
       // Light the letter under a lane while its key is held down.
       function setKeyHeld(lane, on) {
         var el = keyEls[lane];
@@ -4293,6 +4679,7 @@
         judgePop.className = 'judge-pop';
         judgePop.textContent = '';
         buildKeyHints();
+        buildPads();
         soloReset();
         soloWin = soloWindowFor(song);
         soloSong = !!soloWin;
@@ -4526,9 +4913,32 @@
         var lane = laneFor(e);
         if (lane === -1) return;
         e.preventDefault();
-        setKeyHeld(lane, true);
-        pressLane(lane);
+        laneDown(lane);
       });
+
+      // One lane takes a press from either hand: the key under it or a thumb
+      // on its touch pad. Both go through these two, so they never drift.
+      function laneDown(lane) {
+        setKeyHeld(lane, true);
+        if (padEls[lane]) padEls[lane].classList.add('on');
+        // The evil key: left keys hop up a row, right keys hop down one.
+        if (evilOn) { evilStep(lane < 2 ? -1 : 1); return; }
+        if (soloOn) return;
+        pressLane(lane);
+      }
+
+      function laneUp(lane) {
+        setKeyHeld(lane, false);
+        if (padEls[lane]) padEls[lane].classList.remove('on');
+        if (!run || evilOn) return;
+        var nowKey = clockMs();
+        for (var k = 0; k < run.holds.length; k++) {
+          if (run.holds[k].lane === lane && nowKey < run.holds[k].end - 90) {
+            breakHold(lane);
+            break;
+          }
+        }
+      }
 
       // Dropping a hold before its tail lands breaks the combo.
       function breakHold(lane) {
@@ -4554,19 +4964,12 @@
         var lane = laneFor(e);
         if (lane === -1) return;
         if (evilOn) return;
-        setKeyHeld(lane, false);
-        if (!run) return;
-        var nowKey = clockMs();
-        for (var k = 0; k < run.holds.length; k++) {
-          if (run.holds[k].lane === lane && nowKey < run.holds[k].end - 90) {
-            breakHold(lane);
-            break;
-          }
-        }
+        laneUp(lane);
       });
 
       window.addEventListener('blur', function () {
         keyEls.forEach(function (el) { el.classList.remove('pressed'); });
+        padEls.forEach(function (el) { el.classList.remove('on'); });
         if (!run || !run.holds.length) return;
         // Every held lane drops its bar when the window loses focus.
         var held = run.holds.map(function (h) { return h.lane; });
