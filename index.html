@@ -1623,10 +1623,10 @@
   .game.evil-mode .game-health,
   .game.evil-mode .game-health-pct { opacity: 0; }
 
-  /* The pick: the last stretch of a song. The board goes dark and a quiet
-     field takes over, copied from the reference clip: thin white lines, a faint
-     word, a white zigzag with a pointer at its end, and glowing key icons. The
-     four keys at the bottom answer, and the blue one always glows first. */
+  /* The pick: the last stretch of a song. Everything fades away but the four
+     notes. They float up into a circle, the whole screen flashes colour, the
+     word FOCUS blinks three times, the notes take their colours and spin, and
+     then the player picks one. The blue note is the right one. */
   .pick-layer {
     position: absolute;
     inset: 0;
@@ -1652,155 +1652,118 @@
     pointer-events: none;
   }
 
-  .pick-field {
+  /* The whole screen, edge to edge. Its colour is set once per flash. */
+  .pick-flash {
     position: absolute;
     inset: 0;
-    background: radial-gradient(125% 95% at 50% 58%, #142a35 0%, #0a161d 42%, #02060a 100%);
+    z-index: 0;
+    background: #050505;
   }
 
-  .pick-word {
+  .pick-ring {
     position: absolute;
-    left: 0;
-    right: 0;
-    top: 30%;
-    text-align: center;
-    font-size: min(19vw, 24vh);
-    font-weight: 700;
-    letter-spacing: 0.04em;
-    color: #13272f;
-    opacity: 0.42;
-    user-select: none;
+    inset: 0;
+    z-index: 2;
     pointer-events: none;
   }
 
-  .pick-lines,
-  .pick-wave {
+  /* One note: a key with its letter. It floats, then it spins in the circle. */
+  .pick-note {
     position: absolute;
-    inset: 0;
-    width: 100%;
-    height: 100%;
-    pointer-events: none;
-  }
-
-  .pick-lines line { stroke: #ffffff; stroke-width: 1; }
-
-  /* The zigzag draws itself from the left edge, like the clip. */
-  .pick-wave {
-    clip-path: inset(0 100% 0 0);
-    transition: clip-path 1900ms linear;
-  }
-
-  .pick-layer.on .pick-wave { clip-path: inset(0 0 0 0); }
-
-  .pick-wave polyline {
-    fill: none;
-    stroke: #ffffff;
-    stroke-width: 3;
-    stroke-linejoin: miter;
-    vector-effect: non-scaling-stroke;
-  }
-
-  .pick-cursor {
-    fill: none;
-    stroke: #ffffff;
-    stroke-width: 2;
-    vector-effect: non-scaling-stroke;
-  }
-
-  .pick-bars,
-  .pick-deco { position: absolute; inset: 0; }
-
-  /* A note is a key: ring, shaft and teeth, in the colour of its lane. */
-  .pick-bar,
-  .pick-deco i {
-    position: absolute;
-    width: calc(86 * var(--u));
-    height: calc(48 * var(--u));
-    margin-left: calc(-43 * var(--u));
-    margin-top: calc(-24 * var(--u));
-    opacity: 0;
-    transition: opacity 700ms linear, left 100ms linear, top 130ms linear, filter 240ms linear;
-  }
-
-  .pick-bar svg,
-  .pick-deco i svg { display: block; width: 100%; height: 100%; }
-
-  .pick-bars.on .pick-bar,
-  .pick-deco.on i { opacity: 1; }
-
-  .pick-keys {
-    position: absolute;
-    left: 0;
-    right: 0;
-    top: calc(var(--hit) + 26 * var(--v));
-    display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-  }
-
-  .pick-key {
-    justify-self: center;
-    position: relative;
-    /* Four keys must fit one screen width, so a narrow phone shrinks them. */
-    width: min(calc(118 * var(--u)), 92%);
-    height: calc(66 * var(--u));
+    pointer-events: auto;
     cursor: pointer;
     touch-action: none;
-    opacity: 0.4;
-    filter: drop-shadow(0 0 calc(8 * var(--u)) var(--pc));
-    transition: opacity 180ms linear, filter 180ms linear, transform 180ms linear;
+    width: calc(84 * var(--u));
+    height: calc(47 * var(--u));
+    margin-left: calc(-42 * var(--u));
+    margin-top: calc(-24 * var(--u));
+    opacity: 1;
   }
 
-  .pick-key.c0 { --pc: #ff3b30; }
-  .pick-key.c1 { --pc: #2ee65a; }
-  .pick-key.c2 { --pc: #2f6bff; }
-  .pick-key.c3 { --pc: #ffe94a; }
-
-  .pick-key svg { display: block; width: 100%; height: 100%; }
-
-  .pick-key span {
+  /* A dark plate behind the key, so a yellow key still reads on a yellow flash. */
+  .pick-note::before {
+    content: "";
     position: absolute;
+    inset: calc(-10 * var(--u)) calc(-16 * var(--u));
+    border-radius: calc(30 * var(--u));
+    background: rgba(0, 0, 0, 0.5);
+    z-index: 0;
+  }
+
+  .pick-note svg {
+    position: relative;
+    z-index: 1;
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+
+  .pick-note span {
+    position: absolute;
+    z-index: 2;
     left: 20%;
     top: 50%;
     transform: translate(-50%, -50%);
-    font-size: calc(15 * var(--u));
+    font-size: calc(16 * var(--u));
     font-weight: 700;
     color: #ffffff;
   }
 
-  /* The blue key glows first, so it reads as the answer. */
-  .pick-key.glow {
-    opacity: 1;
-    transform: scale(1.1);
-    filter: drop-shadow(0 0 calc(16 * var(--u)) var(--pc));
-  }
-
-  .pick-key.right { filter: drop-shadow(0 0 calc(18 * var(--u)) #ffffff); }
-  .pick-key.wrong { opacity: 0.2; filter: none; }
-
-  .pick-hint {
+  .pick-focus {
     position: absolute;
-    top: calc(26 * var(--v));
-    left: calc(34 * var(--u));
-    color: #cfe6f2;
-    font-size: clamp(10px, 0.8vw, 13px);
-    letter-spacing: 0.3em;
-    text-transform: uppercase;
-    opacity: 0.8;
-  }
-
-  .pick-say {
-    position: absolute;
-    left: 0;
-    right: 0;
-    top: 61%;
-    text-align: center;
+    inset: 0;
+    z-index: 3;
+    display: grid;
+    place-items: center;
     color: #ffffff;
-    font-size: clamp(14px, 1.6vw, 22px);
-    letter-spacing: 0.24em;
-    text-transform: uppercase;
+    font-size: min(17vw, 22vh);
+    letter-spacing: 0.14em;
+    opacity: 0;
   }
 
-  .pick-say.wrong { color: #ff2d2d; }
+  .pick-focus.on { opacity: 1; }
+
+  /* The flashbang after the pick: black, then either the board or the result. */
+  .pick-black {
+    position: absolute;
+    inset: 0;
+    z-index: 4;
+    background: #000000;
+    opacity: 0;
+    transition: opacity 90ms linear;
+  }
+
+  .pick-black.on { opacity: 1; }
+
+  /* A song with the pick flashes the whole screen, so it asks first. */
+  .flash-warn-card {
+    width: min(92vw, 460px);
+    padding: 26px 26px 22px;
+    background: #0a0a0a;
+    border: 1px solid #2a2a2a;
+    border-radius: 12px;
+    text-align: center;
+  }
+
+  .flash-warn-title {
+    font-size: clamp(15px, 1.9vw, 23px);
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: #f2f2f2;
+  }
+
+  .flash-warn-text {
+    margin: 14px 0 20px;
+    color: #b9c2c7;
+    font-size: clamp(11px, 1vw, 14px);
+    line-height: 1.7;
+  }
+
+  .flash-warn-actions {
+    display: flex;
+    gap: 10px;
+    justify-content: center;
+  }
 
   /* The four rows, drawn as five white lines. */
   .evil-rows {
@@ -2329,7 +2292,7 @@
   .game-result {
     position: absolute;
     inset: 0;
-    z-index: 5;
+    z-index: 9;
     display: none;
     place-items: center;
     background: rgba(14, 2, 8, 0.55);
@@ -3290,6 +3253,18 @@
     </div>
   </div>
 
+  <!-- A song whose pick flashes the whole screen asks before it starts. -->
+  <div class="overlay flash-warning" id="flash-warning">
+    <div class="flash-warn-card">
+      <h2 class="flash-warn-title">Flashing lights</h2>
+      <p class="flash-warn-text">This song flashes colours over the whole screen, many times and fast. That can hurt people with photosensitive epilepsy. Stop at once if you feel unwell or dizzy.</p>
+      <div class="flash-warn-actions">
+        <button type="button" class="news-btn" id="flash-start">Start</button>
+        <button type="button" class="news-btn" data-close>Back</button>
+      </div>
+    </div>
+  </div>
+
   <div class="fade" id="fade" aria-hidden="true"></div>
 
   <section class="game" id="game" aria-hidden="true">
@@ -3322,19 +3297,10 @@
       <div class="evil-key" id="evil-key"><span>DFJK</span></div>
     </div>
     <div class="pick-layer" id="pick-layer">
-      <div class="pick-field" id="pick-field">
-        <svg class="pick-lines" id="pick-lines" viewBox="0 0 1600 900" preserveAspectRatio="none" aria-hidden="true"></svg>
-        <div class="pick-word" id="pick-word">ISOLATION</div>
-        <svg class="pick-wave" id="pick-wave" viewBox="0 0 1600 900" preserveAspectRatio="none" aria-hidden="true">
-          <polyline id="pick-zig" points=""></polyline>
-          <path class="pick-cursor" id="pick-cursor" d=""></path>
-        </svg>
-      </div>
-      <div class="pick-deco" id="pick-deco" aria-hidden="true"></div>
-      <div class="pick-bars" id="pick-bars" aria-hidden="true"></div>
-      <div class="pick-keys" id="pick-keys"></div>
-      <div class="pick-hint">pick the key that glowed first</div>
-      <div class="pick-say" id="pick-say"></div>
+      <div class="pick-flash" id="pick-flash"></div>
+      <div class="pick-ring" id="pick-ring" aria-hidden="true"></div>
+      <div class="pick-focus" id="pick-focus">FOCUS</div>
+      <div class="pick-black" id="pick-black"></div>
     </div>
     <div class="game-health"><i id="game-health-fill"></i></div>
     <div class="game-health-pct" id="game-health-pct">100%</div>
@@ -3709,7 +3675,7 @@
       }
 
       // A copy of an older build reloads once, so nobody plays an old game.
-      var BUILD = 'r118';
+      var BUILD = 'r119';
 
       function checkBuild() {
         try {
@@ -4361,7 +4327,18 @@
       // level starts and the black clears in a blink.
       var curtainBusy = false;
 
+      // A song whose pick flashes the whole screen asks first, once a session.
+      var flashWarnEl = document.getElementById('flash-warning');
+      var flashStartBtn = document.getElementById('flash-start');
+      var flashWarned = false;
+      var flashWarnSong = null;
+
       function enterLevel(song) {
+        if (song && song.guess && !flashWarned && flashWarnEl) {
+          flashWarnSong = song;
+          openOverlay(flashWarnEl);
+          return;
+        }
         var curtain = document.getElementById('curtain');
         if (!curtain) { startGame(song); return; }
         if (curtainBusy) return;
@@ -4379,6 +4356,16 @@
             curtainBusy = false;
           }, 300);
         }, hold);
+      }
+
+      if (flashStartBtn) {
+        flashStartBtn.addEventListener('click', function () {
+          closeOverlay(flashWarnEl);
+          flashWarned = true;
+          var song = flashWarnSong;
+          flashWarnSong = null;
+          if (song) enterLevel(song);
+        });
       }
 
       function renderSongs() {
@@ -5128,28 +5115,27 @@
       }
 
       // ------------------------------------------------------------ the pick
-      // The last stretch of a song. The board goes dark and a quiet field takes
-      // over, copied from the reference clip: thin white lines, a faint word, a
-      // white zigzag with a pointer at its end, and glowing key icons. Four keys
-      // at the bottom answer, and the blue one always glows first.
-      var PICK_COLORS = ['#ff3b30', '#2ee65a', '#2f6bff', '#ffe94a'];
+      // The last stretch of a song, and the hardest one. Everything fades away
+      // but the four notes. They float up into a circle, the whole screen flashes
+      // colour, FOCUS blinks three times, the notes take their colours and spin.
+      // Then the player picks one, and the blue note is the right one.
+      var PICK_LANES = ['#ff3b30', '#ffe94a', '#2f6bff', '#ff4fd8'];
+      var PICK_NEUTRAL = '#d8e6ee';
       var PICK_BLUE = 2;
-      var PICK_GLOW = [2, 0, 1, 3];
-      var PICK_MIX_MS = 5200;
-      var PICK_GLOW_MS = 280;
       var PICK_CHOOSE_MS = 9000;
-      var PICK_TOP = 22;    // where a settled key sits, in percent of the field
-      var PICK_HOME = 46;
-      var PICK_DECO = [
-        [16, 15, '#ff4fd8'], [33, 8, '#2f6bff'], [47, 21, '#a259ff'],
-        [61, 9, '#ff3b30'], [77, 20, '#ffe94a'], [88, 33, '#6df0ff'],
-        [71, 31, '#b6ff2e'], [40, 30, '#2ee65a']
-      ];
+      var PICK_FLOAT_MS = 1500;     // notes reach the circle
+      var PICK_FOCUS_MS = 1500;     // FOCUS starts blinking
+      var PICK_LIGHT_MS = 3800;     // notes take their colours
+      var PICK_FLASHES = 90;
       var SVGNS = 'http://www.w3.org/2000/svg';
-      var pickLayer = null, pickBarsEl = null, pickDecoEl = null, pickSayEl = null;
-      var pickBarEls = [], pickKeyEls = [];
+      var pickLayer = null, pickFlashEl = null, pickFocusEl = null;
+      var pickRingEl = null, pickBlackEl = null;
+      var pickNoteEls = [];
       var pickWin = null, pickOn = false, pickDone = false, pickFail = false;
-      var pickMixNext = 0, pickSettleAt = 0;
+      var pickField = { w: 1280, h: 720 };
+      var pickFlashStep = -1, pickFocusOn = false, pickLit = false;
+      var pickChosen = -1, pickFlashAt = 0, pickResolved = false, pickSolved = false;
+      var pickFlashWall = 0;
 
       // A song names its window: guess: { from, to, choose }. The choose window
       // defaults to the last nine seconds.
@@ -5163,7 +5149,7 @@
         return { from: from, to: to, choose: choose };
       }
 
-      // One key: a ring, a shaft and two teeth, in the colour you pass in.
+      // One note: a key with its letter inside the ring.
       function pickKeyGlyph(color) {
         var svg = document.createElementNS(SVGNS, 'svg');
         svg.setAttribute('viewBox', '0 0 100 56');
@@ -5181,104 +5167,43 @@
         return svg;
       }
 
-      // The white zigzag and the pointer at its end, drawn in the pixels of the
-      // field so a phone gets the same shape instead of a squashed one.
-      function pickWaveShape() {
-        var zigEl = document.getElementById('pick-zig');
-        var cursorEl = document.getElementById('pick-cursor');
-        if (!zigEl) return;
-        var fieldW = (pickLayer && pickLayer.clientWidth) || (gameEl && gameEl.clientWidth) || 1280;
-        var fieldH = (pickLayer && pickLayer.clientHeight) || (gameEl && gameEl.clientHeight) || 720;
-        var svgEl = zigEl.ownerSVGElement || zigEl.parentNode;
-        if (svgEl) svgEl.setAttribute('viewBox', '0 0 ' + fieldW + ' ' + fieldH);
-        var mid = fieldH * 0.52;
-        var stepX = Math.max(40, fieldW * 0.05);
-        var pts = [], x = 0, y = mid, up = true;
-        while (x < fieldW * 0.48) {
-          pts.push([Math.round(x), Math.round(y)]);
-          x += stepX;
-          // The peaks keep the same steepness on a phone and on a PC.
-          y = mid + (up ? -1 : 1) * stepX * (1.7 + Math.random() * 0.7);
-          up = !up;
-        }
-        pts.push([Math.round(x), Math.round(mid)]);
-        zigEl.setAttribute('points', pts.map(function (p) { return p[0] + ',' + p[1]; }).join(' '));
-        if (cursorEl) {
-          var last = pts[pts.length - 1];
-          var r = Math.round(fieldH * 0.026);
-          cursorEl.setAttribute('d', 'M' + last[0] + ',' + last[1] +
-            ' l-' + (r * 2) + ',-' + Math.round(r * 0.5) + ' l' + Math.round(r * 0.45) + ',-' + (r * 1.5) + ' z');
-        }
+      // Where a note sits on the circle: lane 0 at the top, then clockwise.
+      function pickSpot(i, sec) {
+        var size = Math.min(pickField.w, pickField.h);
+        // The ring turns as one, and each note sits on its own little orbit, so
+        // the four stay apart while they move.
+        var r = size * (0.24 + i * 0.014);
+        var a = -Math.PI / 2 + i * (Math.PI / 2) + sec * 0.45;
+        var bob = Math.sin(sec * 1.7 + i * 1.3) * size * 0.018;
+        return {
+          x: 50 + (Math.cos(a) * r / pickField.w) * 100,
+          y: 46 + (Math.sin(a) * r / pickField.h) * 100 + (bob / pickField.h) * 100
+        };
       }
-
-      // A turned phone or a resized window gets a fresh zigzag, not a stretched
-      // one.
-      window.addEventListener('resize', function () { if (pickOn) pickWaveShape(); });
 
       function pickSetup() {
         pickLayer = document.getElementById('pick-layer');
-        pickBarsEl = document.getElementById('pick-bars');
-        pickDecoEl = document.getElementById('pick-deco');
-        pickSayEl = document.getElementById('pick-say');
-        var keys = document.getElementById('pick-keys');
-        var linesEl = document.getElementById('pick-lines');
-        var zigEl = document.getElementById('pick-zig');
-        var cursorEl = document.getElementById('pick-cursor');
-        pickBarEls = []; pickKeyEls = [];
-        if (!pickBarsEl || !keys) return;
-        pickBarsEl.textContent = '';
-        if (pickDecoEl) pickDecoEl.textContent = '';
-        keys.textContent = '';
-
-        // Thin lines across the field, like the clip.
-        if (linesEl) {
-          linesEl.textContent = '';
-          for (var li = 0; li < 26; li++) {
-            var line = document.createElementNS(SVGNS, 'line');
-            line.setAttribute('x1', Math.round(Math.random() * 1600));
-            line.setAttribute('y1', Math.round((Math.random() * 1.2 - 0.1) * 900));
-            line.setAttribute('x2', Math.round(Math.random() * 1600));
-            line.setAttribute('y2', Math.round((Math.random() * 1.2 - 0.1) * 900));
-            line.setAttribute('opacity', (0.12 + Math.random() * 0.35).toFixed(2));
-            linesEl.appendChild(line);
-          }
-        }
-
-        pickWaveShape();
-
-        // Keys that float in the field only for the look.
-        if (pickDecoEl) {
-          PICK_DECO.forEach(function (d) {
-            var el = document.createElement('i');
-            el.style.left = d[0] + '%';
-            el.style.top = d[1] + '%';
-            el.style.filter = 'drop-shadow(0 0 10px ' + d[2] + ')';
-            el.appendChild(pickKeyGlyph(d[2]));
-            pickDecoEl.appendChild(el);
-          });
-        }
-
+        pickFlashEl = document.getElementById('pick-flash');
+        pickFocusEl = document.getElementById('pick-focus');
+        pickRingEl = document.getElementById('pick-ring');
+        pickBlackEl = document.getElementById('pick-black');
+        pickNoteEls = [];
+        if (!pickRingEl) return;
+        pickRingEl.textContent = '';
         for (var i = 0; i < 4; i++) {
-          var bar = document.createElement('div');
-          bar.className = 'pick-bar';
-          bar.style.left = (i + 0.5) * 25 + '%';
-          bar.style.top = PICK_HOME + '%';
-          bar.appendChild(pickKeyGlyph('#ff2d2d'));
-          pickBarsEl.appendChild(bar);
-          pickBarEls.push(bar);
-
-          var key = document.createElement('div');
-          key.className = 'pick-key c' + i;
-          key.setAttribute('data-lane', String(i));
-          key.appendChild(pickKeyGlyph(PICK_COLORS[i]));
+          var note = document.createElement('div');
+          note.className = 'pick-note';
+          note.setAttribute('data-lane', String(i));
+          note.appendChild(pickKeyGlyph(PICK_NEUTRAL));
           var cap = document.createElement('span');
           cap.textContent = keyLabel(binds[i]);
-          key.appendChild(cap);
-          key.addEventListener('pointerdown', (function (lane) {
+          note.appendChild(cap);
+          // A phone has no D F J K, so a tap on a note is the answer too.
+          note.addEventListener('pointerdown', (function (lane) {
             return function (e) { e.preventDefault(); pickChoose(lane); };
           })(i));
-          keys.appendChild(key);
-          pickKeyEls.push(key);
+          pickRingEl.appendChild(note);
+          pickNoteEls.push(note);
         }
       }
 
@@ -5286,63 +5211,72 @@
         pickOn = false;
         pickDone = false;
         pickFail = false;
-        pickSettleAt = 0;
-        if (pickLayer) pickLayer.classList.remove('on');
+        pickLit = false;
+        pickChosen = -1;
+        pickFlashAt = 0;
+        pickResolved = false;
+        pickSolved = false;
+        pickFlashStep = -1;
+        pickFocusOn = false;
         if (gameEl) gameEl.classList.remove('pick-mode');
-        if (pickBarsEl) pickBarsEl.classList.remove('on');
-        if (pickDecoEl) pickDecoEl.classList.remove('on');
-        pickBarEls.forEach(function (b) {
-          b.className = 'pick-bar';
-          b.style.transition = 'none';
-          b.style.filter = '';
+        if (pickFocusEl) pickFocusEl.classList.remove('on');
+        if (pickBlackEl) pickBlackEl.classList.remove('on');
+        if (pickFlashEl) pickFlashEl.style.background = '#050505';
+        pickNoteEls.forEach(function (n) {
+          n.style.opacity = '';
+          n.style.transform = '';
+          n.style.transition = 'none';
         });
-        pickKeyEls.forEach(function (k) { k.classList.remove('glow', 'right', 'wrong'); });
-        if (pickSayEl) { pickSayEl.textContent = ''; pickSayEl.className = 'pick-say'; }
       }
 
       function pickStart(now) {
         pickDone = false;
         pickFail = false;
-        pickSettleAt = 0;
-        pickMixNext = 0;
-        if (pickSayEl) { pickSayEl.textContent = ''; pickSayEl.className = 'pick-say'; }
-        pickKeyEls.forEach(function (k) { k.classList.remove('glow', 'right', 'wrong'); });
-        pickBarEls.forEach(function (b, i) {
-          b.className = 'pick-bar';
-          b.style.transition = 'none';
-          b.style.left = (i + 0.5) * 25 + '%';
-          b.style.top = PICK_HOME + '%';
-          b.style.filter = 'drop-shadow(0 0 8px #ff2d2d)';
+        pickLit = false;
+        pickChosen = -1;
+        pickFlashAt = 0;
+        pickResolved = false;
+        pickSolved = false;
+        pickFlashStep = -1;
+        pickFocusOn = false;
+        if (pickFocusEl) pickFocusEl.classList.remove('on');
+        if (pickBlackEl) pickBlackEl.classList.remove('on');
+        if (pickFlashEl) pickFlashEl.style.background = '#050505';
+        pickField.w = (pickLayer && pickLayer.clientWidth) || 1280;
+        pickField.h = (pickLayer && pickLayer.clientHeight) || 720;
+
+        // The four notes stand on their lanes first, then float up.
+        pickNoteEls.forEach(function (n, i) {
+          n.style.transition = 'none';
+          n.style.left = ((i + 0.5) * 25) + '%';
+          n.style.top = '84%';
+          n.style.transform = 'scale(1)';
+          n.style.opacity = '1';
         });
-        if (pickLayer) pickLayer.classList.add('on');
-        if (pickBarsEl) pickBarsEl.classList.add('on');
-        if (pickDecoEl) pickDecoEl.classList.add('on');
-        // The field has its size now, so the zigzag can be drawn to fit it.
-        pickWaveShape();
+        void pickRingEl.offsetWidth;
+        pickNoteEls.forEach(function (n, i) {
+          n.style.transition = 'left 1400ms cubic-bezier(0.2, 0.8, 0.2, 1), top 1400ms cubic-bezier(0.2, 0.8, 0.2, 1)';
+          var p = pickSpot(i, 0);
+          n.style.left = p.x + '%';
+          n.style.top = p.y + '%';
+        });
       }
 
-      // One key takes the answer. Too early is no answer at all: the keys only
+      // One note takes the answer. Too early is no answer at all: the notes only
       // answer inside the choose window.
       function pickChoose(lane) {
         if (!pickOn || pickDone || pickFail) return;
         if (!run || run.finished || !pickWin) return;
         if (clockMs() < pickWin.choose) return;
         pickDone = true;
-        var key = pickKeyEls[lane];
-        if (lane === PICK_BLUE) {
-          if (key) key.classList.add('right');
-          if (pickSayEl) { pickSayEl.textContent = 'right'; pickSayEl.className = 'pick-say'; }
-          return;
-        }
-        if (key) key.classList.add('wrong');
-        if (pickSayEl) { pickSayEl.textContent = 'wrong key'; pickSayEl.className = 'pick-say wrong'; }
-        pickFail = true;
-        endGame(false);
+        pickChosen = lane;
+        pickFail = lane !== PICK_BLUE;
       }
 
       function tickPick(now) {
         if (!pickWin) return;
-        var active = now >= pickWin.from && now < pickWin.to;
+        // Once the right note is in, the pick never opens again.
+        var active = !pickSolved && now >= pickWin.from && now < pickWin.to;
         if (active !== pickOn) {
           pickOn = active;
           if (active) {
@@ -5354,39 +5288,85 @@
             return;
           }
         }
-        if (!pickOn || !pickBarsEl) return;
+        if (!pickOn || !pickRingEl) return;
+        var t = now - pickWin.from;
 
-        if (now < pickWin.from + PICK_MIX_MS) {
-          // The red keys jump from place to place very fast.
-          if (now >= pickMixNext) {
-            pickMixNext = now + 90;
-            pickBarEls.forEach(function (b) {
-              b.style.transition = 'left 100ms linear, top 130ms linear';
-              b.style.left = ((Math.floor(Math.random() * 4) + 0.5) * 25) + '%';
-              b.style.top = (PICK_TOP + Math.random() * 22) + '%';
-            });
+        // The whole screen flashes through ninety colours, one after another.
+        var span = Math.max(1, (pickWin.to - pickWin.from - PICK_FLOAT_MS) / PICK_FLASHES);
+        var step = Math.floor((t - PICK_FLOAT_MS) / span);
+        if (step < 0) step = 0;
+        if (step > PICK_FLASHES - 1) step = PICK_FLASHES - 1;
+        if (step !== pickFlashStep) {
+          pickFlashStep = step;
+          if (pickFlashEl) {
+            pickFlashEl.style.background = 'hsl(' + (step * 4) + ', 92%, 46%)';
           }
-          return;
         }
-        if (!pickSettleAt) {
-          // The mix stops: every key lands over its own lane and takes its colour.
-          pickSettleAt = now;
-          pickBarEls.forEach(function (b, i) {
-            b.style.transition = 'left 220ms ease-out, top 220ms ease-out, filter 240ms linear';
-            b.style.left = ((i + 0.5) * 25) + '%';
-            b.style.top = PICK_HOME + '%';
-            b.textContent = '';
-            b.appendChild(pickKeyGlyph(PICK_COLORS[i]));
-            b.style.filter = 'drop-shadow(0 0 12px ' + PICK_COLORS[i] + ')';
+
+        // FOCUS blinks three times, in the game font.
+        var focusStep = Math.floor((t - PICK_FOCUS_MS) / 1000);
+        var focusOn = focusStep >= 0 && focusStep < 3 && ((t - PICK_FOCUS_MS) % 1000) < 680;
+        if (focusOn !== pickFocusOn) {
+          pickFocusOn = focusOn;
+          if (pickFocusEl) pickFocusEl.classList.toggle('on', focusOn);
+        }
+
+        // The notes take their colours and spin in the circle.
+        if (t >= PICK_LIGHT_MS && !pickLit) {
+          pickLit = true;
+          pickNoteEls.forEach(function (n, i) {
+            n.textContent = '';
+            n.appendChild(pickKeyGlyph(PICK_LANES[i]));
+            n.style.filter = 'drop-shadow(0 0 12px ' + PICK_LANES[i] + ')';
+            var cap = document.createElement('span');
+            cap.textContent = keyLabel(binds[i]);
+            n.appendChild(cap);
+            n.style.transition = 'left 60ms linear, top 60ms linear';
           });
         }
-        // The answer keys light one by one, and the blue one is always first.
-        var since = now - pickSettleAt;
-        for (var gi = 0; gi < 4; gi++) {
-          if (since >= gi * PICK_GLOW_MS) pickKeyEls[PICK_GLOW[gi]].classList.add('glow');
+        if (pickLit && !pickDone) {
+          pickNoteEls.forEach(function (n, i) {
+            var p = pickSpot(i, t / 1000);
+            n.style.left = p.x + '%';
+            n.style.top = p.y + '%';
+          });
         }
-        if (!pickDone && now >= pickWin.choose && pickSayEl && !pickSayEl.textContent) {
-          pickSayEl.textContent = 'now';
+
+        // The pick: the other notes fade, the chosen one goes to the middle,
+        // then the screen goes black.
+        if (pickDone && !pickFlashAt) {
+          pickFlashAt = now;
+          pickFlashWall = performance.now();
+          pickNoteEls.forEach(function (n, i) {
+            if (i === pickChosen) {
+              n.style.transition = 'left 300ms ease-out, top 300ms ease-out, transform 300ms ease-out';
+              n.style.left = '50%';
+              n.style.top = '46%';
+              n.style.transform = 'scale(1.8)';
+            } else {
+              n.style.transition = 'opacity 260ms linear';
+              n.style.opacity = '0';
+            }
+          });
+          if (pickFocusEl) pickFocusEl.classList.remove('on');
+        }
+        if (pickFlashAt) {
+          // The ending runs on the wall clock, so a stalled clip never holds
+          // the black screen for longer than a blink.
+          var since = performance.now() - pickFlashWall;
+          if (since > 320 && pickBlackEl) pickBlackEl.classList.add('on');
+          if (since > 520 && !pickResolved) {
+            pickResolved = true;
+            if (pickFail) {
+              // The wrong note ends the run; the result card sits on the black.
+              endGame(false);
+            } else if (gameEl) {
+              // The right note: the flashbang clears and the board is back.
+              pickSolved = true;
+              gameEl.classList.remove('pick-mode');
+              pickOn = false;
+            }
+          }
         }
       }
 
