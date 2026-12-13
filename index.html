@@ -3709,7 +3709,7 @@
       }
 
       // A copy of an older build reloads once, so nobody plays an old game.
-      var BUILD = 'r117';
+      var BUILD = 'r118';
 
       function checkBuild() {
         try {
@@ -5210,6 +5210,10 @@
             ' l-' + (r * 2) + ',-' + Math.round(r * 0.5) + ' l' + Math.round(r * 0.45) + ',-' + (r * 1.5) + ' z');
         }
       }
+
+      // A turned phone or a resized window gets a fresh zigzag, not a stretched
+      // one.
+      window.addEventListener('resize', function () { if (pickOn) pickWaveShape(); });
 
       function pickSetup() {
         pickLayer = document.getElementById('pick-layer');
