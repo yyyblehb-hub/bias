@@ -165,7 +165,7 @@
     align-items: flex-end;
     justify-content: center;
     padding: 0 0 8vh;
-    background: #000;
+    background: transparent;
     border: 0;
     font: inherit;
     color: inherit;
@@ -175,6 +175,7 @@
   }
 
   .start-gate span {
+    display: none;
     font-size: clamp(9px, 0.72vw, 11px);
     letter-spacing: 0.2em;
     text-transform: uppercase;
@@ -2466,26 +2467,6 @@
     }
     .panel button { font-size: 20px; padding: 20px 10px; }
 
-    /* The gate is a real button to hit, not a line of small text. */
-    .start-gate {
-      align-items: flex-end;
-      padding-bottom: calc(9vh + env(safe-area-inset-bottom));
-    }
-    .start-gate span {
-      display: grid;
-      place-items: center;
-      width: min(78vw, 320px);
-      height: 66px;
-      background: rgba(242, 242, 242, 0.94);
-      border: 2px solid #f2f2f2;
-      border-radius: 12px;
-      color: #050505;
-      font-size: 18px;
-      font-weight: 700;
-      letter-spacing: 0.12em;
-      opacity: 1;
-    }
-
     .credits-btn { left: 16px; bottom: 14px; padding: 12px 4px; font-size: 11px; }
     .device-tag { right: 16px; bottom: 18px; font-size: 11px; }
 
@@ -3498,7 +3479,7 @@
       }
 
       // A copy of an older build reloads once, so nobody plays an old game.
-      var BUILD = 'r98';
+      var BUILD = 'r99';
 
       function checkBuild() {
         try {
