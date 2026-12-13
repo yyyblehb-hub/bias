@@ -3823,7 +3823,7 @@
       }
 
       // A copy of an older build reloads once, so nobody plays an old game.
-      var BUILD = 'r125';
+      var BUILD = 'r126';
 
       function checkBuild() {
         try {
@@ -5318,7 +5318,7 @@
       var pickRingEl = null, pickBlackEl = null, pickGlitchEl = null;
       var pickNoteEls = [];
       var pickWaveEl = null, pickBars = [], pickFreq = null, pickAnalyser = null;
-      var pickAudioCtx = null, pickCalm = false, pickQuietAt = 0;
+      var pickAudioCtx = null, pickCalm = false, pickQuietAt = 0, pickPeak = 0;
       var pickSlot = [0, 1, 2, 3], pickSwapAt = 0, pickSwapMs = PICK_SWAP_MS, pickGrey = false;
       var pickWin = null, pickOn = false, pickDone = false, pickFail = false;
       var pickField = { w: 1280, h: 720 };
@@ -5454,6 +5454,7 @@
         pickFocusOn = false;
         pickCalm = false;
         pickQuietAt = 0;
+        pickPeak = 0;
         pickGrey = false;
         pickSwapAt = 0;
         pickSlot = [0, 1, 2, 3];
@@ -5481,6 +5482,7 @@
         pickFocusOn = false;
         pickCalm = false;
         pickQuietAt = 0;
+        pickPeak = 0;
         pickGrey = false;
         pickSwapAt = 0;
         pickSlot = [0, 1, 2, 3];
@@ -5576,8 +5578,12 @@
         }
 
         // The music fades out: the storm stops and the screen goes calm.
+        // The quiet is measured against the loud part of the song, so a quiet
+        // passage holds the storm and only a real fade stops it.
+        if (level > pickPeak) pickPeak = level;
+        else pickPeak = Math.max(0.02, pickPeak - 0.004);
         if (!pickCalm && !pickDone) {
-          if (level < 0.05) {
+          if (level < pickPeak * 0.5) {
             if (!pickQuietAt) pickQuietAt = now;
             if (now - pickQuietAt > 450) {
               pickCalm = true;
