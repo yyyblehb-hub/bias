@@ -3479,7 +3479,7 @@
       }
 
       // A copy of an older build reloads once, so nobody plays an old game.
-      var BUILD = 'r101';
+      var BUILD = 'r102';
 
       function checkBuild() {
         try {
@@ -5001,16 +5001,52 @@
         if (!host || !host.addEventListener) return;
         // Each finger keeps its own lane, so a lift only ends its own hold.
         var owner = {};
+        // Where the four pads sit right now. Cached when a finger lands, so a
+        // slide never asks the page for a layout on every move.
+        var padBoxes = null;
+        function cacheBoxes() {
+          padBoxes = padEls.map(function (p) { return p ? p.getBoundingClientRect() : null; });
+        }
+        // The lane under a point. The thin gaps between pads still count for
+        // the lane beside them, so a sliding thumb never drops its lane.
+        function laneAt(x, y) {
+          if (!padBoxes) return -1;
+          var near = -1, nearGap = 16;
+          for (var i = 0; i < padBoxes.length; i++) {
+            var box = padBoxes[i];
+            if (!box) continue;
+            if (y < box.top - 30 || y > box.bottom + 30) continue;
+            if (x >= box.left && x <= box.right) return i;
+            var gap = x < box.left ? box.left - x : x - box.right;
+            if (gap < nearGap) { nearGap = gap; near = i; }
+          }
+          return near;
+        }
         host.addEventListener('pointerdown', function (e) {
           var pad = e.target && e.target.closest ? e.target.closest('.touch-pad') : null;
           if (!pad || !run || run.finished) return;
           e.preventDefault();
           var lane = Number(pad.getAttribute('data-lane'));
           if (!(lane >= 0 && lane < 4)) return;
+          cacheBoxes();
           owner[e.pointerId] = lane;
           try { host.setPointerCapture(e.pointerId); } catch (err) {}
           laneDown(lane);
         });
+        // A thumb can slide along the pads: whatever lane it is over counts,
+        // so a fast run of notes is one drag and not four taps.
+        function slide(e) {
+          var lane = owner[e.pointerId];
+          if (lane === undefined) return;
+          if (!run || run.finished) return;
+          var next = laneAt(e.clientX, e.clientY);
+          if (next === lane) return;
+          laneUp(lane);
+          if (next < 0) { delete owner[e.pointerId]; return; }
+          owner[e.pointerId] = next;
+          laneDown(next);
+        }
+        host.addEventListener('pointermove', slide);
         function drop(e) {
           var lane = owner[e.pointerId];
           if (lane === undefined) return;
