@@ -2516,7 +2516,9 @@
       min-height: 0;
     }
     .song-list { order: 1; flex: 1 1 auto; min-height: 34%; padding: 8px; gap: 8px; }
-    .song-info { order: 2; flex: 0 0 auto; max-height: 28vh; padding: 12px; }
+    .song-info { order: 2; flex: 0 0 auto; max-height: 34vh; padding: 12px; }
+    .song-info .set-title { margin-top: 6px; }
+    .song-info .info-line { font-size: 12px; }
     .song-board { order: 3; flex: 0 0 auto; max-height: 22vh; }
     /* Nothing picked yet: the list keeps the whole screen. */
     .song-body:not(.sel) .song-info,
@@ -3286,7 +3288,7 @@
       }
 
       // A copy of an older build reloads once, so nobody plays an old game.
-      var BUILD = 'r93';
+      var BUILD = 'r94';
 
       function checkBuild() {
         try {
@@ -3742,8 +3744,15 @@
         starRead.className = 'star-read';
         starRead.textContent = starLabel(song, song.stars);
         if (song.soon) starRead.className = 'star-read soon';
-        songInfo.appendChild(starTitle);
-        songInfo.appendChild(starRead);
+        if (isTouch) {
+          // On a phone the card scrolls, so the rating goes right under the
+          // title where it can be read without a swipe.
+          songInfo.insertBefore(starTitle, infoTitle);
+          songInfo.insertBefore(starRead, infoTitle);
+        } else {
+          songInfo.appendChild(starTitle);
+          songInfo.appendChild(starRead);
+        }
       }
 
       // Picking a chart fills the info panel and slides it in from the list side.
