@@ -3515,7 +3515,7 @@
       }
 
       // A copy of an older build reloads once, so nobody plays an old game.
-      var BUILD = 'r108';
+      var BUILD = 'r109';
 
       function checkBuild() {
         try {
@@ -3768,9 +3768,9 @@
 
         var rows = document.createElement('div');
         rows.className = 'bio-rows';
-        rows.appendChild(bioRow('BPM', song.bpm ? String(song.bpm) : '—'));
         rows.appendChild(bioRow('Length', song.length || '—'));
         rows.appendChild(bioRow('Notes', song.notes == null ? '—' : String(song.notes)));
+        rows.appendChild(bioRow('Event', songHasEvent(song) ? 'yes' : 'no'));
         rows.appendChild(bioRow('Played', playText(song)));
         if (song.time) rows.appendChild(bioRow('Time', song.time));
         if (song.key) rows.appendChild(bioRow('Key', song.key));
@@ -4076,6 +4076,13 @@
         return line;
       }
 
+      // A song can take the run over halfway: evil keys or a mouse solo. The
+      // song screens only need a yes or a no.
+      function songHasEvent(song) {
+        if (!song || song.soon) return false;
+        return !!(evilWindowFor(song) || soloWindowFor(song));
+      }
+
       // The card always shows the song the list is pointing at, so a count that
       // arrives late lands on the right one.
       function renderSongInfo(song) {
@@ -4097,9 +4104,9 @@
         songInfo.appendChild(infoTitle);
 
         // The four things a player checks first, one step bigger than the rest.
-        songInfo.appendChild(infoLine('BPM', song.bpm ? String(song.bpm) : '—', 'big'));
         songInfo.appendChild(infoLine('Length', song.length || '—', 'big'));
         songInfo.appendChild(infoLine('Notes', song.notes == null ? '—' : String(song.notes), 'big'));
+        songInfo.appendChild(infoLine('Event', songHasEvent(song) ? 'yes' : 'no', 'big'));
         songInfo.appendChild(infoLine('Played', playText(song), 'big si-played-row'));
         if (song.noAudio) songInfo.appendChild(infoLine('Audio', 'not added yet'));
         if (song.time) songInfo.appendChild(infoLine('Time', song.time));
