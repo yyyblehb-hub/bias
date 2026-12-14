@@ -957,6 +957,40 @@
 
   #god-block[hidden] { display: none; }
 
+  /* The owner's jump bar: one button per event of the song he is playing. */
+  .jump-bar {
+    position: absolute;
+    z-index: 5;
+    top: 10px;
+    left: 50%;
+    transform: translateX(-50%);
+    display: none;
+    gap: 6px;
+    padding: 6px;
+    background: rgba(0, 0, 0, 0.62);
+    border: 1px solid #2a2a2a;
+    border-radius: 8px;
+  }
+
+  .game.jump-on .jump-bar { display: flex; }
+
+  .jump-bar button {
+    font-family: inherit;
+    font-size: 11px;
+    letter-spacing: 0.08em;
+    padding: 6px 9px;
+    color: #d8d8d8;
+    background: #0b0b0b;
+    border: 1px solid #262626;
+    border-radius: 5px;
+    cursor: pointer;
+  }
+
+  .jump-bar button:hover {
+    border-color: #ffffff;
+    color: #ffffff;
+  }
+
   /* What the chart maker says about his own chart. */
   .bio-note {
     display: flex;
@@ -3232,12 +3266,17 @@
             <span class="set-value" id="grain-state">off</span>
           </button>
         </section>
-        <!-- The owner only: the health bar stops falling. -->
+        <!-- The owner only: the health bar stops falling, and the run can jump
+             to any event of the song. -->
         <section class="set-block" id="god-block" hidden>
           <h3 class="set-title">Owner</h3>
           <button type="button" class="set-row" id="god-toggle" aria-pressed="false">
             <span class="set-label">Invincibility</span>
             <span class="set-value" id="god-state">off</span>
+          </button>
+          <button type="button" class="set-row" id="jump-toggle" aria-pressed="false">
+            <span class="set-label">Event jump</span>
+            <span class="set-value" id="jump-state">off</span>
           </button>
         </section>
       </div>
@@ -3274,6 +3313,7 @@
     <video class="game-video" id="chart-video" playsinline preload="auto" muted disablepictureinpicture controlslist="nodownload noplaybackrate"></video>
     <audio class="game-audio" id="chart-audio" preload="auto"></audio>
     <button type="button" class="game-back" id="game-back">Back</button>
+    <div class="jump-bar" id="jump-bar"></div>
     <div class="game-stage">
       <div class="game-top">
         <div class="game-time" id="game-time">0:00</div>
@@ -3678,7 +3718,7 @@
       }
 
       // A copy of an older build reloads once, so nobody plays an old game.
-      var BUILD = 'r133';
+      var BUILD = 'r134';
 
       function checkBuild() {
         try {
@@ -5827,6 +5867,7 @@
         pickSetup();
         pickWin = pickWindowFor(song);
         pickReset();
+        buildJumpBar(song);
         gameEl.classList.toggle('theme-verity', song.theme === 'verity');
 
         // The chart's own rating drives the tuning; 1 star if a song omits it.
@@ -5947,6 +5988,7 @@
         soloReset();
         evilReset();
         pickReset();
+        if (gameEl) gameEl.classList.remove('jump-on');
 
         var bonusRow = pickBonus
           ? '<div class="result-acc-label">pick bonus</div>' +
@@ -6015,6 +6057,7 @@
         try { chartVideo.pause(); } catch (e) {}
         countReset();
         soloReset();
+        if (gameEl) gameEl.classList.remove('jump-on');
         for (var l = 0; l < 4; l++) {
           var lane = gameLanes.children[l];
           while (lane.firstChild) lane.removeChild(lane.firstChild);
@@ -6638,11 +6681,90 @@
 
       paintGod();
 
+      // ------------------------------------------------- owner event jump
+      // A setting for the chart maker: while it is on, a button for every event
+      // of the song sits at the top of the screen, and a click jumps there.
+      var KEY_JUMP = 'bias.jump';
+      var jumpOn = read(KEY_JUMP, false) === true;
+      var jumpToggle = document.getElementById('jump-toggle');
+      var jumpState = document.getElementById('jump-state');
+      var jumpBarEl = document.getElementById('jump-bar');
+
+      function jumpActive() {
+        return jumpOn && isOwner(user);
+      }
+
+      function paintJump() {
+        if (jumpToggle) jumpToggle.setAttribute('aria-pressed', jumpOn ? 'true' : 'false');
+        if (jumpState) jumpState.textContent = jumpOn ? 'on' : 'off';
+        if (gameEl) gameEl.classList.toggle('jump-on', jumpActive() && !!run && !run.finished);
+      }
+
+      if (jumpToggle) {
+        jumpToggle.addEventListener('click', function () {
+          if (!isOwner(user)) return;
+          jumpOn = !jumpOn;
+          write(KEY_JUMP, jumpOn);
+          paintJump();
+        });
+      }
+
+      // 172000 -> 2:52
+      function jumpClock(ms) {
+        var sec = Math.max(0, Math.round(ms / 1000));
+        var m = Math.floor(sec / 60);
+        var r = sec % 60;
+        return m + ':' + (r < 10 ? '0' + r : r);
+      }
+
+      // One button per event of the song, each one a little before it opens.
+      function buildJumpBar(song) {
+        if (jumpBarEl) jumpBarEl.textContent = '';
+        if (gameEl) gameEl.classList.remove('jump-on');
+        if (!song || !jumpActive()) return;
+        var events = [{ label: 'START', at: 0 }];
+        var evil = evilWindowFor(song);
+        if (evil) events.push({ label: 'EVIL KEYS', at: evil.from });
+        var solo = soloWindowFor(song);
+        if (solo) events.push({ label: 'MOUSE SOLO', at: solo.from });
+        var pick = pickWindowFor(song);
+        if (pick) events.push({ label: 'PICK', at: pick.from });
+        events.forEach(function (ev) {
+          var btn = document.createElement('button');
+          btn.type = 'button';
+          btn.textContent = ev.label + ' ' + jumpClock(ev.at);
+          btn.addEventListener('click', function (e) {
+            e.preventDefault();
+            jumpToEvent(ev.at);
+          });
+          if (jumpBarEl) jumpBarEl.appendChild(btn);
+        });
+        if (gameEl) gameEl.classList.add('jump-on');
+      }
+
+      function jumpToEvent(ms) {
+        if (!run || run.finished) return;
+        var at = Math.max(0, ms - 1200) / 1000;
+        // The events forget where they were, so they open again at the new
+        // place in the song.
+        pickSolved = false;
+        pickClosed = false;
+        pickDone = false;
+        pickReset();
+        evilReset();
+        soloReset();
+        if (run.media) { try { run.media.currentTime = at; } catch (e) {} }
+        if (run.videoEl) { try { run.videoEl.currentTime = at; } catch (e2) {} }
+      }
+
+      paintJump();
+
       document.getElementById('btn-settings').addEventListener('click', function () {
         listening = -1;
         renderBinds();
         applyBg();
         paintGod();
+        paintJump();
         openOverlay(setOverlay);
       });
 
