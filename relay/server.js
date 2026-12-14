@@ -25,9 +25,41 @@ const rooms = new Map();
 const MAX_ROWS = 500;
 const MAX_RUNS = 50;
 
+// The points of a run come from the browser, so the relay cannot prove them.
+// It can still refuse what no honest run can reach: a single post above
+// MAX_RUN_POINTS, a row above MAX_ROW_POINTS, and floods from one name or one
+// address. These are walls around the numbers, not a proof of play.
+const MAX_RUN_POINTS = 5000000;
+const MAX_ROW_POINTS = 200000000;
+const RUN_GAP_MS = 2000;              // one score post per name per two seconds
+const IP_WINDOW_MS = 10 * 60 * 1000;  // one address: this many posts in ten minutes
+const IP_MAX_POSTS = 60;
+const lastPost = new Map();           // name -> time of the last score post
+const ipPosts = new Map();            // address -> [times of score posts]
+
+function clientIp(req) {
+  const fwd = String(req.headers['x-forwarded-for'] || '').split(',')[0].trim();
+  return fwd || String(req.socket.remoteAddress || '');
+}
+
+// A flood from one address is stopped here. An honest player posts once a run.
+function ipAllowed(req) {
+  const ip = clientIp(req);
+  if (!ip) return true;
+  const now = Date.now();
+  const list = (ipPosts.get(ip) || []).filter(t => now - t < IP_WINDOW_MS);
+  if (list.length >= IP_MAX_POSTS) {
+    ipPosts.set(ip, list);
+    return false;
+  }
+  list.push(now);
+  ipPosts.set(ip, list);
+  return true;
+}
+
 // The owner plays for fun: the name never takes a place on a board.
 const OWNER = 'sernik';
-const BUILD = 'r64';
+const BUILD = 'r65';
 const STARTED = Date.now();
 // Names that only ever came from test runs. "duelhost" was one test page in a
 // two-page duel run; its empty row is dropped on the next load.
@@ -310,8 +342,8 @@ function putBoardRow(row) {
   if (who && isRetired(who)) pruned = true;
   if (!who || BLOCKED.has(who.toLowerCase()) || isRetired(who)) return;
   const kept = board.get(who) || { name: who, score: 0, max: 0, at: 0 };
-  kept.score = Math.max(kept.score, clip(row.score));
-  kept.max = Math.max(kept.max, clip(row.max));
+  kept.score = Math.min(MAX_ROW_POINTS, Math.max(kept.score, clip(row.score)));
+  kept.max = Math.min(MAX_ROW_POINTS, Math.max(kept.max, clip(row.max)));
   kept.at = Math.max(kept.at, Math.max(0, Math.min(1e15, Math.floor(Number(row.at) || 0))));
   board.set(who, kept);
 }
@@ -648,11 +680,15 @@ const server = http.createServer((req, res) => {
         const song = cleanSong(data.song);
         if (!name || !song) return json(res, 400, { ok: false, reason: 'empty' });
         if (BLOCKED.has(name.toLowerCase()) || isRetired(name)) return json(res, 409, { ok: false, reason: 'reserved' });
+        if (!ipAllowed(req)) return json(res, 429, { ok: false, reason: 'ip' });
         const acc = Math.max(0, Math.min(100, Number(data.acc) || 0));
+        // A song row carries one clear, so its points also stay under the
+        // most an honest run can reach.
+        const runScore = Math.min(MAX_RUN_POINTS, clip(data.score));
         const key = song + '\n' + name;
         const kept = runs.get(key);
         if (!kept || acc > kept.acc || (acc === kept.acc && clip(data.score) > kept.score)) {
-          runs.set(key, { name, song, acc, score: clip(data.score), at: Date.now() });
+          runs.set(key, { name, song, acc, score: runScore, at: Date.now() });
           saveSoon();
         }
         return json(res, 200, { ok: true, rows: runRows(song), owner: ownerRun(song) });
@@ -665,6 +701,11 @@ const server = http.createServer((req, res) => {
     if (req.method === 'POST') {
       return body(req, res, 4000, data => {
         if (Array.isArray(data.restore)) {
+          if (!ipAllowed(req)) return json(res, 429, { ok: false, reason: 'ip' });
+          // This path is a net under a lost board, not a second way to score.
+          // With rows still on the board there is nothing to put back, so a
+          // copy cannot raise a row here.
+          if (board.size > 0) return json(res, 200, boardRows());
           // A browser puts back rows it remembers after a restart. The best
           // value wins, so nothing is counted twice.
           for (const row of data.restore.slice(0, 100)) {
@@ -674,9 +715,12 @@ const server = http.createServer((req, res) => {
             // The owner's points come from the owner's own runs. A copy of his
             // row in some browser must not put points back on the board.
             if (who.toLowerCase() === OWNER) continue;
+            if (board.has(who)) continue;
             const kept = board.get(who) || { name: who, score: 0, max: 0, at: 0 };
-            kept.score = Math.max(kept.score, clip(row.score));
-            kept.max = Math.max(kept.max, clip(row.max));
+            // A copy cannot push a row above the ceiling an honest player
+            // could ever reach.
+            kept.score = Math.min(MAX_ROW_POINTS, Math.max(kept.score, clip(row.score)));
+            kept.max = Math.min(MAX_ROW_POINTS, Math.max(kept.max, clip(row.max)));
             kept.at = Math.max(kept.at, Math.max(0, Math.min(1e15, Math.floor(Number(row.at) || 0))));
             board.set(who, kept);
           }
@@ -688,9 +732,16 @@ const server = http.createServer((req, res) => {
         if (!name) return json(res, 400, { ok: false, reason: 'empty' });
         if (BLOCKED.has(name.toLowerCase()) || isRetired(name)) return json(res, 409, { ok: false, reason: 'reserved' });
         if (!nameFree(name, uid)) return json(res, 409, { ok: false, reason: 'taken' });
+        const points = clip(data.points);
+        // No honest run reaches this many points in one song.
+        if (points > MAX_RUN_POINTS) return json(res, 422, { ok: false, reason: 'high' });
+        if (!ipAllowed(req)) return json(res, 429, { ok: false, reason: 'ip' });
+        const last = lastPost.get(name) || 0;
+        if (Date.now() - last < RUN_GAP_MS) return json(res, 429, { ok: false, reason: 'fast' });
+        lastPost.set(name, Date.now());
         const entry = board.get(name) || { name, score: 0, max: 0, at: 0 };
-        entry.score += clip(data.points);
-        entry.max += clip(data.ceiling);
+        entry.score = Math.min(MAX_ROW_POINTS, entry.score + points);
+        entry.max = Math.min(MAX_ROW_POINTS, entry.max + clip(data.ceiling));
         entry.at = Date.now();
         board.set(name, entry);
         saveSoon();
@@ -784,6 +835,13 @@ setInterval(() => {
   for (const [code, r] of rooms) {
     if (now - r.seen > ROOM_TTL && r.clients.size === 0) rooms.delete(code);
   }
+  // Old post times are dropped, so the two maps stay small.
+  for (const [ip, list] of ipPosts) {
+    const kept = list.filter(t => now - t < IP_WINDOW_MS);
+    if (kept.length) ipPosts.set(ip, kept);
+    else ipPosts.delete(ip);
+  }
+  for (const [name, at] of lastPost) if (now - at > 60000) lastPost.delete(name);
 }, 60000).unref();
 
 function start() {
