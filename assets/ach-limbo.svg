@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" role="img" aria-label="Six keys in a circle">
+  <defs>
+    <filter id="glow" x="-70%" y="-70%" width="240%" height="240%">
+      <feGaussianBlur stdDeviation="6" result="blur"/>
+      <feMerge>
+        <feMergeNode in="blur"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+  </defs>
+  <rect width="256" height="256" fill="#050505"/>
+  <circle cx="128" cy="128" r="74" fill="none" stroke="#1b1b1b" stroke-width="2"/>
+  <g filter="url(#glow)" stroke-linejoin="round">
+    <rect x="111" y="37" width="34" height="34" rx="5" transform="rotate(45 128 54)" fill="#0a0a0a" stroke="#ff2b2b" stroke-width="9"/>
+    <rect x="175" y="74" width="34" height="34" rx="5" transform="rotate(45 192 91)" fill="#0a0a0a" stroke="#ff8c1a" stroke-width="9"/>
+    <rect x="175" y="148" width="34" height="34" rx="5" transform="rotate(45 192 165)" fill="#0a0a0a" stroke="#ffe94a" stroke-width="9"/>
+    <rect x="111" y="185" width="34" height="34" rx="5" transform="rotate(45 128 202)" fill="#0a0a0a" stroke="#3ddc5b" stroke-width="9"/>
+    <rect x="47" y="148" width="34" height="34" rx="5" transform="rotate(45 64 165)" fill="#0a0a0a" stroke="#2fd8ff" stroke-width="9"/>
+    <rect x="47" y="74" width="34" height="34" rx="5" transform="rotate(45 64 91)" fill="#0a0a0a" stroke="#3a6bff" stroke-width="9"/>
+  </g>
+</svg>
