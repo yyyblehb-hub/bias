@@ -2451,16 +2451,22 @@
 
   .duel-close-all { height: 34px; }
 
-  /* A duo partner's tap lights the same key here, in a cool edge, so it is
-     never taken for your own press. */
+  /* A duo partner's tap lights the same key here: a cool fill and a bright
+     ring, so it reads at a glance and is never taken for your own white press. */
   .game-key.remote {
     border-color: #9db7c6;
-    box-shadow: 0 0 0 calc(2 * var(--u)) rgba(157, 183, 198, 0.45);
+    background: rgba(157, 183, 198, 0.45);
+    box-shadow:
+      0 0 0 calc(3 * var(--u)) rgba(157, 183, 198, 0.85),
+      0 0 calc(22 * var(--u)) rgba(157, 183, 198, 0.7);
   }
 
+  .game-key.remote span { color: #ffffff; }
+
   .touch-pad.remote {
+    background: rgba(157, 183, 198, 0.4);
     border-color: #9db7c6;
-    color: #9db7c6;
+    color: #ffffff;
   }
 
   .duel-state {
@@ -4136,7 +4142,7 @@
       }
 
       // A copy of an older build reloads once, so nobody plays an old game.
-      var BUILD = 'r150';
+      var BUILD = 'r151';
 
       function checkBuild() {
         try {
@@ -7719,11 +7725,18 @@
         duelPost({ t: 'key', lane: lane, on: !!on });
       }
 
+      var remoteTimers = [null, null, null, null];
+
       function lightRemote(lane, on) {
         var at = Number(lane);
         if (!(at >= 0 && at < 4)) return;
+        clearTimeout(remoteTimers[at]);
         if (keyEls[at]) keyEls[at].classList.toggle('remote', !!on);
         if (padEls[at]) padEls[at].classList.toggle('remote', !!on);
+        // A release that never arrives must not leave the key lit for ever.
+        if (on) {
+          remoteTimers[at] = setTimeout(function () { lightRemote(at, false); }, 1500);
+        }
       }
 
       function duoOn() {
