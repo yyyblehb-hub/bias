@@ -27,7 +27,7 @@ const MAX_RUNS = 50;
 
 // The owner plays for fun: the name never takes a place on a board.
 const OWNER = 'sernik';
-const BUILD = 'r63';
+const BUILD = 'r64';
 const STARTED = Date.now();
 // Names that only ever came from test runs. "duelhost" was one test page in a
 // two-page duel run; its empty row is dropped on the next load.
@@ -44,6 +44,8 @@ const hidden = new Set();
 const gone = new Set();
 // One message per player, from the owner. The last ten are kept.
 const messages = new Map(); // name -> [{ id, text, at, from }]
+// One message for everyone at once, from the owner.
+const broadcasts = []; // [{ id, text, at, from }]
 let msgSeq = 0;
 
 // Open lobbies for the duel tab: a room code, its mode and its chart, so any
@@ -123,7 +125,10 @@ function playerRows() {
 // The words the owner sent to one player. A player reads only their own name.
 function messageRows(name) {
   const who = cleanName(name);
-  return who ? (messages.get(who) || []).slice(-10) : [];
+  // A player reads their own messages and every message for all players.
+  const list = (who ? (messages.get(who) || []) : []).concat(broadcasts);
+  list.sort((a, b) => a.id - b.id);
+  return list.slice(-10);
 }
 
 // Every song in the game, with a count of the runs it has taken.
@@ -265,6 +270,7 @@ function savedText() {
     hidden: [...hidden],
     gone: [...gone],
     messages: [...messages.entries()],
+    broadcasts,
     msgSeq
   });
 }
@@ -343,6 +349,20 @@ function mergeSaved(doc) {
       const who = cleanName(raw);
       if (who) gone.add(who);
     }
+  }
+  if (Array.isArray(doc.broadcasts)) {
+    for (const m of doc.broadcasts) {
+      if (!m || !m.text) continue;
+      const id = Math.max(0, Math.floor(Number(m.id) || 0));
+      broadcasts.push({
+        id,
+        text: String(m.text).slice(0, 200),
+        at: Math.max(0, Math.floor(Number(m.at) || 0)),
+        from: String(m.from || ownerName()).slice(0, 16)
+      });
+      msgSeq = Math.max(msgSeq, id);
+    }
+    while (broadcasts.length > 10) broadcasts.shift();
   }
   if (Array.isArray(doc.messages)) {
     for (const pair of doc.messages) {
@@ -548,6 +568,19 @@ const server = http.createServer((req, res) => {
       gone.add(name);
       saveSoon();
       return json(res, 200, { ok: true, rows: playerRows() });
+    });
+  }
+
+  // One message for every player at once.
+  if (url.pathname === '/message/all' && req.method === 'POST') {
+    return body(req, res, 4000, data => {
+      if (!isOwnerUid(data.uid)) return json(res, 403, { ok: false, reason: 'no' });
+      const text = String(data.text || '').replace(/\s+/g, ' ').trim().slice(0, 200);
+      if (!text) return json(res, 400, { ok: false, reason: 'empty' });
+      broadcasts.push({ id: ++msgSeq, text, at: Date.now(), from: ownerName() });
+      while (broadcasts.length > 10) broadcasts.shift();
+      saveSoon();
+      return json(res, 200, { ok: true });
     });
   }
 

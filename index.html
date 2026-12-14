@@ -401,6 +401,14 @@
 
   .lb-player .mail-in:focus { border-color: #8a8a8a; }
 
+  /* One line above the player list: the words that go to every player. */
+  .lb-all {
+    display: flex;
+    gap: 8px;
+  }
+
+  .lb-all .mail-in { flex: 1; }
+
   /* The owner's message on the menu, under the three buttons: the words, and
      the name they came from. Nothing else. */
   .mail {
@@ -3514,6 +3522,10 @@
            message. It stays hidden for everyone else. -->
       <div class="lb-tools" id="lb-tools" hidden>
         <h3 class="set-title">Players</h3>
+        <div class="lb-all">
+          <input class="mail-in" id="lb-all-text" type="text" maxlength="200" placeholder="message every player" aria-label="Message every player">
+          <button type="button" class="mod" id="lb-all-send">send to all</button>
+        </div>
         <div class="lb-players" id="lb-players"></div>
       </div>
     </div>
@@ -4098,7 +4110,7 @@
       }
 
       // A copy of an older build reloads once, so nobody plays an old game.
-      var BUILD = 'r147';
+      var BUILD = 'r148';
 
       function checkBuild() {
         try {
@@ -4334,6 +4346,27 @@
             .catch(function () { ownerNote('the relay did not answer'); });
         } catch (e) {}
       }
+
+      // One message for every player at once. It reaches a player's menu the
+      // same way a personal message does.
+      var lbAllText = document.getElementById('lb-all-text');
+      var lbAllSend = document.getElementById('lb-all-send');
+
+      function sendToAll() {
+        var text = lbAllText ? lbAllText.value : '';
+        if (!String(text || '').trim()) return;
+        ownerPost('/message/all', { text: text }).then(function (out) {
+          if (!out.ok) { ownerNote('the relay said no'); return; }
+          lbAllText.value = '';
+          lbAllSend.textContent = 'sent to all';
+          setTimeout(function () { lbAllSend.textContent = 'send to all'; }, 1600);
+        }).catch(function () { ownerNote('the relay did not answer'); });
+      }
+
+      if (lbAllSend) lbAllSend.addEventListener('click', sendToAll);
+      if (lbAllText) lbAllText.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter') { e.preventDefault(); sendToAll(); }
+      });
 
       function openOwnerTools() {
         var on = !!user && isOwner(user);
