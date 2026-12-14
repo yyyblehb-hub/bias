@@ -369,7 +369,8 @@
     text-decoration: line-through;
   }
 
-  .lb-player .mod {
+  .lb-player .mod,
+  .lb-all .mod {
     flex: none;
     padding: 6px 9px;
     background: rgba(22, 20, 24, 0.9);
@@ -383,9 +384,11 @@
     cursor: pointer;
   }
 
-  .lb-player .mod:hover { border-color: #ffffff; }
+  .lb-player .mod:hover,
+  .lb-all .mod:hover { border-color: #ffffff; }
 
-  .lb-player .mail-in {
+  .lb-player .mail-in,
+  .lb-all .mail-in {
     flex: 1;
     min-width: 0;
     height: 30px;
@@ -399,7 +402,8 @@
     outline: none;
   }
 
-  .lb-player .mail-in:focus { border-color: #8a8a8a; }
+  .lb-player .mail-in:focus,
+  .lb-all .mail-in:focus { border-color: #8a8a8a; }
 
   /* One line above the player list: the words that go to every player. */
   .lb-all {
@@ -4110,7 +4114,7 @@
       }
 
       // A copy of an older build reloads once, so nobody plays an old game.
-      var BUILD = 'r148';
+      var BUILD = 'r149';
 
       function checkBuild() {
         try {
