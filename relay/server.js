@@ -27,7 +27,7 @@ const MAX_RUNS = 50;
 
 // The owner plays for fun: the name never takes a place on a board.
 const OWNER = 'sernik';
-const BUILD = 'r61';
+const BUILD = 'r62';
 const STARTED = Date.now();
 // Names that only ever came from test runs. "duelhost" was one test page in a
 // two-page duel run; its empty row is dropped on the next load.
@@ -240,8 +240,8 @@ const RESET_OPEN = process.env.RESET_OPEN === '1';
 // One-time cleanup: two test rows reached the live board by mistake. They are
 // dropped once, and the marker saved with the board stops this from running
 // again, so a real player of that name is free to play later.
-const PURGE = ['Tomek', 'Zdzichu'];
-const PURGE_MARK = 2;
+const PURGE = ['Tomek', 'Zdzichu', 'Kasia', 'QaCombo'];
+const PURGE_MARK = 3;
 
 const saved = { ready: false, saving: false, timer: null, again: false };
 
@@ -396,6 +396,8 @@ async function loadSaved(tries) {
           if (board.delete(name)) pruned = true;
           for (const [key, row] of runs) if (row.name === name) { runs.delete(key); pruned = true; }
           if (owners.delete(name)) pruned = true;
+          if (hidden.delete(name)) pruned = true;
+          if (messages.delete(name)) pruned = true;
         }
       }
       saved.ready = true;
