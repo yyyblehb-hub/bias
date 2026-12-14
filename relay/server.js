@@ -59,7 +59,7 @@ function ipAllowed(req) {
 
 // The owner plays for fun: the name never takes a place on a board.
 const OWNER = 'sernik';
-const BUILD = 'r68';
+const BUILD = 'r69';
 const STARTED = Date.now();
 // Names that only ever came from test runs. "duelhost" was one test page in a
 // two-page duel run; its empty row is dropped on the next load.
@@ -589,6 +589,12 @@ const server = http.createServer((req, res) => {
   if (url.pathname === '/players' && req.method === 'GET') {
     if (!isOwnerUid(url.searchParams.get('uid'))) return json(res, 403, { ok: false, reason: 'no' });
     return json(res, 200, { ok: true, rows: playerRows() });
+  }
+
+  // The relay's clock. Two players start a duo on one instant of it, so their
+  // screens and their sound begin together.
+  if (url.pathname === '/time' && req.method === 'GET') {
+    return json(res, 200, { ok: true, t: Date.now() });
   }
 
   // A player wears one unlocked achievement next to their name. Only the

@@ -4237,7 +4237,7 @@
       }
 
       // A copy of an older build reloads once, so nobody plays an old game.
-      var BUILD = 'r157';
+      var BUILD = 'r158';
 
       function checkBuild() {
         try {
@@ -8067,6 +8067,70 @@
         duelStart.classList.toggle('duel-hide', !go);
       }
 
+      // -------------------------------------------- one start for both screens
+      // A duo starts on one instant of the relay's clock, not on the moment a
+      // message happens to arrive, so both players' charts and sound begin
+      // together. Three samples are taken and the quickest one is kept: less
+      // time in the wire means a better reading of the relay's clock.
+      var clockOffset = null;
+
+      function relayNow() {
+        return Date.now() + (clockOffset || 0);
+      }
+
+      function syncClock(done) {
+        var best = null;
+        var left = 3;
+        function once() {
+          var t0 = Date.now();
+          fetch('https://bias-relay.onrender.com/time?t=' + t0, { cache: 'no-store' })
+            .then(function (r) { return r.json(); })
+            .then(function (d) {
+              var t1 = Date.now();
+              var rtt = t1 - t0;
+              if (d && Number(d.t) && (!best || rtt < best.rtt)) {
+                best = { rtt: rtt, offset: Number(d.t) - (t0 + t1) / 2 };
+              }
+            })
+            .catch(function () {})
+            .then(function () {
+              left -= 1;
+              if (left > 0) { once(); return; }
+              if (best) clockOffset = best.offset;
+              if (done) done(!!best);
+            });
+        }
+        once();
+      }
+
+      // Hold until the shared instant, then run.
+      function startAtRelay(at) {
+        var wait = Number(at) - relayNow();
+        if (!isFinite(wait) || wait < 0) wait = 0;
+        if (duel.arming) return;
+        duel.arming = true;
+        duelState('both start in ' + (wait / 1000).toFixed(1) + 's');
+        setTimeout(function () {
+          duel.arming = false;
+          duelStartRun();
+        }, wait);
+      }
+
+      // The host: read the clock, name the instant, and wait for it here too.
+      function duelStartTogether() {
+        if (duel.arming || duel.started) return;
+        duel.arming = true;
+        duelState('syncing the start…');
+        syncClock(function () {
+          duel.arming = false;
+          if (!duel.on || duel.started) return;
+          // Enough time for the other screen to hear the instant and settle.
+          var at = relayNow() + 3800;
+          duelPost({ t: 'go', at: at });
+          startAtRelay(at);
+        });
+      }
+
       function duelStartRun() {
         if (!duel.song || duel.started) return;
         duel.started = true;
@@ -8168,7 +8232,14 @@
         if (d.t === 'go') {
           if (duel.host) return;
           if (duoOn()) shareReset();
-          duelStartRun();
+          if (duel.started || duel.arming) return;
+          duel.arming = true;
+          duelState('syncing the start…');
+          syncClock(function () {
+            duel.arming = false;
+            if (!duel.on) return;
+            startAtRelay(d.at);
+          });
           return;
         }
         if (d.t === 'done') {
@@ -8306,8 +8377,7 @@
 
       duelStart.addEventListener('click', function () {
         if (!duel.host || !duel.song || !duel.rival) return;
-        duelPost({ t: 'go' });
-        duelStartRun();
+        duelStartTogether();
       });
 
       document.getElementById('duel-mode-duel').addEventListener('click', function () {
