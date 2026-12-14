@@ -4156,7 +4156,10 @@
           if (!e || !e.name || blockedName(e.name) || hiddenNames[e.name]) return;
           var cur = byName[e.name];
           if (!cur || (e.score || 0) > (cur.score || 0)) {
-            byName[e.name] = { name: e.name, score: e.score || 0, max: e.max || 0, at: e.at || 0 };
+            byName[e.name] = {
+              name: e.name, score: e.score || 0, max: e.max || 0, at: e.at || 0,
+              badge: e.badge || (cur && cur.badge) || ''
+            };
           }
         }
         var cached = read(KEY_BOARD, []);
@@ -4167,7 +4170,14 @@
           if (cached[i] && isOwner(cached[i].name)) continue;
           add(cached[i]);
         }
-        for (i = 0; i < list.length; i++) add(list[i]);
+        for (i = 0; i < list.length; i++) {
+          add(list[i]);
+          // The relay is the truth on badges: a player who took one off loses it
+          // on every board, even where this browser kept a copy.
+          if (list[i] && list[i].name && byName[list[i].name]) {
+            byName[list[i].name].badge = list[i].badge || '';
+          }
+        }
         var out = [];
         for (var key in byName) {
           if (Object.prototype.hasOwnProperty.call(byName, key)) out.push(byName[key]);
@@ -4227,7 +4237,7 @@
       }
 
       // A copy of an older build reloads once, so nobody plays an old game.
-      var BUILD = 'r156';
+      var BUILD = 'r157';
 
       function checkBuild() {
         try {
