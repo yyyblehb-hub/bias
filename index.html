@@ -316,6 +316,145 @@
     white-space: nowrap;
   }
 
+  /* The owner's tools under the board: every player, hidden ones too, with
+     hide, remove and a message. Only his own browser sees this. */
+  .lb-tools {
+    flex: 0 0 auto;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    max-height: 32vh;
+    overflow-y: auto;
+    padding-top: 2px;
+  }
+
+  .lb-players {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .lb-player {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 46px;
+    padding: 6px 10px;
+    background: #050505;
+    border: 1px solid #1f1f1f;
+    border-radius: 9px;
+    font-family: "Cinzel", "Times New Roman", serif;
+    font-size: clamp(11px, 0.84vw, 13px);
+    letter-spacing: 0.02em;
+    color: #f2f2f2;
+  }
+
+  .lb-player .who {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+
+  .lb-player .val {
+    flex: none;
+    color: #8a8a8a;
+    font-size: clamp(10px, 0.76vw, 12px);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .lb-player.hidden-row .who {
+    color: #6e6e6e;
+    text-decoration: line-through;
+  }
+
+  .lb-player .mod {
+    flex: none;
+    padding: 6px 9px;
+    background: rgba(22, 20, 24, 0.9);
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    border-radius: 7px;
+    color: #f2f2f2;
+    font: inherit;
+    font-size: clamp(9px, 0.68vw, 11px);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    cursor: pointer;
+  }
+
+  .lb-player .mod:hover { border-color: #ffffff; }
+
+  .lb-player .mail-in {
+    flex: 1;
+    min-width: 0;
+    height: 30px;
+    padding: 0 8px;
+    background: #111111;
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    border-radius: 6px;
+    color: #ffffff;
+    font-family: inherit;
+    font-size: clamp(10px, 0.76vw, 12px);
+    outline: none;
+  }
+
+  .lb-player .mail-in:focus { border-color: #8a8a8a; }
+
+  /* The owner's message on the menu, under the three buttons: the words, and
+     the name they came from. Nothing else. */
+  .mail {
+    display: none;
+    position: relative;
+    width: min(420px, 100%);
+    margin: 14px auto 0;
+    padding: 12px 34px 12px 14px;
+    background: rgba(9, 8, 11, 0.78);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    border-radius: 10px;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+    font-family: "Cinzel", "Times New Roman", serif;
+    text-align: left;
+    color: #f2f2f2;
+  }
+
+  .mail.open { display: block; }
+
+  .mail p {
+    margin: 0;
+    font-size: clamp(12px, 0.9vw, 14px);
+    line-height: 1.45;
+    overflow-wrap: anywhere;
+  }
+
+  .mail p + p { margin-top: 10px; }
+
+  .mail .from {
+    margin-top: 5px;
+    font-size: clamp(9px, 0.72vw, 11px);
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: #8a8a8a;
+  }
+
+  .mail .mail-x {
+    position: absolute;
+    top: 6px;
+    right: 8px;
+    width: 22px;
+    height: 22px;
+    padding: 0;
+    background: none;
+    border: 0;
+    color: #6e6e6e;
+    font-family: inherit;
+    font-size: 15px;
+    line-height: 1;
+    cursor: pointer;
+  }
+
+  .mail .mail-x:hover { color: #ffffff; }
+
   .empty {
     padding: 4px 0 14px;
     text-align: center;
@@ -3137,6 +3276,9 @@
         <button type="button" id="btn-settings">Settings</button>
         <button type="button" id="btn-achievements">Achievements</button>
       </div>
+
+      <!-- A message from the owner: the words and the name, nothing more. -->
+      <div class="mail" id="mail" hidden></div>
     </div>
 
     <!-- Which layout is running: the phone one or the PC one. -->
@@ -3167,6 +3309,12 @@
         <button type="button" class="close-btn" data-close>Close</button>
       </div>
       <div class="lb-rows" id="lb-rows"></div>
+      <!-- The owner's player list: every player, with hide, remove and a
+           message. It stays hidden for everyone else. -->
+      <div class="lb-tools" id="lb-tools" hidden>
+        <h3 class="set-title">Players</h3>
+        <div class="lb-players" id="lb-players"></div>
+      </div>
     </div>
   </div>
 
@@ -3629,10 +3777,12 @@
       // in this browser is only the fallback for when the relay is down.
       var SHARED = null;
       var BOARD_URL = 'https://bias-relay.onrender.com/scores';
+      // Names the owner hid: the relay keeps them, but no board shows them.
+      var hiddenNames = {};
 
       function ranked() {
         var list = (SHARED !== null ? SHARED : scores).filter(function (e) {
-          return e && !blockedName(e.name);
+          return e && !blockedName(e.name) && !hiddenNames[e.name];
         });
         var owner = null;
         var rest = [];
@@ -3660,7 +3810,7 @@
       function mergeBoard(list) {
         var byName = {};
         function add(e) {
-          if (!e || !e.name || blockedName(e.name)) return;
+          if (!e || !e.name || blockedName(e.name) || hiddenNames[e.name]) return;
           var cur = byName[e.name];
           if (!cur || (e.score || 0) > (cur.score || 0)) {
             byName[e.name] = { name: e.name, score: e.score || 0, max: e.max || 0, at: e.at || 0 };
@@ -3688,7 +3838,9 @@
         try {
           // The owner's points come from the owner's own runs, so a browser
           // copy of his row never goes back to the board.
-          var send = rows.filter(function (e) { return e && !isOwner(e.name); });
+          var send = rows.filter(function (e) {
+            return e && !isOwner(e.name) && !hiddenNames[e.name];
+          });
           if (!send.length) return;
           fetch(BOARD_URL, {
             method: 'POST',
@@ -3732,7 +3884,7 @@
       }
 
       // A copy of an older build reloads once, so nobody plays an old game.
-      var BUILD = 'r141';
+      var BUILD = 'r142';
 
       function checkBuild() {
         try {
@@ -3761,7 +3913,20 @@
         try {
           fetch(BOARD_URL, { cache: 'no-store' })
             .then(function (r) { return r.json(); })
-            .then(readBoard)
+            .then(function (list) {
+              if (!Array.isArray(list)) { readBoard(list); return; }
+              // The hidden names come with the board, so this browser drops
+              // them from its own copy too, not only from the relay.
+              return fetch('https://bias-relay.onrender.com/hidden?t=' + Date.now(), { cache: 'no-store' })
+                .then(function (r) { return r.json(); })
+                .then(function (names) {
+                  if (!Array.isArray(names)) return;
+                  hiddenNames = {};
+                  names.forEach(function (n) { hiddenNames[n] = 1; });
+                })
+                .catch(function () {})
+                .then(function () { readBoard(list); });
+            })
             .catch(boardDown);
         } catch (e) { /* the local copy still shows */ }
       }
@@ -3821,6 +3986,206 @@
           lbRows.appendChild(row);
         });
       }
+
+      // ------------------------------------------- the owner's player tools
+      // He sees every player here, hidden ones too, and can hide a player,
+      // remove them for good, or write them one message. The relay wants his
+      // own browser id, so his name in another browser gets nothing.
+      var LB_RELAY = 'https://bias-relay.onrender.com';
+      var lbTools = document.getElementById('lb-tools');
+      var lbPlayers = document.getElementById('lb-players');
+      var ownerMail = document.getElementById('mail');
+
+      function ownerNote(text) {
+        if (!lbPlayers) return;
+        lbPlayers.textContent = '';
+        var p = document.createElement('p');
+        p.className = 'empty';
+        p.textContent = text;
+        lbPlayers.appendChild(p);
+      }
+
+      function ownerPost(path, payload) {
+        payload.uid = uid;
+        return fetch(LB_RELAY + path, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        }).then(function (r) {
+          return r.json().catch(function () { return {}; }).then(function (data) {
+            return { ok: r.ok, data: data || {} };
+          });
+        });
+      }
+
+      function hidePlayer(name, hide) {
+        ownerPost('/players/hide', { name: name, hidden: hide }).then(function (out) {
+          if (!out.ok) { ownerNote('the relay said no'); return; }
+          loadBoard();
+          renderPlayers(out.data.rows);
+        }).catch(function () { ownerNote('the relay did not answer'); });
+      }
+
+      function removePlayer(name) {
+        ownerPost('/players/remove', { name: name }).then(function (out) {
+          if (!out.ok) { ownerNote('the relay said no'); return; }
+          loadBoard();
+          renderPlayers(out.data.rows);
+        }).catch(function () { ownerNote('the relay did not answer'); });
+      }
+
+      function sendMessage(name, text, row, btn) {
+        if (!String(text || '').trim()) return;
+        ownerPost('/message', { name: name, text: text }).then(function (out) {
+          if (!out.ok) { ownerNote('the relay said no'); return; }
+          var box = row.querySelector('.mail-in');
+          var send = row.querySelector('.mail-send');
+          if (box) box.remove();
+          if (send) send.remove();
+          btn.textContent = 'sent';
+          setTimeout(function () { btn.textContent = 'message'; }, 1400);
+        }).catch(function () { ownerNote('the relay did not answer'); });
+      }
+
+      function askMessage(row, name, btn) {
+        if (!row || row.querySelector('.mail-in')) return;
+        var box = document.createElement('input');
+        box.className = 'mail-in';
+        box.type = 'text';
+        box.maxLength = 200;
+        box.placeholder = 'to ' + name;
+        box.setAttribute('aria-label', 'Message to ' + name);
+        var send = document.createElement('button');
+        send.type = 'button';
+        send.className = 'mod mail-send';
+        send.textContent = 'send';
+        row.appendChild(box);
+        row.appendChild(send);
+        box.focus();
+        function go() { sendMessage(name, box.value, row, btn); }
+        send.addEventListener('click', go);
+        box.addEventListener('keydown', function (e) {
+          if (e.key === 'Enter') { e.preventDefault(); go(); }
+        });
+      }
+
+      function renderPlayers(rows) {
+        if (!lbPlayers) return;
+        lbPlayers.textContent = '';
+        if (!Array.isArray(rows) || !rows.length) { ownerNote('no players yet'); return; }
+        rows.forEach(function (p) {
+          if (!p || !p.name) return;
+          var row = document.createElement('div');
+          row.className = 'lb-player' + (p.hidden ? ' hidden-row' : '');
+          var who = document.createElement('span');
+          who.className = 'who';
+          who.textContent = p.name;
+          var val = document.createElement('span');
+          val.className = 'val';
+          val.textContent = commas(p.score || 0);
+          var hide = document.createElement('button');
+          hide.type = 'button';
+          hide.className = 'mod';
+          hide.textContent = p.hidden ? 'show' : 'hide';
+          hide.addEventListener('click', function () { hidePlayer(p.name, !p.hidden); });
+          var kill = document.createElement('button');
+          kill.type = 'button';
+          kill.className = 'mod';
+          kill.textContent = 'remove';
+          kill.addEventListener('click', function () { removePlayer(p.name); });
+          var mail = document.createElement('button');
+          mail.type = 'button';
+          mail.className = 'mod';
+          mail.textContent = 'message';
+          mail.addEventListener('click', function () { askMessage(row, p.name, mail); });
+          row.appendChild(who);
+          row.appendChild(val);
+          row.appendChild(hide);
+          row.appendChild(kill);
+          row.appendChild(mail);
+          lbPlayers.appendChild(row);
+        });
+      }
+
+      function loadPlayers() {
+        if (!lbPlayers || !user || !isOwner(user)) return;
+        try {
+          fetch(LB_RELAY + '/players?uid=' + encodeURIComponent(uid) + '&t=' + Date.now(), { cache: 'no-store' })
+            .then(function (r) {
+              return r.json().catch(function () { return {}; }).then(function (data) {
+                if (!r.ok) { ownerNote('only the owner\'s own browser can do this'); return; }
+                renderPlayers(data.rows);
+              });
+            })
+            .catch(function () { ownerNote('the relay did not answer'); });
+        } catch (e) {}
+      }
+
+      function openOwnerTools() {
+        var on = !!user && isOwner(user);
+        if (lbTools) lbTools.hidden = !on;
+        if (!on) return;
+        ownerNote('loading players…');
+        loadPlayers();
+      }
+
+      // ------------------------------------------ the owner's message, menu
+      // The words sit under the menu buttons, with the name they came from,
+      // until that browser closes them.
+      var KEY_MAIL_SEEN = 'bias.mailseen';
+
+      function closeMail() {
+        if (!ownerMail) return;
+        ownerMail.textContent = '';
+        ownerMail.hidden = true;
+        ownerMail.classList.remove('open');
+      }
+
+      function showMail(rows) {
+        if (!ownerMail) return;
+        var seen = read(KEY_MAIL_SEEN, []);
+        var list = (rows || []).filter(function (m) {
+          return m && m.text && seen.indexOf(m.id) === -1;
+        });
+        if (!list.length) { closeMail(); return; }
+        ownerMail.textContent = '';
+        list.slice(-3).forEach(function (m) {
+          var text = document.createElement('p');
+          text.textContent = m.text;
+          var from = document.createElement('p');
+          from.className = 'from';
+          from.textContent = 'from ' + (m.from || 'Sernik');
+          ownerMail.appendChild(text);
+          ownerMail.appendChild(from);
+        });
+        var x = document.createElement('button');
+        x.type = 'button';
+        x.className = 'mail-x';
+        x.textContent = '\u00d7';
+        x.setAttribute('aria-label', 'Close the message');
+        x.addEventListener('click', function () {
+          var keep = read(KEY_MAIL_SEEN, []);
+          list.forEach(function (m) { if (keep.indexOf(m.id) === -1) keep.push(m.id); });
+          write(KEY_MAIL_SEEN, keep.slice(-60));
+          closeMail();
+        });
+        ownerMail.appendChild(x);
+        ownerMail.hidden = false;
+        ownerMail.classList.add('open');
+      }
+
+      function loadMail() {
+        if (!user || isOwner(user)) return;
+        try {
+          fetch(LB_RELAY + '/message?name=' + encodeURIComponent(user) + '&t=' + Date.now(), { cache: 'no-store' })
+            .then(function (r) { return r.ok ? r.json() : null; })
+            .then(function (data) { if (data && Array.isArray(data.rows)) showMail(data.rows); })
+            .catch(function () {});
+        } catch (e) {}
+      }
+
+      setTimeout(loadMail, 2600);
+      setInterval(loadMail, 30000);
 
       // Each song has its own board: the best 50 clears, by accuracy. It sits
       // on the right of the list and fills in when a song is picked.
@@ -6578,6 +6943,7 @@
       document.getElementById('tab-leaderboard').addEventListener('click', function () {
         renderLeaderboard();
         loadBoard();
+        openOwnerTools();
         openOverlay(lbOverlay);
       });
 

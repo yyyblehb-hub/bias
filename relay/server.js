@@ -27,7 +27,7 @@ const MAX_RUNS = 50;
 
 // The owner plays for fun: the name never takes a place on a board.
 const OWNER = 'sernik';
-const BUILD = 'r58';
+const BUILD = 'r59';
 const STARTED = Date.now();
 // Names that only ever came from test runs. "duelhost" was one test page in a
 // two-page duel run; its empty row is dropped on the next load.
@@ -37,8 +37,17 @@ const BLOCKED = new Set(['me', 'bot', 'tester', 'player', 'buffy', 'buffytest', 
 // Compared as written, so the real "radmehr" is not touched by "Radmehr".
 const RETIRED = new Set(['Radmehr', 'zed', 'MobileTest']);
 
+// The owner's own tools. A hidden name keeps its rows but shows on no board.
+// A gone name is removed for good: its rows are deleted, and a browser copy
+// that still remembers it is refused, the same way a retired name is.
+const hidden = new Set();
+const gone = new Set();
+// One message per player, from the owner. The last ten are kept.
+const messages = new Map(); // name -> [{ id, text, at, from }]
+let msgSeq = 0;
+
 function isRetired(name) {
-  return RETIRED.has(String(name || ''));
+  return RETIRED.has(String(name || '')) || gone.has(name);
 }
 
 // Only the songs in the game can be counted, so a stray request cannot fill
@@ -52,7 +61,7 @@ const runs = new Map(); // song + '\n' + name -> { name, song, acc, score, at }
 
 function boardRows() {
   const out = [...board.values()]
-    .filter(row => row.name.toLowerCase() !== OWNER)
+    .filter(row => row.name.toLowerCase() !== OWNER && !hidden.has(row.name) && !gone.has(row.name))
     .sort((a, b) => b.score - a.score || a.name.localeCompare(b.name))
     .slice(0, MAX_ROWS);
   // The owner keeps no place in the ranking: the row goes last, tagged, and
@@ -71,6 +80,7 @@ function runRows(song) {
   for (const row of runs.values()) {
     if (row.song !== song) continue;
     if (row.name.toLowerCase() === OWNER) continue;
+    if (hidden.has(row.name) || gone.has(row.name)) continue;
     out.push(row);
   }
   out.sort((a, b) => b.acc - a.acc || b.score - a.score || a.name.localeCompare(b.name));
@@ -82,6 +92,31 @@ function ownerRun(song) {
     if (row.song === song && row.name.toLowerCase() === OWNER) return row;
   }
   return null;
+}
+
+// Every player the relay knows, hidden ones too, so the owner sees the whole
+// list and not only what a board shows.
+function playerRows() {
+  const out = [];
+  const seen = new Set();
+  for (const row of board.values()) {
+    if (row.name.toLowerCase() === OWNER) continue;
+    out.push({ name: row.name, score: row.score, max: row.max, at: row.at, hidden: hidden.has(row.name) });
+    seen.add(row.name);
+  }
+  for (const name of owners.keys()) {
+    if (seen.has(name) || name.toLowerCase() === OWNER) continue;
+    out.push({ name, score: 0, max: 0, at: 0, hidden: hidden.has(name) });
+    seen.add(name);
+  }
+  out.sort((a, b) => b.score - a.score || a.name.localeCompare(b.name));
+  return out;
+}
+
+// The words the owner sent to one player. A player reads only their own name.
+function messageRows(name) {
+  const who = cleanName(name);
+  return who ? (messages.get(who) || []).slice(-10) : [];
 }
 
 // Every song in the game, with a count of the runs it has taken.
@@ -120,6 +155,19 @@ function nameFree(name, uid) {
 function ownerUid() {
   for (const [name, uid] of owners) if (name.toLowerCase() === OWNER) return uid;
   return '';
+}
+
+// The owner's own browser, and no other: a browser that only uses his name
+// gets nothing from the tools below.
+function isOwnerUid(uid) {
+  const mine = ownerUid();
+  return !!mine && String(uid || '') === mine;
+}
+
+// His name as he wrote it, for the "from" line of a message.
+function ownerName() {
+  for (const name of owners.keys()) if (name.toLowerCase() === OWNER) return name;
+  return 'Sernik';
 }
 
 function room(code) {
@@ -199,7 +247,11 @@ function savedText() {
     board: [...board.values()],
     runs: [...runs.values()],
     owners: [...owners.entries()],
-    plays: [...plays.entries()]
+    plays: [...plays.entries()],
+    hidden: [...hidden],
+    gone: [...gone],
+    messages: [...messages.entries()],
+    msgSeq
   });
 }
 
@@ -266,6 +318,36 @@ function putRunRow(row) {
 
 function mergeSaved(doc) {
   if (!doc) return;
+  if (Array.isArray(doc.hidden)) {
+    for (const raw of doc.hidden) {
+      const who = cleanName(raw);
+      if (who) hidden.add(who);
+    }
+  }
+  if (Array.isArray(doc.gone)) {
+    for (const raw of doc.gone) {
+      const who = cleanName(raw);
+      if (who) gone.add(who);
+    }
+  }
+  if (Array.isArray(doc.messages)) {
+    for (const pair of doc.messages) {
+      if (!Array.isArray(pair) || !pair[0] || !Array.isArray(pair[1])) continue;
+      const who = cleanName(pair[0]);
+      if (!who) continue;
+      const list = pair[1]
+        .filter(m => m && m.text)
+        .map(m => ({
+          id: Math.max(0, Math.floor(Number(m.id) || 0)),
+          text: String(m.text).slice(0, 200),
+          at: Math.max(0, Math.floor(Number(m.at) || 0)),
+          from: String(m.from || ownerName()).slice(0, 16)
+        }))
+        .slice(-10);
+      for (const m of list) msgSeq = Math.max(msgSeq, m.id);
+      if (list.length) messages.set(who, list);
+    }
+  }
   if (Array.isArray(doc.plays)) {
     for (const pair of doc.plays) {
       if (!Array.isArray(pair) || !SONGS.has(String(pair[0]))) continue;
@@ -384,6 +466,70 @@ const server = http.createServer((req, res) => {
     owners.clear();
     saveNow();
     return json(res, 200, []);
+  }
+
+  // ---------------------------------------------- the owner's own tools
+  // Every player, hidden ones too. Only the owner's browser id gets in.
+  if (url.pathname === '/players' && req.method === 'GET') {
+    if (!isOwnerUid(url.searchParams.get('uid'))) return json(res, 403, { ok: false, reason: 'no' });
+    return json(res, 200, { ok: true, rows: playerRows() });
+  }
+
+  // The hidden names, so a browser can drop them from its own copy too.
+  if (url.pathname === '/hidden' && req.method === 'GET') {
+    return json(res, 200, [...hidden]);
+  }
+
+  // Hide a player from every board, or bring them back.
+  if (url.pathname === '/players/hide' && req.method === 'POST') {
+    return body(req, res, 2000, data => {
+      if (!isOwnerUid(data.uid)) return json(res, 403, { ok: false, reason: 'no' });
+      const name = cleanName(data.name);
+      if (!name || name.toLowerCase() === OWNER) return json(res, 400, { ok: false, reason: 'name' });
+      if (data.hidden === false) hidden.delete(name);
+      else hidden.add(name);
+      saveSoon();
+      return json(res, 200, { ok: true, rows: playerRows() });
+    });
+  }
+
+  // Remove a player: no row on any board, no song runs, and the name cannot
+  // come back from a browser copy.
+  if (url.pathname === '/players/remove' && req.method === 'POST') {
+    return body(req, res, 2000, data => {
+      if (!isOwnerUid(data.uid)) return json(res, 403, { ok: false, reason: 'no' });
+      const name = cleanName(data.name);
+      if (!name || name.toLowerCase() === OWNER) return json(res, 400, { ok: false, reason: 'name' });
+      board.delete(name);
+      for (const [key, row] of runs) if (row.name === name) runs.delete(key);
+      owners.delete(name);
+      messages.delete(name);
+      hidden.delete(name);
+      gone.add(name);
+      saveSoon();
+      return json(res, 200, { ok: true, rows: playerRows() });
+    });
+  }
+
+  // A message from the owner to one player. The player reads their own list
+  // by name, so the words show in that player's menu.
+  if (url.pathname === '/message') {
+    if (req.method === 'GET') return json(res, 200, { ok: true, rows: messageRows(url.searchParams.get('name')) });
+    if (req.method === 'POST') {
+      return body(req, res, 4000, data => {
+        if (!isOwnerUid(data.uid)) return json(res, 403, { ok: false, reason: 'no' });
+        const name = cleanName(data.name);
+        const text = String(data.text || '').replace(/\s+/g, ' ').trim().slice(0, 200);
+        if (!name || !text) return json(res, 400, { ok: false, reason: 'empty' });
+        if (name.toLowerCase() === OWNER) return json(res, 400, { ok: false, reason: 'name' });
+        const list = messages.get(name) || [];
+        list.push({ id: ++msgSeq, text, at: Date.now(), from: ownerName() });
+        while (list.length > 10) list.shift();
+        messages.set(name, list);
+        saveSoon();
+        return json(res, 200, { ok: true, rows: playerRows() });
+      });
+    }
   }
 
   // Take a name. One name, one player.
