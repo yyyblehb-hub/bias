@@ -1823,6 +1823,7 @@
   .game.pick-mode .game-top,
   .game.pick-mode .game-score,
   .game.pick-mode .game-judges,
+  .game.pick-mode .combo-pop,
   .game.pick-mode .game-health,
   .game.pick-mode .game-health-pct,
   .game.pick-mode .touch-pads {
@@ -2477,6 +2478,59 @@
   .judge-pop.great { color: #b6c2a0; }
   .judge-pop.bad { color: #b08458; }
   .judge-pop.miss { color: #a05555; }
+
+  /* The combo, right under the judgement pop. It stays while the combo runs
+     and flashes in again on every note that keeps it alive. A miss takes it
+     off the screen. */
+  .combo-pop {
+    position: absolute;
+    z-index: 4;
+    top: calc(42% + 46 * var(--u));
+    left: 50%;
+    display: flex;
+    align-items: baseline;
+    gap: calc(8 * var(--u));
+    transform: translate(-50%, -50%);
+    opacity: 0;
+    transition: opacity 180ms ease;
+    font-weight: 700;
+    text-transform: uppercase;
+    text-shadow:
+      calc(2 * var(--u)) 0 0 #05050a,
+      calc(-2 * var(--u)) 0 0 #05050a,
+      0 calc(2 * var(--u)) 0 #05050a,
+      0 calc(-2 * var(--u)) 0 #05050a,
+      0 calc(3 * var(--v)) 0 #05050a;
+    will-change: transform, opacity;
+    pointer-events: none;
+    white-space: nowrap;
+  }
+
+  .combo-pop.on { opacity: 1; }
+
+  .combo-pop b {
+    font-size: calc(38 * var(--u));
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    font-variant-numeric: tabular-nums;
+    color: #ffffff;
+  }
+
+  .combo-pop span {
+    font-size: calc(13 * var(--u));
+    letter-spacing: 0.24em;
+    color: #d8d6d2;
+  }
+
+  .combo-pop.hit {
+    animation: combo-hit 300ms cubic-bezier(0.18, 0.89, 0.28, 1);
+  }
+
+  @keyframes combo-hit {
+    0% { opacity: 0; transform: translate(-50%, -50%) scale(1.34); }
+    40% { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+    100% { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+  }
 
   /* Results, styled after the reference's "Track failed" card. */
   .game-result {
@@ -3139,6 +3193,9 @@
 
     .game-count { font-size: calc(110 * var(--u)); }
     .judge-pop { font-size: calc(38 * var(--u)); }
+    .combo-pop { top: calc(42% + 32 * var(--u)); gap: 6px; }
+    .combo-pop b { font-size: calc(26 * var(--u)); }
+    .combo-pop span { font-size: calc(9 * var(--u)); letter-spacing: 0.18em; }
 
     /* The four touch keys: wide, low, and under a thumb. They sit just
        under the key row so no note or key hides behind them. */
@@ -3518,6 +3575,7 @@
     </ul>
     <div class="game-count" id="game-count">GO!</div>
     <div class="judge-pop" id="judge-pop"></div>
+    <div class="combo-pop" id="combo-pop"><b id="combo-pop-n">0</b><span>combo</span></div>
     <div class="game-result" id="game-result"></div>
   </section>
 
@@ -3884,7 +3942,7 @@
       }
 
       // A copy of an older build reloads once, so nobody plays an old game.
-      var BUILD = 'r142';
+      var BUILD = 'r143';
 
       function checkBuild() {
         try {
@@ -5117,6 +5175,8 @@
       var healthFill = document.getElementById('game-health-fill');
       var healthPct = document.getElementById('game-health-pct');
       var judgePop = document.getElementById('judge-pop');
+      var comboPop = document.getElementById('combo-pop');
+      var comboPopNum = document.getElementById('combo-pop-n');
       var judgeCounters = {};
       var keyEls = [];
       var padEls = [];
@@ -5173,6 +5233,22 @@
         judgePop.classList.add('show');
       }
 
+      // The combo under the judgement: it flashes in again every time the
+      // combo goes up, and leaves the screen when a miss breaks it.
+      function flashCombo(n) {
+        if (!comboPop) return;
+        comboPopNum.textContent = String(n);
+        comboPop.classList.add('on');
+        comboPop.classList.remove('hit');
+        void comboPop.offsetWidth;
+        comboPop.classList.add('hit');
+      }
+
+      function clearCombo() {
+        if (!comboPop) return;
+        comboPop.classList.remove('on', 'hit');
+      }
+
       function refreshHud() {
         gameScoreEl.textContent = String(run.score);
         gameAccEl.textContent = 'accuracy ' + accuracy().toFixed(2) + '%';
@@ -5211,9 +5287,11 @@
         run.health = godActive() ? 100 : Math.max(0, Math.min(100, run.health + health));
         if (j.name === 'miss') {
           run.combo = 0;
+          clearCombo();
         } else {
           run.combo += 1;
           if (run.combo > run.maxCombo) run.maxCombo = run.combo;
+          flashCombo(run.combo);
         }
         refreshHud();
         popJudge(j.name);
@@ -6276,6 +6354,7 @@
         // is shown again, so wipe it before the round starts.
         judgePop.className = 'judge-pop';
         judgePop.textContent = '';
+        clearCombo();
         buildKeyHints();
         buildPads();
         soloReset();
@@ -6573,6 +6652,7 @@
         run.judged += 1;
         run.counts.miss += 1;
         run.combo = 0;
+        clearCombo();
         if (!godActive()) run.health = Math.max(0, run.health - 10 * run.tune.penaltyScale);
         refreshHud();
         popJudge('miss');
