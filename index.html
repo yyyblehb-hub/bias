@@ -300,6 +300,36 @@
     color: #5c5c5c;
   }
 
+  /* The badge a player wears: one unlocked achievement, small, by the name. */
+  .lb-left {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+  }
+
+  .name-badge {
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: 26px;
+    height: 26px;
+    border-radius: 50%;
+    background: #0a0a0a;
+    border: 1px solid #333333;
+    font-size: 13px;
+    color: #dcdcdc;
+    overflow: hidden;
+  }
+
+  .name-badge img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    border-radius: 50%;
+  }
+
   .lb-row.me {
     background: #0b0b0b;
     border-color: #ffffff;
@@ -772,6 +802,32 @@
   }
 
   .ach-state.got { color: #ffffff; }
+
+  /* Wear this badge next to your name on the boards. */
+  .ach-equip {
+    margin-top: 16px;
+    min-width: 150px;
+    height: 38px;
+    padding: 0 16px;
+    background: transparent;
+    border: 1px solid #3a3a3a;
+    border-radius: 8px;
+    color: #f2f2f2;
+    font: inherit;
+    font-size: clamp(11px, 0.82vw, 13px);
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    cursor: pointer;
+  }
+
+  .ach-equip:hover,
+  .ach-equip:focus-visible { border-color: #ffffff; }
+
+  .ach-equip.on {
+    background: #ffffff;
+    border-color: #ffffff;
+    color: #050505;
+  }
 
   .ach-desc {
     margin-top: 12px;
@@ -3638,6 +3694,7 @@
           <p class="ach-desc" id="ach-detail-desc"></p>
           <div class="ach-bar"><span id="ach-detail-fill"></span></div>
           <p class="ach-progress" id="ach-detail-progress">0 / 1</p>
+          <button type="button" class="ach-equip" id="ach-detail-equip" hidden>Equip</button>
         </aside>
       </div>
     </div>
@@ -3997,6 +4054,9 @@
       });
       var stats = read(KEY_STATS, { rounds: 0, last: 0, best: 0 });
       var unlocked = read(KEY_ACH, []);
+      // The one unlocked achievement this player wears by their name.
+      var KEY_BADGE = 'bias.badge';
+      var myBadge = read(KEY_BADGE, '');
       // Every song cleared at least once, for the five clears achievement.
       var KEY_CLEARS = 'bias.clears';
       var clears = read(KEY_CLEARS, []);
@@ -4051,6 +4111,7 @@
       var detailDesc = document.getElementById('ach-detail-desc');
       var detailFill = document.getElementById('ach-detail-fill');
       var detailProgress = document.getElementById('ach-detail-progress');
+      var achEquip = document.getElementById('ach-detail-equip');
       var achBody = document.querySelector('.ach-body');
       var achDetailPanel = document.querySelector('.ach-detail');
       var selectedAch = null;
@@ -4166,7 +4227,7 @@
       }
 
       // A copy of an older build reloads once, so nobody plays an old game.
-      var BUILD = 'r155';
+      var BUILD = 'r156';
 
       function checkBuild() {
         try {
@@ -4185,6 +4246,8 @@
 
       setTimeout(checkBuild, 1200);
       setTimeout(function () { claimName(user); }, 1500);
+      // A badge picked before still rides on the name after a reload.
+      setTimeout(function () { if (user && myBadge) pushBadge(); }, 2600);
 
       function boardDown() {
         var note = document.getElementById('lb-note');
@@ -4236,6 +4299,50 @@
         return String(Math.round(n || 0)).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
       }
 
+      // The badge a name wears: this browser's own pick for its own name, or
+      // the one the relay holds for that player.
+      function badgeIdFor(name) {
+        if (!name) return '';
+        if (user && name === user && myBadge) return myBadge;
+        var list = SHARED !== null ? SHARED : scores;
+        for (var i = 0; i < list.length; i++) {
+          if (list[i] && list[i].name === name && list[i].badge) return list[i].badge;
+        }
+        return '';
+      }
+
+      // A small round badge, or nothing when the id is not one of the game's.
+      function badgeNode(id) {
+        var a = id ? achById(id) : null;
+        if (!a) return null;
+        var wrap = document.createElement('span');
+        wrap.className = 'name-badge';
+        wrap.title = a.name;
+        if (a.icon) {
+          var img = document.createElement('img');
+          img.src = a.icon;
+          img.alt = a.name;
+          wrap.appendChild(img);
+        } else {
+          wrap.textContent = a.glyph;
+        }
+        return wrap;
+      }
+
+      // The relay keeps the badge, so every player sees it by the name.
+      function pushBadge() {
+        if (!user) return;
+        try {
+          fetch('https://bias-relay.onrender.com/badge', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ name: user, badge: myBadge, uid: uid })
+          }).then(function (r) { return r.ok ? r.json() : null; })
+            .then(function () { loadBoard(); })
+            .catch(function () {});
+        } catch (e) {}
+      }
+
       function renderLeaderboard() {
         var rows = ranked();
         lbRows.textContent = '';
@@ -4260,10 +4367,15 @@
             tag.textContent = 'owner · unranked';
             who.appendChild(tag);
           }
+          var left = document.createElement('span');
+          left.className = 'lb-left';
+          var chip = badgeNode(badgeIdFor(entry.name));
+          if (chip) left.appendChild(chip);
+          left.appendChild(who);
           var val = document.createElement('span');
           val.className = 'val';
           val.textContent = commas(entry.score);
-          row.appendChild(who);
+          row.appendChild(left);
           row.appendChild(val);
           lbRows.appendChild(row);
         });
@@ -7019,6 +7131,12 @@
         detailDesc.textContent = a.desc;
         detailFill.style.width = Math.round((have / a.target) * 100) + '%';
         detailProgress.textContent = have + ' / ' + a.target;
+        if (achEquip) {
+          var wearing = !!myBadge && myBadge === a.id;
+          achEquip.hidden = !got;
+          achEquip.textContent = wearing ? 'Take off' : 'Equip';
+          achEquip.classList.toggle('on', wearing);
+        }
       }
 
       function renderAchievements() {
@@ -7091,6 +7209,19 @@
         });
 
         renderAchDetail();
+      }
+
+      // Wear this achievement by your name on the boards, or take it off.
+      if (achEquip) {
+        achEquip.addEventListener('click', function () {
+          var a = achById(selectedAch) || ACHIEVEMENTS[0];
+          if (!a || !achDone(a)) return;
+          myBadge = myBadge === a.id ? '' : a.id;
+          write(KEY_BADGE, myBadge);
+          pushBadge();
+          renderAchievements();
+          renderLeaderboard();
+        });
       }
 
       function unlock(id) {

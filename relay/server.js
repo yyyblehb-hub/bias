@@ -59,7 +59,7 @@ function ipAllowed(req) {
 
 // The owner plays for fun: the name never takes a place on a board.
 const OWNER = 'sernik';
-const BUILD = 'r67';
+const BUILD = 'r68';
 const STARTED = Date.now();
 // Names that only ever came from test runs. "duelhost" was one test page in a
 // two-page duel run; its empty row is dropped on the next load.
@@ -74,6 +74,9 @@ const RETIRED = new Set(['Radmehr', 'zed', 'MobileTest']);
 // that still remembers it is refused, the same way a retired name is.
 const hidden = new Set();
 const gone = new Set();
+// The achievement a player wears next to their name on the boards. One per
+// name, kept by the relay so every other player sees the same badge.
+const badges = new Map(); // name -> achievement id
 // One message per player, from the owner. The last ten are kept.
 const messages = new Map(); // name -> [{ id, text, at, from }]
 // One message for everyone at once, from the owner.
@@ -106,12 +109,16 @@ function boardRows() {
     // A row no honest player could hold is not put in front of anyone.
     .filter(row => row.score <= MAX_ROW_POINTS)
     .sort((a, b) => b.score - a.score || a.name.localeCompare(b.name))
-    .slice(0, MAX_ROWS);
+    .slice(0, MAX_ROWS)
+    .map(row => Object.assign({}, row, { badge: badges.get(row.name) || '' }));
   // The owner keeps no place in the ranking: the row goes last, tagged, and
   // still carries the points that were played for.
   for (const row of board.values()) {
     if (row.name.toLowerCase() === OWNER) {
-      out.push({ name: row.name, score: row.score, max: row.max, at: row.at, owner: true });
+      out.push({
+        name: row.name, score: row.score, max: row.max, at: row.at, owner: true,
+        badge: badges.get(row.name) || ''
+      });
       break;
     }
   }
@@ -179,6 +186,10 @@ function clip(n) {
 
 function cleanName(v) {
   return String(v || '').trim().replace(/\s+/g, ' ').slice(0, 16);
+}
+
+function cleanBadge(v) {
+  return String(v || '').trim().toLowerCase().replace(/[^a-z0-9-]/g, '').slice(0, 24);
 }
 
 function cleanSong(v) {
@@ -303,6 +314,7 @@ function savedText() {
     purge: PURGE_MARK,
     hidden: [...hidden],
     gone: [...gone],
+    badges: [...badges.entries()],
     messages: [...messages.entries()],
     broadcasts,
     msgSeq
@@ -384,6 +396,14 @@ function mergeSaved(doc) {
     for (const raw of doc.gone) {
       const who = cleanName(raw);
       if (who) gone.add(who);
+    }
+  }
+  if (Array.isArray(doc.badges)) {
+    for (const pair of doc.badges) {
+      if (!Array.isArray(pair)) continue;
+      const who = cleanName(pair[0]);
+      const id = cleanBadge(pair[1]);
+      if (who && id) badges.set(who, id);
     }
   }
   if (Array.isArray(doc.broadcasts)) {
@@ -569,6 +589,23 @@ const server = http.createServer((req, res) => {
   if (url.pathname === '/players' && req.method === 'GET') {
     if (!isOwnerUid(url.searchParams.get('uid'))) return json(res, 403, { ok: false, reason: 'no' });
     return json(res, 200, { ok: true, rows: playerRows() });
+  }
+
+  // A player wears one unlocked achievement next to their name. Only the
+  // browser that holds the name may change it.
+  if (url.pathname === '/badge' && req.method === 'POST') {
+    return body(req, res, 2000, data => {
+      const name = cleanName(data.name);
+      if (!name || isRetired(name) || BLOCKED.has(name.toLowerCase())) {
+        return json(res, 400, { ok: false, reason: 'name' });
+      }
+      if (!nameFree(name, String(data.uid || ''))) return json(res, 403, { ok: false, reason: 'taken' });
+      const id = cleanBadge(data.badge);
+      if (id) badges.set(name, id);
+      else badges.delete(name);
+      saveSoon();
+      return json(res, 200, { ok: true, badge: id });
+    });
   }
 
   // The hidden names, so a browser can drop them from its own copy too.
