@@ -2430,6 +2430,27 @@
     letter-spacing: 0.04em;
   }
 
+  /* The owner can close a lobby that is still open. */
+  .duel-x {
+    flex: none;
+    width: 24px;
+    height: 24px;
+    padding: 0;
+    background: none;
+    border: 1px solid #2a2a2a;
+    border-radius: 6px;
+    color: #9c9c9c;
+    font-family: inherit;
+    font-size: 13px;
+    line-height: 1;
+    cursor: pointer;
+    transition: border-color 0.18s ease, color 0.18s ease;
+  }
+
+  .duel-x:hover { border-color: #ffffff; color: #ffffff; }
+
+  .duel-close-all { height: 34px; }
+
   /* A duo partner's tap lights the same key here, in a cool edge, so it is
      never taken for your own press. */
   .game-key.remote {
@@ -3621,6 +3642,7 @@
           <p class="duel-state" id="duel-state"></p>
           <h3 class="set-title duel-lobby-title">Open lobbies</h3>
           <div class="duel-lobbies" id="duel-lobbies"></div>
+          <button type="button" class="duel-btn duel-close-all" id="duel-close-all" hidden>Close all lobbies</button>
         </section>
         <section class="duel-pane">
           <h3 class="set-title">Chart</h3>
@@ -4114,7 +4136,7 @@
       }
 
       // A copy of an older build reloads once, so nobody plays an old game.
-      var BUILD = 'r149';
+      var BUILD = 'r150';
 
       function checkBuild() {
         try {
@@ -7563,11 +7585,22 @@
         } catch (e) {}
       }
 
+      // The owner can take a lobby down, even when its host has gone quiet.
+      function ownerCloseLobby(payload) {
+        ownerPost('/lobby/remove', payload).then(function (out) {
+          if (out.ok && Array.isArray(out.data.rows)) renderLobbies(out.data.rows);
+          else loadLobbies();
+        }).catch(function () { loadLobbies(); });
+      }
+
       function renderLobbies(rows) {
         var box = document.getElementById('duel-lobbies');
         if (!box) return;
         box.textContent = '';
         var list = (rows || []).filter(function (l) { return l && l.code && l.code !== duel.code; });
+        var owner = !!user && isOwner(user);
+        var allBtn = document.getElementById('duel-close-all');
+        if (allBtn) allBtn.hidden = !(owner && list.length);
         if (!list.length) {
           var empty = document.createElement('p');
           empty.className = 'duel-empty';
@@ -7593,6 +7626,15 @@
           row.appendChild(tag);
           row.appendChild(who);
           row.appendChild(go);
+          if (owner) {
+            var kill = document.createElement('button');
+            kill.type = 'button';
+            kill.className = 'duel-x';
+            kill.textContent = '\u00d7';
+            kill.setAttribute('aria-label', 'Close the lobby of ' + (l.host || 'player'));
+            kill.addEventListener('click', function () { ownerCloseLobby({ code: l.code }); });
+            row.appendChild(kill);
+          }
           box.appendChild(row);
         });
       }
@@ -7850,6 +7892,29 @@
           if (!duel.mine) duelState('the other player left the duel.');
           return;
         }
+        if (d.t === 'close') {
+          // The owner took this lobby down: let go of the room and its sign.
+          if (duel.host) lobbyLeave();
+          if (duel.source) { try { duel.source.close(); } catch (e) {} duel.source = null; }
+          if (duel.beat) { clearInterval(duel.beat); duel.beat = null; }
+          duel.on = false;
+          duel.code = '';
+          duel.song = null;
+          duel.rival = '';
+          duel.role = '';
+          duel.rivalRole = '';
+          duel.mine = null;
+          duel.theirs = null;
+          duel.started = false;
+          duelCodeEl.textContent = '----';
+          duelSongs.textContent = '';
+          duelStart.classList.add('duel-hide');
+          duelStart.disabled = true;
+          paintMode();
+          duelState('the owner closed this lobby.');
+          loadLobbies();
+          return;
+        }
       }
 
       function duelConnect(code, host) {
@@ -7957,6 +8022,10 @@
 
       // The list keeps itself fresh while the screen is open.
       setInterval(loadLobbies, 5000);
+
+      document.getElementById('duel-close-all').addEventListener('click', function () {
+        ownerCloseLobby({ all: true });
+      });
 
       // Closing the room takes its sign down and lets go of the stream.
       duelOverlay.addEventListener('click', function (e) {

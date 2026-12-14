@@ -59,7 +59,7 @@ function ipAllowed(req) {
 
 // The owner plays for fun: the name never takes a place on a board.
 const OWNER = 'sernik';
-const BUILD = 'r66';
+const BUILD = 'r67';
 const STARTED = Date.now();
 // Names that only ever came from test runs. "duelhost" was one test page in a
 // two-page duel run; its empty row is dropped on the next load.
@@ -775,6 +775,29 @@ const server = http.createServer((req, res) => {
         uid: String(data.uid || '').slice(0, 40),
         at: Date.now()
       });
+      return json(res, 200, { ok: true, rows: lobbyRows() });
+    });
+  }
+
+  // The owner closes an open lobby, or every open lobby. The room gets a
+  // 'close' event, so a host who is still here leaves too and the sign does
+  // not come back.
+  if (url.pathname === '/lobby/remove' && req.method === 'POST') {
+    return body(req, res, 1000, data => {
+      if (!isOwnerUid(data.uid)) return json(res, 403, { ok: false, reason: 'no' });
+      const codes = data.all === true ? [...lobbies.keys()] : [String(data.code || '').toUpperCase()];
+      for (const code of codes) {
+        if (!code) continue;
+        lobbies.delete(code);
+        const r = rooms.get(code);
+        if (!r) continue;
+        const ev = { n: r.events.length ? r.events[r.events.length - 1].n + 1 : 1, d: { t: 'close', by: 'owner' } };
+        r.events.push(ev);
+        const out = line(ev);
+        for (const client of r.clients) {
+          try { client.write(out); } catch (e) { r.clients.delete(client); }
+        }
+      }
       return json(res, 200, { ok: true, rows: lobbyRows() });
     });
   }
