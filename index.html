@@ -4142,7 +4142,7 @@
       }
 
       // A copy of an older build reloads once, so nobody plays an old game.
-      var BUILD = 'r153';
+      var BUILD = 'r154';
 
       function checkBuild() {
         try {
@@ -6708,6 +6708,41 @@
         countTimers.push(setTimeout(startSound, Math.max(0, roll)));
       }
 
+      // The result card, drawn from one set of numbers. A duo draws it a
+      // second time when the partner's half carries the shared run further.
+      function renderCard(info) {
+        var bonusRow = info.pickBonus
+          ? '<div class="result-acc-label">pick bonus</div>' +
+            '<div class="result-acc-value">+' + commas(info.pickBonus) + '</div>'
+          : '';
+        var tiers = '';
+        JUDGE_NAMES.forEach(function (k) {
+          tiers += '<div class="result-tier j-' + k + '">' + k + '<b>' + (info.counts[k] || 0) + '</b></div>';
+        });
+        gameResult.innerHTML =
+          '<div class="result-card' + (info.cleared ? ' clear' : '') + '">' +
+            '<div class="result-title">' + (info.cleared ? 'Track clear' : 'Track failed') + '</div>' +
+            '<div class="result-sub">' + (info.cleared ? 'Full chart, clean run' : 'Better luck next time') + '</div>' +
+            '<div class="result-score">' + info.score + '</div>' +
+            '<div class="result-acc-label">accuracy</div>' +
+            '<div class="result-acc-value">' + info.acc.toFixed(2) + '%</div>' +
+            '<div class="result-acc-label">completion</div>' +
+            '<div class="result-acc-value">' + (info.completion * 100).toFixed(0) + '%</div>' +
+            '<div class="result-acc-label">clear award</div>' +
+            '<div class="result-acc-value">' + (info.clearAward ? '+' + commas(info.clearAward) : '0') + '</div>' +
+            bonusRow +
+            '<div class="result-tiers">' + tiers + '</div>' +
+            '<div class="result-combo">max combo<b>' + info.maxCombo + '</b></div>' +
+            '<div class="result-actions">' +
+              '<button type="button" class="result-btn retry" id="result-retry">Retry</button>' +
+              '<button type="button" class="result-btn continue" id="result-continue">Continue</button>' +
+            '</div>' +
+          '</div>';
+        gameResult.classList.add('show');
+        document.getElementById('result-retry').addEventListener('click', function () { startGame(info.song); });
+        document.getElementById('result-continue').addEventListener('click', exitGame);
+      }
+
       function endGame(cleared) {
         if (!run || run.finished) return;
         run.finished = true;
@@ -6748,42 +6783,32 @@
         pickReset();
         if (gameEl) gameEl.classList.remove('jump-on');
 
-        var bonusRow = pickBonus
-          ? '<div class="result-acc-label">pick bonus</div>' +
-            '<div class="result-acc-value">+' + commas(pickBonus) + '</div>'
-          : '';
-        var tiers = '';
-        JUDGE_NAMES.forEach(function (k) {
-          tiers += '<div class="result-tier j-' + k + '">' + k + '<b>' + run.counts[k] + '</b></div>';
-        });
-
-        gameResult.innerHTML =
-          '<div class="result-card' + (cleared ? ' clear' : '') + '">' +
-            '<div class="result-title">' + (cleared ? 'Track clear' : 'Track failed') + '</div>' +
-            '<div class="result-sub">' + (cleared ? 'Full chart, clean run' : 'Better luck next time') + '</div>' +
-            '<div class="result-score">' + finalScore + '</div>' +
-            '<div class="result-acc-label">accuracy</div>' +
-            '<div class="result-acc-value">' + acc.toFixed(2) + '%</div>' +
-            '<div class="result-acc-label">completion</div>' +
-            '<div class="result-acc-value">' + (completion * 100).toFixed(0) + '%</div>' +
-            '<div class="result-acc-label">clear award</div>' +
-            '<div class="result-acc-value">' + (clearAward ? '+' + commas(clearAward) : '0') + '</div>' +
-            bonusRow +
-            '<div class="result-tiers">' + tiers + '</div>' +
-            '<div class="result-combo">max combo<b>' + run.maxCombo + '</b></div>' +
-            '<div class="result-actions">' +
-              '<button type="button" class="result-btn retry" id="result-retry">Retry</button>' +
-              '<button type="button" class="result-btn continue" id="result-continue">Continue</button>' +
-            '</div>' +
-          '</div>';
-        gameResult.classList.add('show');
+        var card = {
+          cleared: !!cleared,
+          song: song,
+          score: finalScore,
+          acc: acc,
+          completion: completion,
+          clearAward: clearAward,
+          pickBonus: pickBonus,
+          counts: {
+            perfect: run.counts.perfect, great: run.counts.great,
+            bad: run.counts.bad, miss: run.counts.miss
+          },
+          maxCombo: run.maxCombo
+        };
+        renderCard(card);
         if (duel.on) {
           duel.mine = { name: user || 'player', acc: acc, score: finalScore };
-          duelPost({ t: 'done', acc: acc, score: finalScore, cleared: !!cleared });
+          duelPost({
+            t: 'done', acc: acc, score: finalScore, cleared: !!cleared,
+            counts: card.counts, combo: card.maxCombo
+          });
+          // A duo draws its card again if the partner's half ends a moment
+          // later with the shared run further along.
+          if (duoOn()) duel.card = card;
           duelResultLine();
         }
-        document.getElementById('result-retry').addEventListener('click', function () { startGame(song); });
-        document.getElementById('result-continue').addEventListener('click', exitGame);
         if (cleared) unlock('win');
         if (cleared) markClear(song);
         // A duo is unranked: nothing from it reaches a board.
@@ -7983,6 +8008,24 @@
         }
         if (d.t === 'done') {
           duel.theirs = { name: d.name || 'rival', acc: Number(d.acc) || 0, score: Number(d.score) || 0 };
+          // In a duo the two screens end a moment apart, so the later card
+          // takes the bigger shared total. Both players then read one result.
+          if (duoOn() && duel.card && duel.theirs.score > duel.card.score) {
+            var cardNow = duel.card;
+            cardNow.score = duel.theirs.score;
+            cardNow.acc = duel.theirs.acc;
+            if (d.cleared) cardNow.cleared = true;
+            var c2 = d.counts || {};
+            ['perfect', 'great', 'bad', 'miss'].forEach(function (k) {
+              var v = Number(c2[k]) || 0;
+              if (v > (cardNow.counts[k] || 0)) cardNow.counts[k] = v;
+            });
+            var c3 = Number(d.combo) || 0;
+            if (c3 > cardNow.maxCombo) cardNow.maxCombo = c3;
+            var got = cardNow.counts.perfect + cardNow.counts.great + cardNow.counts.bad + cardNow.counts.miss;
+            if (run && run.notes && run.notes.length) cardNow.completion = Math.min(1, got / run.notes.length);
+            renderCard(cardNow);
+          }
           duelResultLine();
           return;
         }
