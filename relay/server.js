@@ -27,7 +27,7 @@ const MAX_RUNS = 50;
 
 // The owner plays for fun: the name never takes a place on a board.
 const OWNER = 'sernik';
-const BUILD = 'r60';
+const BUILD = 'r61';
 const STARTED = Date.now();
 // Names that only ever came from test runs. "duelhost" was one test page in a
 // two-page duel run; its empty row is dropped on the next load.
@@ -241,7 +241,7 @@ const RESET_OPEN = process.env.RESET_OPEN === '1';
 // dropped once, and the marker saved with the board stops this from running
 // again, so a real player of that name is free to play later.
 const PURGE = ['Tomek', 'Zdzichu'];
-const PURGE_MARK = 1;
+const PURGE_MARK = 2;
 
 const saved = { ready: false, saving: false, timer: null, again: false };
 
