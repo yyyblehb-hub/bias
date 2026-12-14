@@ -3724,7 +3724,7 @@
       }
 
       // A copy of an older build reloads once, so nobody plays an old game.
-      var BUILD = 'r137';
+      var BUILD = 'r138';
 
       function checkBuild() {
         try {
@@ -5389,7 +5389,11 @@
       function pickChoose(k) {
         if (!pickOn || pickDone) return;
         if (!run || run.finished || !pickWin) return;
-        if (clockMs() < pickWin.choose) return;
+        var now = clockMs();
+        if (now < pickWin.choose) return;
+        // The keys mix until 3:11, and a click in the middle of the mix counts
+        // for nothing. Only the keys standing still take the choice.
+        if (now < pickWin.from + PICK_MIX_END_MS) return;
         if (!(k >= 0 && k < PICK_NOTES)) return;
         pickDone = true;
         pickChosen = k;
