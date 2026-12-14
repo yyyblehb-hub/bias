@@ -2290,6 +2290,10 @@
   .duel-hide { display: none; }
 
   /* The mode row of a lobby: duel or duo, one of the two on. */
+  /* A panel that is switched off by the hidden attribute must not come back
+     because its own rule says display: flex. */
+  [hidden] { display: none !important; }
+
   .duel-modes {
     display: flex;
     gap: 8px;
@@ -4094,7 +4098,7 @@
       }
 
       // A copy of an older build reloads once, so nobody plays an old game.
-      var BUILD = 'r146';
+      var BUILD = 'r147';
 
       function checkBuild() {
         try {
