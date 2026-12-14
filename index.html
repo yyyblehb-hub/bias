@@ -4142,7 +4142,7 @@
       }
 
       // A copy of an older build reloads once, so nobody plays an old game.
-      var BUILD = 'r152';
+      var BUILD = 'r153';
 
       function checkBuild() {
         try {
@@ -5471,14 +5471,24 @@
       }
 
       function refreshHud() {
-        gameScoreEl.textContent = String(run.score);
-        gameAccEl.textContent = 'accuracy ' + accuracy().toFixed(2) + '%';
-        healthFill.style.height = Math.max(0, Math.min(100, run.health)) + '%';
-        healthPct.textContent = Math.round(Math.max(0, Math.min(100, run.health))) + '%';
+        // In a duo every number on the screen belongs to the team, not to one
+        // player's half of the chart.
+        var sh = duel && duel.on && duel.mode === 'duo' && duel.role ? duel.share : null;
+        gameScoreEl.textContent = String(sh ? sh.score : run.score);
+        var acc = sh ? (sh.judged ? sh.accSum / sh.judged : 100) : accuracy();
+        gameAccEl.textContent = 'accuracy ' + acc.toFixed(2) + '%';
+        var hp = sh ? sh.health : run.health;
+        healthFill.style.height = Math.max(0, Math.min(100, hp)) + '%';
+        healthPct.textContent = Math.round(Math.max(0, Math.min(100, hp))) + '%';
         Object.keys(judgeCounters).forEach(function (k) {
-          judgeCounters[k].textContent = String(run.counts[k]);
+          judgeCounters[k].textContent = String(sh ? (sh.counts[k] || 0) : run.counts[k]);
         });
-        if (comboEl) comboEl.textContent = String(run.combo);
+        if (comboEl) comboEl.textContent = String(sh ? sh.combo : run.combo);
+      }
+
+      // The owner never dies, also in a shared bar.
+      function godActiveRun() {
+        return typeof godActive === 'function' ? godActive() : false;
       }
 
       function judgeNote(note, j) {
@@ -5514,9 +5524,15 @@
           if (run.combo > run.maxCombo) run.maxCombo = run.combo;
           flashCombo(run.combo);
         }
+        // A duo shares one run: this judgement also lands on the team numbers
+        // and goes to the partner's screen.
+        if (duoOn()) {
+          shareJudge(j.name);
+          duelPost({ t: 'judge', j: j.name });
+        }
         refreshHud();
         popJudge(j.name);
-        if (run.health <= 0) endGame(false);
+        if (duoOn() ? (duel.share && duel.share.health <= 0) : run.health <= 0) endGame(false);
       }
 
       // The song is the clock while it plays; without it the chart still runs
@@ -6589,13 +6605,16 @@
         buildKeyHints();
         buildPads();
         soloReset();
-        soloWin = soloWindowFor(song);
+        // A duo plays the plain chart: the one-player windows would split the
+        // shared run in a way the two hands cannot answer together.
+        var duoRun = duoOn();
+        soloWin = duoRun ? null : soloWindowFor(song);
         soloSong = !!soloWin;
         evilSetup();
-        evilWin = evilWindowFor(song);
+        evilWin = duoRun ? null : evilWindowFor(song);
         evilReset();
         pickSetup();
-        pickWin = pickWindowFor(song);
+        pickWin = duoRun ? null : pickWindowFor(song);
         pickReset();
         buildJumpBar(song);
         gameEl.classList.toggle('theme-verity', song.theme === 'verity');
@@ -6696,6 +6715,15 @@
         run.holds.forEach(function (h) { if (h.tailEl) h.tailEl.remove(); });
         run.holds = [];
         cancelAnimationFrame(runFrame);
+        // A duo is one run: the card shows what the two hands did together.
+        if (duoOn() && duel.share) {
+          run.score = duel.share.score;
+          run.judged = duel.share.judged;
+          run.accSum = duel.share.accSum;
+          run.counts = duel.share.counts;
+          run.health = duel.share.health;
+          run.maxCombo = duel.share.maxCombo;
+        }
         var acc = accuracy();
         var song = run.song;
         // The finished run has its own result score: the points the notes gave
@@ -7719,6 +7747,46 @@
           : 'duel: both players take all four keys.');
       }
 
+      // -------------------------------------------------- one shared run
+      // A duo is one game, not two: the two players hold one score, one
+      // accuracy, one set of counts, one combo and one health bar. Every
+      // judgement from either half lands on the same numbers, and both screens
+      // show them.
+      function shareReset() {
+        duel.share = {
+          score: 0, judged: 0, accSum: 0,
+          counts: { perfect: 0, great: 0, bad: 0, miss: 0 },
+          health: 100, combo: 0, maxCombo: 0
+        };
+      }
+
+      function shareJudge(name) {
+        if (!duel.share) shareReset();
+        var sh = duel.share;
+        for (var i = 0; i < JUDGE.length; i++) {
+          if (JUDGE[i].name !== name) continue;
+          var j = JUDGE[i];
+          var scale = run ? run.tune.scoreScale : 2;
+          sh.score += Math.round(j.score * scale);
+          sh.judged += 1;
+          sh.accSum += j.acc;
+          sh.counts[name] = (sh.counts[name] || 0) + 1;
+          var health = j.health < 0
+            ? j.health * (run ? run.tune.penaltyScale : 1)
+            : j.health * (run ? run.tune.healScale : 1);
+          sh.health = godActiveRun() ? 100 : Math.max(0, Math.min(100, sh.health + health));
+          if (name === 'miss') {
+            sh.combo = 0;
+            clearCombo();
+          } else {
+            sh.combo += 1;
+            if (sh.combo > sh.maxCombo) sh.maxCombo = sh.combo;
+            flashCombo(sh.combo);
+          }
+          break;
+        }
+      }
+
       // A tap shows on the partner's screen as well as on this one.
       function duelKey(lane, on) {
         if (!duel.on) return;
@@ -7814,6 +7882,7 @@
         duel.started = true;
         duel.mine = null;
         duel.theirs = null;
+        if (duoOn()) shareReset();
         closeOverlay(duelOverlay);
         startGame(duel.song);
       }
@@ -7891,6 +7960,13 @@
           lightRemote(d.lane, d.on);
           return;
         }
+        if (d.t === 'judge') {
+          if (!duoOn()) return;
+          shareJudge(d.j === 'perfect' || d.j === 'great' || d.j === 'bad' || d.j === 'miss' ? d.j : 'miss');
+          if (run) refreshHud();
+          if (duel.share && duel.share.health <= 0 && run && !run.finished) endGame(false);
+          return;
+        }
         if (d.t === 'chart') {
           if (duel.host) return;
           var song = duelSongById(d.id);
@@ -7901,6 +7977,7 @@
         }
         if (d.t === 'go') {
           if (duel.host) return;
+          if (duoOn()) shareReset();
           duelStartRun();
           return;
         }
