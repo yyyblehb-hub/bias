@@ -3724,7 +3724,7 @@
       }
 
       // A copy of an older build reloads once, so nobody plays an old game.
-      var BUILD = 'r136';
+      var BUILD = 'r137';
 
       function checkBuild() {
         try {
@@ -4177,10 +4177,11 @@
           art: 'assets/isolation-cover.webp?v=3',
           bg: 'assets/isolation-bg.webp?v=3',
           audio: 'assets/isolation.mp3',
-          // 2:52 to the end: the pick. The answer window is the last 9 seconds.
-          guess: { from: 168000, to: 191000, choose: 171000 },
+          // 2:48 to the end: the pick. The mixing stops on 3:11, then the keys
+          // wait still, so the answer stays open to the end of the song.
+          guess: { from: 168000, to: 199000, choose: 171000 },
           // The player reads no length from this clip, so the song names it.
-          ms: 191000,
+          ms: 199000,
           charts: [
             { stars: 6, chart: 'isolation-normal', notes: 617 }
           ],
@@ -5204,7 +5205,7 @@
       var PICK_RAIN_MS = 1900;      // the right key runs through every colour
       var PICK_RAIN_LEN = 1000;
       var PICK_MIX_MS = 3000;       // 2:51: the keys start to mix
-      var PICK_MIX_END_MS = 23000;  // 3:11: the mix stops
+      var PICK_MIX_END_MS = 23000;  // 3:11: the mix stops and the keys wait
       var PICK_SWAP_MS = 290;       // fast, but not too fast
       var PICK_RAINBOW = PICK_SPECTRUM;
 
@@ -5236,19 +5237,14 @@
         return { from: from, to: to, choose: choose };
       }
 
-      // Each note gets its own angle, size and small offset, so the stack never
-      // looks drawn with a ruler.
+      // Every key is the same shape, the same size and the same angle as the
+      // keys on the board, so the two stacks line up straight.
       var pickJit = [];
 
       function pickJitter() {
         pickJit = [];
         for (var i = 0; i < PICK_NOTES; i++) {
-          pickJit.push({
-            tilt: (Math.random() * 16 - 8).toFixed(1) + 'deg',
-            size: (0.88 + Math.random() * 0.24).toFixed(2),
-            dx: (Math.random() * 2 - 1) * 1.6,
-            dy: (Math.random() * 2 - 1) * 1.6
-          });
+          pickJit.push({ tilt: '0deg', size: 1, dx: 0, dy: 0 });
         }
       }
 
@@ -5707,9 +5703,9 @@
           }
         }
 
-        // A song with a pick ends with it: 3:11 is the last moment of the run.
-        // Any answer, right or wrong, still finishes with your own score; no
-        // answer at all is a failed run.
+        // The pick stops mixing on 3:11, then the keys wait still so the answer
+        // stays open to the end of the song. Any answer, right or wrong, still
+        // finishes with your own score; no answer at all is a failed run.
         var stopAt = pickWin ? Math.min(endAt, pickWin.to) : endAt;
         if (now > stopAt) { endGame(!pickWin || pickDone); return; }
         runFrame = requestAnimationFrame(tickGame);
