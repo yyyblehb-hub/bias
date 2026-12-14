@@ -3727,7 +3727,7 @@
       }
 
       // A copy of an older build reloads once, so nobody plays an old game.
-      var BUILD = 'r139';
+      var BUILD = 'r140';
 
       function checkBuild() {
         try {
@@ -5424,6 +5424,8 @@
             if (gameEl) gameEl.classList.add('pick-mode');
             pickStart(now);
           } else if (gameEl) {
+            // A closed pick keeps its black screen until the result is in.
+            if (pickClosed) return;
             gameEl.classList.remove('pick-mode', 'pick-faded');
             if (pickLayer) pickLayer.classList.remove('black-on');
             return;
@@ -5589,14 +5591,14 @@
               run.pickBonus = Math.round(5000 * run.tune.scoreScale);
               unlock('pick');
             }
-            if (pickBlackEl) pickBlackEl.classList.remove('on');
-            if (gameEl) gameEl.classList.remove('pick-mode');
+            // The black holds until the result card is in, so the board never
+            // flashes back for a moment.
             pickClosed = true;
             // The chart is done by now: the result comes straight away, with
             // the note score and, for a right pick, the bonus.
             setTimeout(function () {
               if (run && !run.finished) endGame(true);
-            }, 1200);
+            }, 400);
           }
         }
       }
