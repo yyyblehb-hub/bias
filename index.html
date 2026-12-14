@@ -3521,6 +3521,7 @@
         { id: 'clear5', name: 'Five clears', desc: 'Clear five songs.', target: 5, glyph: '', icon: 'assets/ach-clear5.jpg' },
         { id: 'rank1', name: 'Number one', desc: 'Take first place on the leaderboard.', target: 1, glyph: '', icon: 'assets/ach-rank1.jpg' },
         { id: 'duelowner', name: 'Owner duel', desc: 'Play a duel with the owner.', target: 1, glyph: '', icon: 'assets/ach-duel.jpg' },
+        { id: 'pick', name: 'The pick', desc: 'Pick the right key at the end.', target: 1, glyph: '◆', icon: '' },
       ];
 
       // How far along an achievement is right now (0..target).
@@ -3675,7 +3676,7 @@
       }
 
       // A copy of an older build reloads once, so nobody plays an old game.
-      var BUILD = 'r129';
+      var BUILD = 'r130';
 
       function checkBuild() {
         try {
@@ -5130,11 +5131,10 @@
       // away. The four note keys stay where they are, then fly slowly to the
       // middle and take cool colours on the way. They multiply to six, lose
       // their letters and take distance again into two stacks of three. The
-      // right key flashes rainbow for a second, then they mix. The blue key is
-      // the right one.
+      // right key flashes rainbow for a second, then they mix. The right key is
+      // drawn again for every run, and the player clicks it.
       var PICK_LANES = ['#ff3b30', '#ffe94a', '#2f6bff', '#ff4fd8'];
       var PICK_NEUTRAL = '#d8e6ee';
-      var PICK_BLUE = 2;
       var PICK_NOTES = 6;
       var PICK_CHOOSE_MS = 9000;
       var PICK_FADE_MS = 3000;      // the board goes black, the keys stay
@@ -5154,7 +5154,7 @@
 
       var pickNoteEls = [], pickNoteCap = [];
       var pickLayer = null, pickFlashEl = null, pickRingEl = null, pickBlackEl = null;
-      var pickWin = null, pickOn = false, pickDone = false, pickFail = false;
+      var pickWin = null, pickOn = false, pickDone = false;
       var pickField = { w: 1280, h: 720 };
       // Where each key waits: the left stack is the first three, the right
       // stack the next three. Before the split the group stands in the middle.
@@ -5163,6 +5163,8 @@
       var pickNamed = false, pickStacked = false, pickMix = false;
       var pickRainOn = false, pickRainStep = -1, pickFaded = false;
       var pickSwapAt = 0, pickSwapMs = PICK_SWAP_MS;
+      // The right key is drawn again for every run, and only a click takes it.
+      var pickRight = 0, pickCorrect = false, pickClosed = false;
       var pickChosen = -1, pickFlashAt = 0, pickResolved = false, pickSolved = false;
       var pickFlashWall = 0, pickStackSpots = [];
 
@@ -5253,7 +5255,8 @@
       function pickReset() {
         pickOn = false;
         pickDone = false;
-        pickFail = false;
+        pickCorrect = false;
+        pickClosed = false;
         pickChosen = -1;
         pickFlashAt = 0;
         pickResolved = false;
@@ -5285,7 +5288,8 @@
 
       function pickStart(now) {
         pickDone = false;
-        pickFail = false;
+        pickCorrect = false;
+        pickClosed = false;
         pickChosen = -1;
         pickFlashAt = 0;
         pickResolved = false;
@@ -5302,6 +5306,8 @@
         pickSwapAt = 0;
         pickSwapMs = PICK_SWAP_MS;
         pickSlot = [0, 1, 3, 4, 2, 5];
+        // Every run draws the right key again, so no one can learn it.
+        pickRight = Math.floor(Math.random() * PICK_NOTES);
         if (pickBlackEl) pickBlackEl.classList.remove('on');
         if (pickLayer) pickLayer.classList.remove('black-on');
         if (gameEl) gameEl.classList.remove('pick-faded');
@@ -5325,22 +5331,23 @@
         pickNoteCap.forEach(function (c) { c.style.opacity = '1'; });
       }
 
-      // One note takes the answer. Too early is no answer at all: the notes only
-      // answer inside the choose window. The last two are copies, so they lose.
+      // One note takes the answer, and only a click on it does. Too early is no
+      // answer at all: the notes only answer inside the choose window. A wrong
+      // note keeps the run going; the right one pays a bonus.
       function pickChoose(k) {
-        if (!pickOn || pickDone || pickFail) return;
+        if (!pickOn || pickDone) return;
         if (!run || run.finished || !pickWin) return;
         if (clockMs() < pickWin.choose) return;
         if (!(k >= 0 && k < PICK_NOTES)) return;
         pickDone = true;
         pickChosen = k;
-        pickFail = k !== PICK_BLUE;
+        pickCorrect = k === pickRight;
       }
 
       function tickPick(now) {
         if (!pickWin) return;
         // Once the right note is in, the pick never opens again.
-        var active = !pickSolved && now >= pickWin.from && now < pickWin.to;
+        var active = !pickSolved && !pickClosed && now >= pickWin.from && now < pickWin.to;
         if (active !== pickOn) {
           pickOn = active;
           if (active) {
@@ -5420,7 +5427,7 @@
           if (step !== pickRainStep) {
             pickRainStep = step;
             pickRainOn = true;
-            var rn = pickNoteEls[PICK_BLUE];
+            var rn = pickNoteEls[pickRight];
             if (rn) {
               rn.classList.add('rainbow');
               rn.style.setProperty('--pc', PICK_RAINBOW[step % PICK_RAINBOW.length]);
@@ -5428,10 +5435,10 @@
           }
         } else if (pickRainOn) {
           pickRainOn = false;
-          var rn2 = pickNoteEls[PICK_BLUE];
+          var rn2 = pickNoteEls[pickRight];
           if (rn2) {
             rn2.classList.remove('rainbow');
-            rn2.style.setProperty('--pc', pickColorOf(PICK_BLUE));
+            rn2.style.setProperty('--pc', pickColorOf(pickRight));
           }
         }
 
@@ -5483,15 +5490,16 @@
           if (since > 320 && pickBlackEl) pickBlackEl.classList.add('on');
           if (since > 520 && !pickResolved) {
             pickResolved = true;
-            if (pickFail) {
-              // The wrong note ends the run; the result card sits on the black.
-              endGame(false);
-            } else if (gameEl) {
-              // The right note: the flashbang clears and the board is back.
+            // A right pick pays a bonus and opens the achievement. A wrong one
+            // takes nothing away: the song still ends with your own score.
+            if (pickCorrect && run) {
               pickSolved = true;
-              gameEl.classList.remove('pick-mode');
-              pickOn = false;
+              run.pickBonus = Math.round(5000 * run.tune.scoreScale);
+              unlock('pick');
             }
+            if (pickBlackEl) pickBlackEl.classList.remove('on');
+            if (gameEl) gameEl.classList.remove('pick-mode');
+            pickClosed = true;
           }
         }
       }
@@ -5615,8 +5623,9 @@
           }
         }
 
-        // A pick that never got an answer is a failed run.
-        if (now > endAt) { endGame(!pickWin || (pickDone && !pickFail)); return; }
+        // A pick that never got an answer is a failed run. Any answer, right or
+        // wrong, still finishes the song with your own score.
+        if (now > endAt) { endGame(!pickWin || pickDone); return; }
         runFrame = requestAnimationFrame(tickGame);
       }
 
@@ -5914,7 +5923,9 @@
         var completion = cleared ? 1 : Math.min(1, run.judged / totalNotes);
         // Every clear also pays a flat award: 1,000 points per star.
         var clearAward = cleared ? Math.round(1000 * run.tune.scoreScale) : 0;
-        var finalScore = Math.max(0, Math.round(run.score * completion)) + clearAward;
+        // The pick pays a bonus on top, and only when it was answered right.
+        var pickBonus = cleared && run.pickBonus ? run.pickBonus : 0;
+        var finalScore = Math.max(0, Math.round(run.score * completion)) + clearAward + pickBonus;
         if (run.media) { try { run.media.pause(); } catch (e) {} }
         if (run.videoEl) { try { run.videoEl.pause(); } catch (e) {} }
         for (var l = 0; l < 4; l++) {
@@ -5926,6 +5937,10 @@
         evilReset();
         pickReset();
 
+        var bonusRow = pickBonus
+          ? '<div class="result-acc-label">pick bonus</div>' +
+            '<div class="result-acc-value">+' + commas(pickBonus) + '</div>'
+          : '';
         var tiers = '';
         JUDGE_NAMES.forEach(function (k) {
           tiers += '<div class="result-tier j-' + k + '">' + k + '<b>' + run.counts[k] + '</b></div>';
@@ -5942,6 +5957,7 @@
             '<div class="result-acc-value">' + (completion * 100).toFixed(0) + '%</div>' +
             '<div class="result-acc-label">clear award</div>' +
             '<div class="result-acc-value">' + (clearAward ? '+' + commas(clearAward) : '0') + '</div>' +
+            bonusRow +
             '<div class="result-tiers">' + tiers + '</div>' +
             '<div class="result-combo">max combo<b>' + run.maxCombo + '</b></div>' +
             '<div class="result-actions">' +
@@ -5960,7 +5976,7 @@
         if (cleared) unlock('win');
         if (cleared) markClear(song);
         if (cleared) sendRun(song, acc, finalScore);
-        window.BIAS.reportRound(acc, 100, finalScore, Math.round(run.notes.length * 1000 * run.tune.scoreScale) + clearAward);
+        window.BIAS.reportRound(acc, 100, finalScore, Math.round(run.notes.length * 1000 * run.tune.scoreScale) + clearAward + pickBonus);
       }
 
       function exitGame() {
@@ -6045,8 +6061,8 @@
         if (padEls[lane]) padEls[lane].classList.add('on');
         // The lane under the finger lifts a little, so a tap shows at once.
         if (gameLanes.children[lane]) gameLanes.children[lane].classList.add('on');
-        // The pick: the four keys answer once, and only the blue one is right.
-        if (pickOn) { pickChoose(lane); return; }
+        // The pick answers to a click on the note itself, not to a key.
+        if (pickOn) return;
         // The evil key: left keys hop up a row, right keys hop down one.
         if (evilOn) { evilStep(lane < 2 ? -1 : 1); return; }
         if (soloOn) return;
