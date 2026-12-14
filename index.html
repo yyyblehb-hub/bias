@@ -1674,7 +1674,7 @@
 
   .game-video,
   .game-lanes,
-  .game-keys { transition: opacity 1500ms linear; }
+  .game-keys { transition: opacity 700ms linear; }
 
   .game.pick-mode .game-top,
   .game.pick-mode .game-score,
@@ -1694,7 +1694,7 @@
     z-index: 0;
     background: #000000;
     opacity: 0;
-    transition: opacity 1500ms linear;
+    transition: opacity 700ms linear;
     pointer-events: none;
   }
 
@@ -1750,12 +1750,18 @@
     color: #ffffff;
   }
 
-  /* The right note burns for a second when it shows itself. */
+  /* The right note runs through every colour for a second. */
   .pick-note.rainbow::before {
     border-width: calc(9 * var(--u));
     box-shadow:
       0 0 calc(26 * var(--u)) var(--pc),
       0 0 calc(52 * var(--u)) var(--pc);
+    animation: pickRainbowRun 1000ms linear;
+  }
+
+  @keyframes pickRainbowRun {
+    from { filter: hue-rotate(0deg); }
+    to { filter: hue-rotate(360deg); }
   }
 
   /* The flashbang after the pick: black, then either the board or the result. */
@@ -3718,7 +3724,7 @@
       }
 
       // A copy of an older build reloads once, so nobody plays an old game.
-      var BUILD = 'r135';
+      var BUILD = 'r136';
 
       function checkBuild() {
         try {
@@ -4172,9 +4178,9 @@
           bg: 'assets/isolation-bg.webp?v=3',
           audio: 'assets/isolation.mp3',
           // 2:52 to the end: the pick. The answer window is the last 9 seconds.
-          guess: { from: 172000, to: 199000 },
+          guess: { from: 168000, to: 191000, choose: 171000 },
           // The player reads no length from this clip, so the song names it.
-          ms: 199000,
+          ms: 191000,
           charts: [
             { stars: 6, chart: 'isolation-normal', notes: 617 }
           ],
@@ -5185,17 +5191,20 @@
       var PICK_NEUTRAL = '#d8e6ee';
       var PICK_NOTES = 6;
       var PICK_CHOOSE_MS = 9000;
-      var PICK_FADE_MS = 3000;      // the board goes black, the keys stay
-      var PICK_FLY_MS = 3400;       // the keys start their slow flight
-      var PICK_FLY_LEN = 2600;
-      var PICK_COLOR_MS = 4600;     // the keys take their colours on the way
-      var PICK_SPLIT_MS = 6400;     // the keys multiply to six
-      var PICK_NAME_MS = 7300;      // the letters go
-      var PICK_STACK_MS = 8200;     // two stacks of three
-      var PICK_STACK_LEN = 1500;
-      var PICK_RAIN_MS = 9900;      // the right key flashes rainbow
+      // 2:48 is the first tick: the board goes at once and the keys move fast,
+      // so the mixing opens exactly on 2:51.
+      var PICK_FADE_MS = 0;
+      var PICK_FLY_MS = 200;        // the keys fly to the middle
+      var PICK_FLY_LEN = 850;
+      var PICK_COLOR_MS = 550;      // the keys take their colours on the way
+      var PICK_SPLIT_MS = 950;      // the keys multiply to six
+      var PICK_NAME_MS = 1150;      // the letters go
+      var PICK_STACK_MS = 1300;     // two stacks of three
+      var PICK_STACK_LEN = 600;
+      var PICK_RAIN_MS = 1900;      // the right key runs through every colour
       var PICK_RAIN_LEN = 1000;
-      var PICK_MIX_MS = 11200;      // the keys start to mix
+      var PICK_MIX_MS = 3000;       // 2:51: the keys start to mix
+      var PICK_MIX_END_MS = 23000;  // 3:11: the mix stops
       var PICK_SWAP_MS = 290;       // fast, but not too fast
       var PICK_RAINBOW = PICK_SPECTRUM;
 
@@ -5436,16 +5445,34 @@
           });
         }
 
-        // They multiply: two more keys grow out of the group.
+        // They multiply: each copy splits out of one of the keys you click, so
+        // no key ever pops out of nothing.
         if (t >= PICK_SPLIT_MS && !pickSplit) {
           pickSplit = true;
           [4, 5].forEach(function (k) {
             var n = pickNoteEls[k];
-            if (!n) return;
-            n.style.transition = 'opacity 620ms linear, transform 620ms cubic-bezier(0.2, 0.9, 0.2, 1)';
-            n.style.opacity = '1';
-            n.style.transform = 'scale(1)';
+            var from = pickNoteEls[k - 4];
+            if (!n || !from) return;
+            n.style.transition = 'none';
+            n.style.left = from.style.left;
+            n.style.top = from.style.top;
+            n.style.transform = 'scale(0.55)';
+            n.style.opacity = '0';
           });
+          var middle = pickSpots(0.26, 0.25);
+          setTimeout(function () {
+            [4, 5].forEach(function (k) {
+              var n = pickNoteEls[k];
+              var spot = middle[pickSlot[k]] || middle[0];
+              if (!n) return;
+              n.style.transition = 'opacity 380ms linear, transform 420ms cubic-bezier(0.2, 0.9, 0.2, 1), ' +
+                'left 600ms cubic-bezier(0.3, 0, 0.2, 1), top 600ms cubic-bezier(0.3, 0, 0.2, 1)';
+              n.style.opacity = '1';
+              n.style.transform = 'scale(1)';
+              n.style.left = spot.x + '%';
+              n.style.top = spot.y + '%';
+            });
+          }, 30);
         }
 
         // They lose their naming.
@@ -5468,16 +5495,17 @@
           pickPlace(pickStackSpots);
         }
 
-        // Only the right key flashes rainbow, for a second.
+        // Only the right key runs through every colour, for a second. The CSS
+        // turns the hue of the key, so the colours never blend into white.
         if (t >= PICK_RAIN_MS && t < PICK_RAIN_MS + PICK_RAIN_LEN) {
-          var step = Math.floor((t - PICK_RAIN_MS) / 110);
-          if (step !== pickRainStep) {
-            pickRainStep = step;
+          if (!pickRainOn) {
             pickRainOn = true;
             var rn = pickNoteEls[pickRight];
             if (rn) {
+              rn.style.setProperty('--pc', PICK_RED);
+              rn.classList.remove('rainbow');
+              void rn.offsetWidth;
               rn.classList.add('rainbow');
-              rn.style.setProperty('--pc', PICK_RAINBOW[step % PICK_RAINBOW.length]);
             }
           }
         } else if (pickRainOn) {
@@ -5501,7 +5529,7 @@
               'top 170ms cubic-bezier(0.3, 0, 0.2, 1)';
           });
         }
-        if (pickMix && !pickDone) {
+        if (pickMix && !pickDone && t < PICK_MIX_END_MS) {
           if (now - pickSwapAt >= pickSwapMs) {
             pickSwapAt = now;
             pickSwapMs = PICK_SWAP_MS + Math.random() * 90;
@@ -5551,6 +5579,11 @@
             if (pickBlackEl) pickBlackEl.classList.remove('on');
             if (gameEl) gameEl.classList.remove('pick-mode');
             pickClosed = true;
+            // The chart is done by now: the result comes straight away, with
+            // the note score and, for a right pick, the bonus.
+            setTimeout(function () {
+              if (run && !run.finished) endGame(true);
+            }, 1200);
           }
         }
       }
@@ -5674,9 +5707,11 @@
           }
         }
 
-        // A pick that never got an answer is a failed run. Any answer, right or
-        // wrong, still finishes the song with your own score.
-        if (now > endAt) { endGame(!pickWin || pickDone); return; }
+        // A song with a pick ends with it: 3:11 is the last moment of the run.
+        // Any answer, right or wrong, still finishes with your own score; no
+        // answer at all is a failed run.
+        var stopAt = pickWin ? Math.min(endAt, pickWin.to) : endAt;
+        if (now > stopAt) { endGame(!pickWin || pickDone); return; }
         runFrame = requestAnimationFrame(tickGame);
       }
 
