@@ -238,7 +238,23 @@
     min-height: 0;
     overflow-y: auto;
     padding-right: 4px;
+    /* A black bar, so a long board scrolls without a bright stripe. */
+    scrollbar-width: thin;
+    scrollbar-color: #2b2b2b #000000;
   }
+
+  .lb-rows::-webkit-scrollbar { width: 8px; }
+
+  .lb-rows::-webkit-scrollbar-track { background: #000000; }
+
+  .lb-rows::-webkit-scrollbar-thumb {
+    background: #2b2b2b;
+    border-radius: 4px;
+  }
+
+  .lb-rows::-webkit-scrollbar-thumb:hover { background: #3a3a3a; }
+
+  .lb-rows::-webkit-scrollbar-corner { background: #000000; }
 
   /* Same row as Settings and Achievements: one black card, 68px tall. */
   .lb-row {
@@ -1035,6 +1051,8 @@
     min-width: 0;
     padding: 14px;
     overflow-y: auto;
+    scrollbar-width: thin;
+    scrollbar-color: #2b2b2b #000000;
     background: #050505;
     border: 1px solid #1f1f1f;
     border-radius: 9px;
@@ -1044,6 +1062,12 @@
   }
 
   .song-body.sel .song-board { opacity: 1; transform: none; }
+
+  .song-board::-webkit-scrollbar { width: 8px; }
+
+  .song-board::-webkit-scrollbar-track { background: #000000; }
+
+  .song-board::-webkit-scrollbar-thumb { background: #2b2b2b; border-radius: 4px; }
 
   .song-board .set-title { margin: 0 0 6px; }
 
@@ -4142,7 +4166,7 @@
       }
 
       // A copy of an older build reloads once, so nobody plays an old game.
-      var BUILD = 'r154';
+      var BUILD = 'r155';
 
       function checkBuild() {
         try {
