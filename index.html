@@ -2289,6 +2289,141 @@
 
   .duel-hide { display: none; }
 
+  /* The mode row of a lobby: duel or duo, one of the two on. */
+  .duel-modes {
+    display: flex;
+    gap: 8px;
+  }
+
+  .duel-mode,
+  .duel-role {
+    flex: 1;
+    height: 40px;
+    background: #050505;
+    border: 1px solid #1f1f1f;
+    border-radius: 9px;
+    color: #8a8a8a;
+    font-family: inherit;
+    font-size: clamp(11px, 0.82vw, 13px);
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    cursor: pointer;
+    transition: border-color 0.18s ease, color 0.18s ease;
+  }
+
+  .duel-mode.on,
+  .duel-role.on {
+    border-color: #ffffff;
+    color: #ffffff;
+  }
+
+  .duel-role:disabled { color: #4a4a4a; cursor: default; }
+
+  .duel-roles {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .duel-roles-label {
+    flex: none;
+    font-size: clamp(10px, 0.76vw, 12px);
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: #8a8a8a;
+  }
+
+  .duel-roles .duel-role {
+    flex: 0 0 64px;
+    height: 34px;
+  }
+
+  /* The open lobby list: one thin row per lobby, with a join on the right. */
+  .duel-lobbies {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    flex: 1;
+    min-height: 60px;
+    overflow-y: auto;
+    padding-right: 4px;
+  }
+
+  .duel-lobby-title { margin-top: 4px; }
+
+  .duel-lobby {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 40px;
+    padding: 4px 8px;
+    background: #050505;
+    border: 1px solid #1f1f1f;
+    border-radius: 8px;
+    color: #f2f2f2;
+    font-size: clamp(11px, 0.82vw, 13px);
+  }
+
+  .duel-tag {
+    flex: none;
+    padding: 2px 7px;
+    border: 1px solid #3a3a3a;
+    border-radius: 999px;
+    font-size: 9px;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: #9c9c9c;
+  }
+
+  .duel-tag.duo {
+    border-color: #3a3320;
+    color: #ffd60a;
+  }
+
+  .duel-lobby-name {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+
+  .duel-join-btn {
+    flex: none;
+    height: 28px;
+    padding: 0 10px;
+    background: #0b0b0b;
+    border: 1px solid #2a2a2a;
+    border-radius: 7px;
+    color: #f2f2f2;
+    font-family: inherit;
+    font-size: 10px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    cursor: pointer;
+    transition: border-color 0.18s ease;
+  }
+
+  .duel-join-btn:hover { border-color: #ffffff; }
+
+  .duel-empty {
+    color: #5c5c5c;
+    font-size: clamp(10px, 0.78vw, 12px);
+    letter-spacing: 0.04em;
+  }
+
+  /* A duo partner's tap lights the same key here, in a cool edge, so it is
+     never taken for your own press. */
+  .game-key.remote {
+    border-color: #9db7c6;
+    box-shadow: 0 0 0 calc(2 * var(--u)) rgba(157, 183, 198, 0.45);
+  }
+
+  .touch-pad.remote {
+    border-color: #9db7c6;
+    color: #9db7c6;
+  }
+
   .duel-state {
     min-height: 20px;
     color: #9a9a9a;
@@ -3094,6 +3229,9 @@
     .duel-code { font-size: 24px; }
     .duel-btn, .duel-join input, .duel-join button { height: 50px; font-size: 13px; }
     .duel-pick { height: 56px; font-size: 14px; }
+    .duel-mode { height: 44px; font-size: 12px; }
+    .duel-lobbies { max-height: 30vh; }
+    .duel-lobby { font-size: 12px; }
 
     .ach-toasts { left: 12px; right: 12px; bottom: 12px; }
     .ach-toast { max-width: none; min-width: 0; }
@@ -3442,18 +3580,30 @@
       <div class="duel-body">
         <section class="duel-pane">
           <h3 class="set-title">Room</h3>
+          <div class="duel-modes">
+            <button type="button" class="duel-mode on" id="duel-mode-duel">Duel</button>
+            <button type="button" class="duel-mode" id="duel-mode-duo">Duo</button>
+          </div>
           <div class="duel-code" id="duel-code">----</div>
-          <button type="button" class="duel-btn" id="duel-create">Create a room</button>
+          <button type="button" class="duel-btn" id="duel-create">Create a lobby</button>
           <form class="field duel-join" id="duel-form">
             <input id="duel-input" maxlength="4" placeholder="code" autocomplete="off" spellcheck="false" aria-label="Room code">
             <button type="submit">Join</button>
           </form>
+          <!-- A duo splits the four keys: one player takes DF, the other JK. -->
+          <div class="duel-roles" id="duel-roles" hidden>
+            <span class="duel-roles-label">Your keys</span>
+            <button type="button" class="duel-role on" id="duel-role-df">DF</button>
+            <button type="button" class="duel-role" id="duel-role-jk">JK</button>
+          </div>
           <p class="duel-state" id="duel-state"></p>
+          <h3 class="set-title duel-lobby-title">Open lobbies</h3>
+          <div class="duel-lobbies" id="duel-lobbies"></div>
         </section>
         <section class="duel-pane">
           <h3 class="set-title">Chart</h3>
           <div class="duel-list" id="duel-songs"></div>
-          <button type="button" class="duel-btn duel-hide" id="duel-start">Start duel</button>
+          <button type="button" class="duel-btn duel-hide" id="duel-start">Start</button>
         </section>
       </div>
     </div>
@@ -3942,7 +4092,7 @@
       }
 
       // A copy of an older build reloads once, so nobody plays an old game.
-      var BUILD = 'r144';
+      var BUILD = 'r145';
 
       function checkBuild() {
         try {
@@ -5412,6 +5562,8 @@
 
       function pressLane(lane) {
         if (!run || run.finished) return;
+        // In a duo only your own half of the chart answers to your keys.
+        if (!laneMine(lane)) return;
         var now = clockMs();
         var scale = run.tune.windowScale;
         var best = null;
@@ -6120,6 +6272,14 @@
           if (n.done) return;
           var delta = n.t - now;
           if (delta < -missAt) {
+            // A duo partner owns the other half: that note is not yours to
+            // hit, so it leaves the field without a score or a miss.
+            if (!laneMine(n.lane)) {
+              n.done = true;
+              if (n.el) { n.el.remove(); n.el = null; }
+              if (n.tailEl) { n.tailEl.remove(); n.tailEl = null; }
+              return;
+            }
             judgeNote(n, JUDGE[JUDGE.length - 1]);
             return;
           }
@@ -6527,8 +6687,11 @@
         document.getElementById('result-continue').addEventListener('click', exitGame);
         if (cleared) unlock('win');
         if (cleared) markClear(song);
-        if (cleared) sendRun(song, acc, finalScore);
-        window.BIAS.reportRound(acc, 100, finalScore, Math.round(run.notes.length * 1000 * run.tune.scoreScale) + clearAward + pickBonus);
+        // A duo is unranked: nothing from it reaches a board.
+        if (cleared && !duoOn()) sendRun(song, acc, finalScore);
+        if (!duoOn()) {
+          window.BIAS.reportRound(acc, 100, finalScore, Math.round(run.notes.length * 1000 * run.tune.scoreScale) + clearAward + pickBonus);
+        }
       }
 
       function exitGame() {
@@ -6537,7 +6700,7 @@
         if (run && !run.finished) {
           var done = Math.min(1, run.judged / (run.notes.length || 1));
           var points = Math.max(0, Math.round(run.score * done));
-          if (points > 0) {
+          if (points > 0 && !duoOn()) {
             sendScore(user || 'player', points, Math.round(run.notes.length * 1000 * run.tune.scoreScale));
           }
         }
@@ -6610,6 +6773,8 @@
       // One lane takes a press from either hand: the key under it or a thumb
       // on its touch pad. Both go through these two, so they never drift.
       function laneDown(lane) {
+        if (!laneMine(lane)) return;
+        duelKey(lane, true);
         setKeyHeld(lane, true);
         if (padEls[lane]) padEls[lane].classList.add('on');
         // The lane under the finger lifts a little, so a tap shows at once.
@@ -6623,6 +6788,8 @@
       }
 
       function laneUp(lane) {
+        if (!laneMine(lane)) return;
+        duelKey(lane, false);
         setKeyHeld(lane, false);
         if (padEls[lane]) padEls[lane].classList.remove('on');
         if (gameLanes.children[lane]) gameLanes.children[lane].classList.remove('on');
@@ -7281,8 +7448,9 @@
 
       var duel = {
         code: '', host: false, on: false, source: null,
+        mode: 'duel', role: '', rivalRole: '',
         song: null, rival: '', mine: null, theirs: null,
-        started: false, me: ''
+        started: false, me: '', beat: null
       };
       var duelOverlay = document.getElementById('duel-overlay');
       var duelCodeEl = document.getElementById('duel-code');
@@ -7318,6 +7486,162 @@
         } catch (e) {}
       }
 
+      // ---------------------------------------------- the open lobby list
+      // One sign per open room, so a player can see what is waiting and join
+      // with one click. The host keeps his sign fresh; it falls out on its own
+      // when he stops.
+      function lobbyPush() {
+        if (!duel.on || !duel.code || !duel.host) return;
+        try {
+          fetch(DUEL_RELAY + '/lobby', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              code: duel.code,
+              mode: duel.mode,
+              song: duel.song ? duel.song.id : '',
+              host: user || 'player',
+              uid: uid
+            }),
+            keepalive: true
+          }).catch(function () {});
+        } catch (e) {}
+      }
+
+      function lobbyLeave() {
+        if (!duel.code || !duel.host) return;
+        try {
+          fetch(DUEL_RELAY + '/lobby/leave', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ code: duel.code, uid: uid }),
+            keepalive: true
+          }).catch(function () {});
+        } catch (e) {}
+      }
+
+      function renderLobbies(rows) {
+        var box = document.getElementById('duel-lobbies');
+        if (!box) return;
+        box.textContent = '';
+        var list = (rows || []).filter(function (l) { return l && l.code && l.code !== duel.code; });
+        if (!list.length) {
+          var empty = document.createElement('p');
+          empty.className = 'duel-empty';
+          empty.textContent = 'no open lobbies yet';
+          box.appendChild(empty);
+          return;
+        }
+        list.forEach(function (l) {
+          var row = document.createElement('div');
+          row.className = 'duel-lobby';
+          var tag = document.createElement('span');
+          tag.className = 'duel-tag' + (l.mode === 'duo' ? ' duo' : '');
+          tag.textContent = l.mode === 'duo' ? 'duo' : 'duel';
+          var who = document.createElement('span');
+          who.className = 'duel-lobby-name';
+          var song = l.song ? duelSongById(l.song) : null;
+          who.textContent = (l.host || 'player') + (song ? ' — ' + song.name : ' — no chart yet');
+          var go = document.createElement('button');
+          go.type = 'button';
+          go.className = 'duel-join-btn';
+          go.textContent = 'join';
+          go.addEventListener('click', function () { duelConnect(l.code, false); });
+          row.appendChild(tag);
+          row.appendChild(who);
+          row.appendChild(go);
+          box.appendChild(row);
+        });
+      }
+
+      function loadLobbies() {
+        if (!duelOverlay.classList.contains('open')) return;
+        try {
+          fetch(DUEL_RELAY + '/lobbies?t=' + Date.now(), { cache: 'no-store' })
+            .then(function (r) { return r.json(); })
+            .then(renderLobbies)
+            .catch(function () {});
+        } catch (e) {}
+      }
+
+      // ------------------------------------------------------ the two modes
+      function roleName(role) { return role === 'jk' ? 'JK' : 'DF'; }
+
+      function otherRole(role) { return role === 'jk' ? 'df' : 'jk'; }
+
+      function paintMode() {
+        var one = document.getElementById('duel-mode-duel');
+        var two = document.getElementById('duel-mode-duo');
+        if (one) one.classList.toggle('on', duel.mode !== 'duo');
+        if (two) two.classList.toggle('on', duel.mode === 'duo');
+        paintRoles();
+      }
+
+      function paintRoles() {
+        var box = document.getElementById('duel-roles');
+        if (box) box.hidden = !(duel.on && duel.mode === 'duo');
+        var df = document.getElementById('duel-role-df');
+        var jk = document.getElementById('duel-role-jk');
+        if (df) {
+          df.disabled = !duel.host;
+          df.classList.toggle('on', duel.role !== 'jk');
+        }
+        if (jk) {
+          jk.disabled = !duel.host;
+          jk.classList.toggle('on', duel.role === 'jk');
+        }
+      }
+
+      // The host splits the keys and sends his own half; the partner takes the
+      // other half, so the two hands never cover the same lane.
+      function duelSetRole(role, quiet) {
+        duel.role = role === 'jk' ? 'jk' : 'df';
+        paintRoles();
+        if (!quiet && duel.on && duel.host) {
+          duelPost({ t: 'role', role: duel.role });
+          duelState('duo: you take ' + roleName(duel.role) + ', ' + (duel.rival || 'your partner') +
+            ' takes ' + roleName(otherRole(duel.role)) + '.');
+        }
+      }
+
+      function duelMode(mode) {
+        duel.mode = mode === 'duo' ? 'duo' : 'duel';
+        paintMode();
+        if (!duel.on) return;
+        if (duel.host) {
+          duelPost({ t: 'mode', mode: duel.mode });
+          if (duel.mode === 'duo') duelSetRole(duel.role || 'df', true), duelPost({ t: 'role', role: duel.role });
+          lobbyPush();
+        }
+        duelState(duel.mode === 'duo'
+          ? 'duo: you take ' + roleName(duel.role) + ', ' +
+            (duel.rival || 'your partner') + ' takes ' + roleName(otherRole(duel.role)) + '. unranked.'
+          : 'duel: both players take all four keys.');
+      }
+
+      // A tap shows on the partner's screen as well as on this one.
+      function duelKey(lane, on) {
+        if (!duel.on) return;
+        duelPost({ t: 'key', lane: lane, on: !!on });
+      }
+
+      function lightRemote(lane, on) {
+        var at = Number(lane);
+        if (!(at >= 0 && at < 4)) return;
+        if (keyEls[at]) keyEls[at].classList.toggle('remote', !!on);
+        if (padEls[at]) padEls[at].classList.toggle('remote', !!on);
+      }
+
+      function duoOn() {
+        return !!(duel.on && duel.mode === 'duo' && duel.role);
+      }
+
+      // Which lanes this player owns. A duel gives everyone all four.
+      function laneMine(lane) {
+        if (!duoOn()) return true;
+        return duel.role === 'df' ? lane < 2 : lane >= 2;
+      }
+
       function duelSongById(id) {
         for (var i = 0; i < SONGS.length; i++) {
           if (SONGS[i].id === id && !SONGS[i].soon) return SONGS[i];
@@ -7333,7 +7657,7 @@
           // A guest cannot pick: say so instead of leaving an empty pane.
           var hint = document.createElement('p');
           hint.className = 'sb-empty';
-          hint.textContent = 'create or join a room to pick a chart';
+          hint.textContent = 'the host picks the chart, and every player in the room plays it';
           duelSongs.appendChild(hint);
           return;
         }
@@ -7355,8 +7679,9 @@
             duelRenderSongs();
             duelPost({ t: 'chart', id: song.id, chart: song.chart, stars: song.stars });
             duelState(duel.rival
-              ? 'chart sent. rival: ' + duel.rival + '. start when ready.'
-              : 'chart sent. waiting for a rival…');
+              ? 'chart sent: ' + song.name + '. ' + duel.rival + ' gets the same chart. start when ready.'
+              : 'chart sent: ' + song.name + '. waiting for a player…');
+            lobbyPush();
             duelReady();
           });
           duelSongs.appendChild(b);
@@ -7396,6 +7721,14 @@
           line.textContent = 'duel: waiting for ' + (duel.rival || 'the other player') + '…';
           return;
         }
+        if (duel.mode === 'duo') {
+          // A duo is two hands on one chart, so the two accuracies are not a
+          // contest, and nothing from it reaches a board.
+          line.textContent = 'duo · unranked — you ' + duel.mine.acc.toFixed(2) + '% (' +
+            roleName(duel.role) + ') · ' + (duel.theirs.name || duel.rival || 'partner') + ' ' +
+            duel.theirs.acc.toFixed(2) + '% (' + roleName(otherRole(duel.role)) + ')';
+          return;
+        }
         var mine = duel.mine.acc, theirs = duel.theirs.acc;
         var who = duel.theirs.name || duel.rival || 'rival';
         var end = mine > theirs ? 'you win' : (mine < theirs ? who + ' wins' : 'a draw');
@@ -7410,11 +7743,37 @@
         if (d.t === 'join') {
           if (!duel.host) return;
           duel.rival = d.name || 'player';
+          // A late joiner learns the whole room again: mode, keys and chart.
+          duelPost({ t: 'mode', mode: duel.mode });
+          if (duel.mode === 'duo') duelPost({ t: 'role', role: duel.role || 'df' });
           if (duel.song) duelPost({ t: 'chart', id: duel.song.id, chart: duel.song.chart, stars: duel.song.stars });
-          duelState(duel.song
-            ? 'rival: ' + duel.rival + '. start when ready.'
-            : 'rival: ' + duel.rival + '. pick a chart.');
+          duelState(duel.rival + ' joined' + (duel.mode === 'duo'
+            ? ' · duo: ' + roleName(otherRole(duel.role || 'df')) + ' for them.'
+            : '.') + (duel.song ? ' chart: ' + duel.song.name + '. start when ready.' : ' pick a chart.'));
+          paintRoles();
           duelReady();
+          return;
+        }
+        if (d.t === 'mode') {
+          if (duel.host) return;
+          duel.mode = d.mode === 'duo' ? 'duo' : 'duel';
+          paintMode();
+          return;
+        }
+        if (d.t === 'role') {
+          if (duel.host) {
+            duel.rivalRole = d.role === 'jk' ? 'jk' : 'df';
+            return;
+          }
+          duel.rivalRole = d.role === 'jk' ? 'jk' : 'df';
+          duel.role = otherRole(duel.rivalRole);
+          paintRoles();
+          duelState('duo: you take ' + roleName(duel.role) + ', ' + (duel.rival || 'the host') +
+            ' takes ' + roleName(duel.rivalRole) + '. unranked.');
+          return;
+        }
+        if (d.t === 'key') {
+          lightRemote(d.lane, d.on);
           return;
         }
         if (d.t === 'chart') {
@@ -7443,6 +7802,7 @@
 
       function duelConnect(code, host) {
         if (duel.source) { try { duel.source.close(); } catch (e) {} duel.source = null; }
+        if (duel.beat) { clearInterval(duel.beat); duel.beat = null; }
         duel.code = code;
         duel.host = host;
         duel.on = true;
@@ -7451,16 +7811,23 @@
         duel.mine = null;
         duel.theirs = null;
         duel.started = false;
+        duel.rivalRole = '';
+        if (host) duel.role = duel.mode === 'duo' ? (duel.role || 'df') : '';
+        else duel.role = '';
         duel.me = Math.random().toString(36).slice(2, 10);
         duelCodeEl.textContent = code;
         duelSongs.textContent = '';
         duelStart.classList.add('duel-hide');
         duelStart.disabled = true;
+        paintMode();
         if (host) {
           duelRenderSongs();
-          duelState('room ready. pick a chart and give the code to your rival.');
+          duelState('lobby ' + code + ' is open. pick a chart; anyone can join from the list or with the code.');
+          lobbyPush();
+          // The sign stays up only while this page keeps it fresh.
+          duel.beat = setInterval(function () { lobbyPush(); }, 20000);
         } else {
-          duelState('joining room ' + code + '…');
+          duelState('joining lobby ' + code + '…');
         }
         try {
           duel.source = new EventSource(DUEL_RELAY + '/room/' + code + '/events');
@@ -7480,11 +7847,14 @@
 
       document.getElementById('tab-duel').addEventListener('click', function () {
         if (duel.source) { try { duel.source.close(); } catch (e) {} }
+        if (duel.beat) { clearInterval(duel.beat); duel.beat = null; }
         duel.on = false;
         duel.source = null;
         duel.code = '';
         duel.song = null;
         duel.rival = '';
+        duel.role = '';
+        duel.rivalRole = '';
         duel.mine = null;
         duel.theirs = null;
         duel.started = false;
@@ -7494,7 +7864,10 @@
         duelStart.classList.add('duel-hide');
         duelStart.disabled = true;
         duelState('');
+        paintMode();
+        renderLobbies([]);
         openOverlay(duelOverlay);
+        loadLobbies();
       });
 
       document.getElementById('duel-create').addEventListener('click', function () {
@@ -7512,6 +7885,36 @@
         if (!duel.host || !duel.song || !duel.rival) return;
         duelPost({ t: 'go' });
         duelStartRun();
+      });
+
+      document.getElementById('duel-mode-duel').addEventListener('click', function () {
+        duelMode('duel');
+      });
+
+      document.getElementById('duel-mode-duo').addEventListener('click', function () {
+        duelMode('duo');
+      });
+
+      document.getElementById('duel-role-df').addEventListener('click', function () {
+        if (duel.host) duelSetRole('df');
+      });
+
+      document.getElementById('duel-role-jk').addEventListener('click', function () {
+        if (duel.host) duelSetRole('jk');
+      });
+
+      // The list keeps itself fresh while the screen is open.
+      setInterval(loadLobbies, 5000);
+
+      // Closing the room takes its sign down and lets go of the stream.
+      duelOverlay.addEventListener('click', function (e) {
+        if (!e.target.closest('[data-close]')) return;
+        if (duel.host) lobbyLeave();
+        if (duel.source) { try { duel.source.close(); } catch (err) {} duel.source = null; }
+        if (duel.beat) { clearInterval(duel.beat); duel.beat = null; }
+        duel.on = false;
+        var remotes = gameEl.querySelectorAll('.game-key.remote, .touch-pad.remote');
+        for (var i = 0; i < remotes.length; i++) remotes[i].classList.remove('remote');
       });
 
       applyBg();

@@ -27,7 +27,7 @@ const MAX_RUNS = 50;
 
 // The owner plays for fun: the name never takes a place on a board.
 const OWNER = 'sernik';
-const BUILD = 'r62';
+const BUILD = 'r63';
 const STARTED = Date.now();
 // Names that only ever came from test runs. "duelhost" was one test page in a
 // two-page duel run; its empty row is dropped on the next load.
@@ -45,6 +45,13 @@ const gone = new Set();
 // One message per player, from the owner. The last ten are kept.
 const messages = new Map(); // name -> [{ id, text, at, from }]
 let msgSeq = 0;
+
+// Open lobbies for the duel tab: a room code, its mode and its chart, so any
+// player can see what is open and join with one click. A lobby is only a sign
+// on the door: the room itself carries the game. A host refreshes its own
+// sign, and a sign that stops being refreshed falls out on its own.
+const lobbies = new Map(); // code -> { code, mode, song, host, uid, at }
+const LOBBY_TTL = 90 * 1000;
 
 function isRetired(name) {
   return RETIRED.has(String(name || '')) || gone.has(name);
@@ -447,6 +454,23 @@ setInterval(() => {
   if (STORE_URL && !saved.ready) loadSaved(1);
 }, 60000).unref();
 
+// --------------------------------------------------------- open lobby signs
+function lobbyRows() {
+  const now = Date.now();
+  const out = [];
+  for (const [code, l] of lobbies) {
+    if (now - l.at > LOBBY_TTL) { lobbies.delete(code); continue; }
+    out.push({ code: l.code, mode: l.mode, song: l.song, host: l.host, at: l.at });
+  }
+  out.sort((a, b) => b.at - a.at);
+  return out.slice(0, 40);
+}
+
+setInterval(() => {
+  const now = Date.now();
+  for (const [code, l] of lobbies) if (now - l.at > LOBBY_TTL) lobbies.delete(code);
+}, 30000).unref();
+
 const server = http.createServer((req, res) => {
   cors(res);
   const url = new URL(req.url, 'http://relay');
@@ -640,6 +664,40 @@ const server = http.createServer((req, res) => {
         return json(res, 200, boardRows());
       });
     }
+  }
+
+  // Open lobby signs: a host puts one up, refreshes it while the room lives,
+  // and takes it down when he leaves.
+  if (url.pathname === '/lobbies' && req.method === 'GET') {
+    return json(res, 200, lobbyRows());
+  }
+
+  if (url.pathname === '/lobby' && req.method === 'POST') {
+    return body(req, res, 2000, data => {
+      const code = String(data.code || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 12);
+      if (code.length < 2) return json(res, 400, { ok: false, reason: 'code' });
+      const host = cleanName(data.host);
+      if (!host) return json(res, 400, { ok: false, reason: 'name' });
+      const song = cleanSong(data.song);
+      lobbies.set(code, {
+        code,
+        mode: data.mode === 'duo' ? 'duo' : 'duel',
+        song: SONGS.has(song) ? song : '',
+        host,
+        uid: String(data.uid || '').slice(0, 40),
+        at: Date.now()
+      });
+      return json(res, 200, { ok: true, rows: lobbyRows() });
+    });
+  }
+
+  if (url.pathname === '/lobby/leave' && req.method === 'POST') {
+    return body(req, res, 1000, data => {
+      const code = String(data.code || '').toUpperCase();
+      const kept = lobbies.get(code);
+      if (kept && (!kept.uid || kept.uid === String(data.uid || ''))) lobbies.delete(code);
+      return json(res, 200, { ok: true, rows: lobbyRows() });
+    });
   }
 
   const m = url.pathname.match(/^\/room\/([A-Za-z0-9]{2,12})(\/events)?$/);
