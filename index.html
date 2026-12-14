@@ -1672,9 +1672,9 @@
 
   .game.pick-mode .pick-layer { display: block; }
 
-  .game-video,
-  .game-lanes,
-  .game-keys { transition: opacity 700ms linear; }
+  .game.pick-mode .game-video,
+  .game.pick-mode .game-lanes,
+  .game.pick-mode .game-keys { transition: opacity 1400ms linear; }
 
   .game.pick-mode .game-top,
   .game.pick-mode .game-score,
@@ -1686,15 +1686,14 @@
     pointer-events: none;
   }
 
-  /* The black comes in after three seconds, not at the start: the board is
-     still there while the keys wait on their lanes. */
+  /* The picture fades to black slowly, so the board going away is seen. */
   .pick-flash {
     position: absolute;
     inset: 0;
     z-index: 0;
     background: #000000;
     opacity: 0;
-    transition: opacity 700ms linear;
+    transition: opacity 1400ms linear;
     pointer-events: none;
   }
 
@@ -1730,12 +1729,16 @@
   .pick-note::before {
     content: "";
     position: absolute;
-    inset: calc(12 * var(--u));
-    /* No two notes sit at the same angle or the same size: a hand set them. */
+    left: 50%;
+    top: 50%;
+    width: calc(49 * var(--u));
+    height: calc(49 * var(--u));
+    margin: calc(-24.5 * var(--u)) 0 0 calc(-24.5 * var(--u));
+    /* The diamond is exactly the size of a key on the board. */
     transform: rotate(calc(45deg + var(--tilt, 0deg))) scale(var(--sz, 1));
     background: #050505;
-    border: calc(6 * var(--u)) solid var(--pc);
-    border-radius: calc(10 * var(--u));
+    border: calc(3 * var(--u)) solid var(--pc);
+    border-radius: calc(7 * var(--u));
     box-shadow:
       0 0 calc(20 * var(--u)) var(--pc),
       calc(2 * var(--u)) 0 rgba(255, 0, 70, 0.45),
@@ -1752,7 +1755,7 @@
 
   /* The right note runs through every colour for a second. */
   .pick-note.rainbow::before {
-    border-width: calc(9 * var(--u));
+    border-width: calc(5 * var(--u));
     box-shadow:
       0 0 calc(26 * var(--u)) var(--pc),
       0 0 calc(52 * var(--u)) var(--pc);
@@ -3724,7 +3727,7 @@
       }
 
       // A copy of an older build reloads once, so nobody plays an old game.
-      var BUILD = 'r138';
+      var BUILD = 'r139';
 
       function checkBuild() {
         try {
@@ -5368,15 +5371,25 @@
         pickJitter();
         pickStackSpots = pickSpots(0.34, 0.30);
 
-        // The four keys stand on their lanes. The extra two are not born yet.
+        // The four keys stand exactly on the keys of the board, so the keys
+        // that fly are the keys you click. The extra two are not born yet.
+        var ring = pickRingEl ? pickRingEl.getBoundingClientRect() : null;
+        var rw = (ring && ring.width) || 1;
+        var rh = (ring && ring.height) || 1;
         pickNoteEls.forEach(function (n, k) {
           n.style.setProperty('--tilt', pickJit[k].tilt);
           n.style.setProperty('--sz', pickJit[k].size);
           n.classList.remove('rainbow');
           n.style.setProperty('--pc', PICK_NEUTRAL);
           n.style.transition = 'none';
-          n.style.left = ((Math.min(k, 3) + 0.5) * 25) + '%';
-          n.style.top = '84%';
+          var box = k < 4 && keyEls[k] ? keyEls[k].getBoundingClientRect() : null;
+          if (box && box.width && ring) {
+            n.style.left = (100 * (box.left + box.width / 2 - ring.left) / rw) + '%';
+            n.style.top = (100 * (box.top + box.height / 2 - ring.top) / rh) + '%';
+          } else {
+            n.style.left = ((Math.min(k, 3) + 0.5) * 25) + '%';
+            n.style.top = '84%';
+          }
           n.style.opacity = k < 4 ? '1' : '0';
           n.style.transform = k < 4 ? 'scale(1)' : 'scale(0.2)';
         });
@@ -5552,12 +5565,12 @@
             // After the mix the keys take their place in the colour order again.
             n.style.setProperty('--pc', pickColorOf(k));
             if (k === pickChosen) {
-              n.style.transition = 'left 300ms ease-out, top 300ms ease-out, transform 300ms ease-out';
+              n.style.transition = 'left 900ms ease-out, top 900ms ease-out, transform 900ms ease-out';
               n.style.left = '50%';
               n.style.top = '46%';
               n.style.transform = 'scale(1.8)';
             } else {
-              n.style.transition = 'opacity 260ms linear';
+              n.style.transition = 'opacity 900ms linear';
               n.style.opacity = '0';
             }
           });
@@ -5566,8 +5579,8 @@
           // The ending runs on the wall clock, so a stalled clip never holds
           // the black screen for longer than a blink.
           var since = performance.now() - pickFlashWall;
-          if (since > 320 && pickBlackEl) pickBlackEl.classList.add('on');
-          if (since > 520 && !pickResolved) {
+          if (since > 950 && pickBlackEl) pickBlackEl.classList.add('on');
+          if (since > 1250 && !pickResolved) {
             pickResolved = true;
             // A right pick pays a bonus and opens the achievement. A wrong one
             // takes nothing away: the song still ends with your own score.
