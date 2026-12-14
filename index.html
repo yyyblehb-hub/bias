@@ -4162,12 +4162,19 @@
             };
           }
         }
+        // The relay's list is the truth: a row it does not hold any more (a name
+        // the owner removed, or a bot row that was swept) is not shown from a
+        // browser copy. Only a board the relay lost entirely falls back to it.
+        var held = {};
+        for (var h = 0; h < list.length; h++) if (list[h] && list[h].name) held[list[h].name] = 1;
+        var trustRelay = list.length > 0;
         var cached = read(KEY_BOARD, []);
         var i;
         for (i = 0; i < cached.length; i++) {
           // A browser copy of the owner's row is never trusted: the owner only
           // shows the points the relay holds for him.
           if (cached[i] && isOwner(cached[i].name)) continue;
+          if (trustRelay && !held[cached[i].name]) continue;
           add(cached[i]);
         }
         for (i = 0; i < list.length; i++) {
@@ -4237,7 +4244,7 @@
       }
 
       // A copy of an older build reloads once, so nobody plays an old game.
-      var BUILD = 'r159';
+      var BUILD = 'r160';
 
       function checkBuild() {
         try {

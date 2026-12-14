@@ -57,9 +57,28 @@ function ipAllowed(req) {
   return true;
 }
 
+// A bot farm makes a new name for every row: fifty names, one failed run each.
+// An honest address brings a few new players in ten minutes, never dozens.
+const IP_MAX_NEW_NAMES = 12;
+const ipNames = new Map(); // address -> [times a new name appeared]
+
+function ipNameAllowed(req) {
+  const ip = clientIp(req);
+  if (!ip) return true;
+  const now = Date.now();
+  const list = (ipNames.get(ip) || []).filter(t => now - t < IP_WINDOW_MS);
+  if (list.length >= IP_MAX_NEW_NAMES) {
+    ipNames.set(ip, list);
+    return false;
+  }
+  list.push(now);
+  ipNames.set(ip, list);
+  return true;
+}
+
 // The owner plays for fun: the name never takes a place on a board.
 const OWNER = 'sernik';
-const BUILD = 'r69';
+const BUILD = 'r70';
 const STARTED = Date.now();
 // Names that only ever came from test runs. "duelhost" was one test page in a
 // two-page duel run; its empty row is dropped on the next load.
@@ -786,6 +805,11 @@ const server = http.createServer((req, res) => {
         const last = lastPost.get(name) || 0;
         if (Date.now() - last < RUN_GAP_MS) return json(res, 429, { ok: false, reason: 'fast' });
         lastPost.set(name, Date.now());
+        // A brand-new name is a new player. More than a dozen new names from
+        // one address in ten minutes is a farm, not players.
+        if (!board.has(name) && !ipNameAllowed(req)) {
+          return json(res, 429, { ok: false, reason: 'names' });
+        }
         const entry = board.get(name) || { name, score: 0, max: 0, at: 0 };
         entry.score = Math.min(MAX_ROW_POINTS, entry.score + points);
         entry.max = Math.min(MAX_ROW_POINTS, entry.max + clip(data.ceiling));
