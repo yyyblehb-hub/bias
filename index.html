@@ -2485,11 +2485,11 @@
   .combo-pop {
     position: absolute;
     z-index: 4;
-    top: calc(42% + 46 * var(--u));
+    top: calc(42% + 54 * var(--u));
     left: 50%;
     display: flex;
     align-items: baseline;
-    gap: calc(8 * var(--u));
+    gap: calc(9 * var(--u));
     transform: translate(-50%, -50%);
     opacity: 0;
     transition: opacity 180ms ease;
@@ -2509,7 +2509,7 @@
   .combo-pop.on { opacity: 1; }
 
   .combo-pop b {
-    font-size: calc(38 * var(--u));
+    font-size: calc(46 * var(--u));
     font-weight: 700;
     letter-spacing: 0.02em;
     font-variant-numeric: tabular-nums;
@@ -2517,7 +2517,7 @@
   }
 
   .combo-pop span {
-    font-size: calc(13 * var(--u));
+    font-size: calc(14 * var(--u));
     letter-spacing: 0.24em;
     color: #d8d6d2;
   }
@@ -3193,8 +3193,8 @@
 
     .game-count { font-size: calc(110 * var(--u)); }
     .judge-pop { font-size: calc(38 * var(--u)); }
-    .combo-pop { top: calc(42% + 32 * var(--u)); gap: 6px; }
-    .combo-pop b { font-size: calc(26 * var(--u)); }
+    .combo-pop { top: calc(42% + 34 * var(--u)); gap: 6px; }
+    .combo-pop b { font-size: calc(30 * var(--u)); }
     .combo-pop span { font-size: calc(9 * var(--u)); letter-spacing: 0.18em; }
 
     /* The four touch keys: wide, low, and under a thumb. They sit just
@@ -3942,7 +3942,7 @@
       }
 
       // A copy of an older build reloads once, so nobody plays an old game.
-      var BUILD = 'r143';
+      var BUILD = 'r144';
 
       function checkBuild() {
         try {
