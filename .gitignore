@@ -1,2 +1,4 @@
 *.png
 public/
+/freebuff-sites-build/
+.cache/

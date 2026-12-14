@@ -1,0 +1,9 @@
+127.0.0.1 - - [08/Dec/2026 17:34:40] "GET /index.html HTTP/1.1" 200 -
+127.0.0.1 - - [08/Dec/2026 17:34:40] "GET /creator-9f2c41.html HTTP/1.1" 200 -
+127.0.0.1 - - [08/Dec/2026 17:35:07] "GET / HTTP/1.1" 200 -
+10.90.0.1 - - [08/Dec/2026 17:35:11] "GET / HTTP/1.1" 200 -
+10.90.0.1 - - [08/Dec/2026 17:35:12] "GET /assets/bad-apple.webp HTTP/1.1" 200 -
+10.90.0.1 - - [08/Dec/2026 17:35:12] "GET /assets/main-bg.webp HTTP/1.1" 200 -
+10.90.0.1 - - [08/Dec/2026 17:35:12] "GET /assets/fonts/cinzel.woff2 HTTP/1.1" 200 -
+10.90.0.1 - - [08/Dec/2026 17:35:12] code 404, message File not found
+10.90.0.1 - - [08/Dec/2026 17:35:12] "GET /favicon.ico HTTP/1.1" 404 -
