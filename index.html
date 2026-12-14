@@ -4142,7 +4142,7 @@
       }
 
       // A copy of an older build reloads once, so nobody plays an old game.
-      var BUILD = 'r151';
+      var BUILD = 'r152';
 
       function checkBuild() {
         try {
@@ -7731,11 +7731,19 @@
         var at = Number(lane);
         if (!(at >= 0 && at < 4)) return;
         clearTimeout(remoteTimers[at]);
-        if (keyEls[at]) keyEls[at].classList.toggle('remote', !!on);
-        if (padEls[at]) padEls[at].classList.toggle('remote', !!on);
-        // A release that never arrives must not leave the key lit for ever.
+        var el = keyEls[at];
+        var pad = padEls[at];
+        function paint(state) {
+          if (el) el.classList.toggle('remote', state);
+          if (pad) pad.classList.toggle('remote', state);
+        }
         if (on) {
-          remoteTimers[at] = setTimeout(function () { lightRemote(at, false); }, 1500);
+          paint(true);
+          // A release that never arrives must not leave the key lit for ever.
+          remoteTimers[at] = setTimeout(function () { paint(false); }, 1500);
+        } else {
+          // A quick tap stays readable for a moment after the finger lifts.
+          remoteTimers[at] = setTimeout(function () { paint(false); }, 260);
         }
       }
 
