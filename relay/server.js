@@ -30,7 +30,7 @@ const MAX_RUNS = 50;
 // MAX_RUN_POINTS, a row above MAX_ROW_POINTS, and floods from one name or one
 // address. These are walls around the numbers, not a proof of play.
 const MAX_RUN_POINTS = 5000000;
-const MAX_ROW_POINTS = 200000000;
+const MAX_ROW_POINTS = 100000000;
 const RUN_GAP_MS = 2000;              // one score post per name per two seconds
 const IP_WINDOW_MS = 10 * 60 * 1000;  // one address: this many posts in ten minutes
 const IP_MAX_POSTS = 60;
@@ -59,7 +59,7 @@ function ipAllowed(req) {
 
 // The owner plays for fun: the name never takes a place on a board.
 const OWNER = 'sernik';
-const BUILD = 'r65';
+const BUILD = 'r66';
 const STARTED = Date.now();
 // Names that only ever came from test runs. "duelhost" was one test page in a
 // two-page duel run; its empty row is dropped on the next load.
@@ -103,6 +103,8 @@ const runs = new Map(); // song + '\n' + name -> { name, song, acc, score, at }
 function boardRows() {
   const out = [...board.values()]
     .filter(row => row.name.toLowerCase() !== OWNER && !hidden.has(row.name) && !gone.has(row.name))
+    // A row no honest player could hold is not put in front of anyone.
+    .filter(row => row.score <= MAX_ROW_POINTS)
     .sort((a, b) => b.score - a.score || a.name.localeCompare(b.name))
     .slice(0, MAX_ROWS);
   // The owner keeps no place in the ranking: the row goes last, tagged, and
@@ -284,8 +286,8 @@ const RESET_OPEN = process.env.RESET_OPEN === '1';
 // One-time cleanup: two test rows reached the live board by mistake. They are
 // dropped once, and the marker saved with the board stops this from running
 // again, so a real player of that name is free to play later.
-const PURGE = ['Tomek', 'Zdzichu', 'Kasia', 'QaCombo'];
-const PURGE_MARK = 3;
+const PURGE = ['Tomek', 'Zdzichu', 'Kasia', 'QaCombo', 'BigYahu'];
+const PURGE_MARK = 4;
 
 const saved = { ready: false, saving: false, timer: null, again: false };
 
@@ -341,6 +343,8 @@ function putBoardRow(row) {
   const who = cleanName(row.name);
   if (who && isRetired(who)) pruned = true;
   if (!who || BLOCKED.has(who.toLowerCase()) || isRetired(who)) return;
+  // A saved row above every honest total is dropped when the board loads.
+  if (clip(row.score) > MAX_ROW_POINTS) { pruned = true; return; }
   const kept = board.get(who) || { name: who, score: 0, max: 0, at: 0 };
   kept.score = Math.min(MAX_ROW_POINTS, Math.max(kept.score, clip(row.score)));
   kept.max = Math.min(MAX_ROW_POINTS, Math.max(kept.max, clip(row.max)));
