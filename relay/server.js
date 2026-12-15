@@ -31,6 +31,11 @@ const MAX_RUNS = 50;
 // address. These are walls around the numbers, not a proof of play.
 const MAX_RUN_POINTS = 5000000;
 const MAX_ROW_POINTS = 100000000;
+// The point scale the game posts. The first scale grew into the hundreds of
+// thousands; scale 2 is tiny: 1 star pays 10 points, 9 stars pay 90.
+const SCALE = 2;
+// The note every player reads once after the elo reset for the new scale.
+const RESET_NOTE = 'All elo was reset for the new small points system: 1 star now gives 10 points, 9 stars give 90. We had to do this so the numbers stay short.';
 const RUN_GAP_MS = 2000;              // one score post per name per two seconds
 const IP_WINDOW_MS = 10 * 60 * 1000;  // one address: this many posts in ten minutes
 const IP_MAX_POSTS = 60;
@@ -78,7 +83,7 @@ function ipNameAllowed(req) {
 
 // The owner plays for fun: the name never takes a place on a board.
 const OWNER = 'sernik';
-const BUILD = 'r70';
+const BUILD = 'r71';
 const STARTED = Date.now();
 // Names that only ever came from test runs. "duelhost" was one test page in a
 // two-page duel run; its empty row is dropped on the next load.
@@ -325,6 +330,7 @@ function savedText() {
   return JSON.stringify({
     v: 1,
     savedAt: Date.now(),
+    scale: SCALE,
     repair: REPAIR,
     board: [...board.values()],
     runs: [...runs.values()],
@@ -483,6 +489,16 @@ async function loadSaved(tries) {
     try {
       const doc = await storeGet();
       mergeSaved(doc);
+      if (!doc || doc.scale !== SCALE) {
+        // The points moved to the small scale: every old elo is from the big
+        // numbers, so the board starts again at zero. One note tells everyone.
+        board.clear();
+        if (!broadcasts.some(m => m.text === RESET_NOTE)) {
+          broadcasts.push({ id: ++msgSeq, text: RESET_NOTE, at: Date.now(), from: ownerName() });
+          while (broadcasts.length > 10) broadcasts.shift();
+        }
+        pruned = true;
+      }
       if (!doc || doc.repair !== REPAIR) {
         for (const [name, row] of REPAIRS) {
           const kept = board.get(name);
@@ -669,6 +685,35 @@ const server = http.createServer((req, res) => {
     });
   }
 
+  // The owner can put a player's elo where he wants it by hand, for example
+  // after the elo reset. The player gets a note on their menu about it.
+  if (url.pathname === '/players/elo' && req.method === 'POST') {
+    return body(req, res, 2000, data => {
+      if (!isOwnerUid(data.uid)) return json(res, 403, { ok: false, reason: 'no' });
+      const name = cleanName(data.name);
+      if (!name || name.toLowerCase() === OWNER || isRetired(name) || BLOCKED.has(name.toLowerCase())) {
+        return json(res, 400, { ok: false, reason: 'name' });
+      }
+      const raw = Number(data.score);
+      if (!isFinite(raw) || raw < 0) return json(res, 400, { ok: false, reason: 'score' });
+      const entry = board.get(name) || { name, score: 0, max: 0, at: 0 };
+      entry.score = Math.min(MAX_ROW_POINTS, clip(Math.round(raw)));
+      entry.at = Date.now();
+      board.set(name, entry);
+      const list = messages.get(name) || [];
+      list.push({
+        id: ++msgSeq,
+        text: 'Owner altered your elo. Your elo is now ' + entry.score + '.',
+        at: Date.now(),
+        from: ownerName()
+      });
+      while (list.length > 10) list.shift();
+      messages.set(name, list);
+      saveSoon();
+      return json(res, 200, { ok: true, rows: playerRows() });
+    });
+  }
+
   // One message for every player at once.
   if (url.pathname === '/message/all' && req.method === 'POST') {
     return body(req, res, 4000, data => {
@@ -766,6 +811,9 @@ const server = http.createServer((req, res) => {
     if (req.method === 'GET') return json(res, 200, boardRows());
     if (req.method === 'POST') {
       return body(req, res, 4000, data => {
+        // Only the small point scale goes in now: an older browser copy with
+        // the big numbers cannot post its points or put its rows back.
+        if (Number(data.scale) !== SCALE) return json(res, 409, { ok: false, reason: 'scale' });
         if (Array.isArray(data.restore)) {
           if (!ipAllowed(req)) return json(res, 429, { ok: false, reason: 'ip' });
           // This path is a net under a lost board, not a second way to score.

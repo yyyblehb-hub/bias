@@ -3742,6 +3742,13 @@
             <span class="set-value" id="grain-state">off</span>
           </button>
         </section>
+        <section class="set-block">
+          <h3 class="set-title">Player</h3>
+          <button type="button" class="set-row" id="relogin-btn">
+            <span class="set-label">Relogin</span>
+            <span class="set-value">reset everything</span>
+          </button>
+        </section>
         <!-- The owner only: the health bar stops falling, and the run can jump
              to any event of the song. -->
         <section class="set-block" id="god-block" hidden>
@@ -3987,6 +3994,19 @@
         try { localStorage.setItem(key, JSON.stringify(value)); } catch (e) {}
       }
 
+      // The points moved to a small scale once: a chart now pays 10 points a
+      // star, where a single note used to pay thousands. A browser that still
+      // holds numbers from the old scale drops its local copies once.
+      var POINT_SCALE = 2;
+      var KEY_SCALE = 'bias.scale';
+      if (read(KEY_SCALE, 1) !== POINT_SCALE) {
+        write(KEY_SCALE, POINT_SCALE);
+        try {
+          localStorage.removeItem('bias.scores');
+          localStorage.removeItem('bias.board');
+        } catch (e) {}
+      }
+
       var KEY_UID = 'bias.uid';
       // One browser, one id: a name belongs to the first browser that takes it.
       var uid = read(KEY_UID, null);
@@ -4180,7 +4200,7 @@
           fetch(BOARD_URL, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ restore: send.slice(0, 100) })
+            body: JSON.stringify({ restore: send.slice(0, 100), scale: POINT_SCALE })
           }).then(function (r) {
             return r.ok ? r.json() : null;
           }).then(function (list) {
@@ -4219,7 +4239,7 @@
       }
 
       // A copy of an older build reloads once, so nobody plays an old game.
-      var BUILD = 'r162';
+      var BUILD = 'r163';
 
       function checkBuild() {
         try {
@@ -4270,7 +4290,7 @@
 
       function sendScore(name, points, ceiling) {
         try {
-          var body = JSON.stringify({ name: name, points: points, ceiling: ceiling, uid: uid });
+          var body = JSON.stringify({ name: name, points: points, ceiling: ceiling, uid: uid, scale: POINT_SCALE });
           fetch(BOARD_URL, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: body })
             .then(function (r) { return r.json(); })
             .then(readBoard)
@@ -4420,6 +4440,41 @@
         }).catch(function () { ownerNote('the relay did not answer'); });
       }
 
+      // The owner sets a player's elo by hand. The relay puts the number on
+      // the player's row and leaves a note in that player's menu.
+      function setPlayerElo(name, value) {
+        var score = Number(value);
+        if (!isFinite(score) || score < 0) return;
+        ownerPost('/players/elo', { name: name, score: Math.round(score) }).then(function (out) {
+          if (!out.ok) { ownerNote('the relay said no'); return; }
+          loadBoard();
+          renderPlayers(out.data.rows);
+        }).catch(function () { ownerNote('the relay did not answer'); });
+      }
+
+      function askElo(row, name) {
+        if (!row || row.querySelector('.elo-in')) return;
+        var box = document.createElement('input');
+        box.className = 'mail-in elo-in';
+        box.type = 'number';
+        box.min = '0';
+        box.step = '1';
+        box.placeholder = 'elo for ' + name;
+        box.setAttribute('aria-label', 'Elo for ' + name);
+        var set = document.createElement('button');
+        set.type = 'button';
+        set.className = 'mod elo-send';
+        set.textContent = 'set';
+        row.appendChild(box);
+        row.appendChild(set);
+        box.focus();
+        function go() { setPlayerElo(name, box.value); }
+        set.addEventListener('click', go);
+        box.addEventListener('keydown', function (e) {
+          if (e.key === 'Enter') { e.preventDefault(); go(); }
+        });
+      }
+
       function sendMessage(name, text, row, btn) {
         if (!String(text || '').trim()) return;
         ownerPost('/message', { name: name, text: text }).then(function (out) {
@@ -4479,6 +4534,11 @@
           kill.className = 'mod';
           kill.textContent = 'remove';
           kill.addEventListener('click', function () { removePlayer(p.name); });
+          var elo = document.createElement('button');
+          elo.type = 'button';
+          elo.className = 'mod';
+          elo.textContent = 'elo';
+          elo.addEventListener('click', function () { askElo(row, p.name); });
           var mail = document.createElement('button');
           mail.type = 'button';
           mail.className = 'mod';
@@ -4486,6 +4546,7 @@
           mail.addEventListener('click', function () { askMessage(row, p.name, mail); });
           row.appendChild(who);
           row.appendChild(val);
+          row.appendChild(elo);
           row.appendChild(hide);
           row.appendChild(kill);
           row.appendChild(mail);
@@ -5602,7 +5663,7 @@
         // In a duo every number on the screen belongs to the team, not to one
         // player's half of the chart.
         var sh = duel && duel.on && duel.mode === 'duo' && duel.role ? duel.share : null;
-        gameScoreEl.textContent = String(sh ? sh.score : run.score);
+        gameScoreEl.textContent = String(Math.round(sh ? sh.score : run.score));
         var acc = sh ? (sh.judged ? sh.accSum / sh.judged : 100) : accuracy();
         gameAccEl.textContent = 'accuracy ' + acc.toFixed(2) + '%';
         var hp = sh ? sh.health : run.health;
@@ -5637,7 +5698,7 @@
           note.tailEl.remove();
           note.tailEl = null;
         }
-        run.score += Math.round(j.score * run.tune.scoreScale);
+        run.score += j.score * run.tune.scoreScale;
         run.judged += 1;
         run.accSum += j.acc;
         run.counts[j.name] += 1;
@@ -5937,7 +5998,7 @@
           setTimeout(function () { if (evilKeyEl) evilKeyEl.classList.remove('hit'); }, 180);
         }
         run.combo = 0;
-        run.score = Math.max(0, run.score - Math.round(200 * run.tune.scoreScale));
+        run.score = Math.max(0, run.score - 200 * run.tune.scoreScale);
         run.judged += 1;
         run.counts.miss += 1;
         refreshHud();
@@ -6752,12 +6813,19 @@
 
         var laneNotes = chartNotes(song);
 
+        // The small point scale: a clean clear pays 10 points per star, and
+        // the clear award is the last tenth of it. The notes are worth the
+        // other nine tenths, so a full perfect pass lands on 10 a star.
+        var tune = starTuning(star);
+        tune.scoreScale = (star * 9) / ((laneNotes.length || 1) * 1000);
+
         run = {
           song: song,
+          star: star,
           media: song.audio ? chartAudio : null,
           videoEl: song.video ? chartVideo : null,
           videoSynced: false,
-          tune: starTuning(star),
+          tune: tune,
           notes: laneNotes,
           holds: [],
           endAt: 0,
@@ -6894,8 +6962,9 @@
         // the whole chart, so a clean clear keeps every point.
         var totalNotes = run.notes.length || 1;
         var completion = cleared ? 1 : Math.min(1, run.judged / totalNotes);
-        // Every clear also pays a flat award: 1,000 points per star.
-        var clearAward = cleared ? Math.round(1000 * run.tune.scoreScale) : 0;
+        // Every clear also pays its clear award: 1 point per star, the last
+        // tenth of the 10 points a star pays.
+        var clearAward = cleared ? run.star : 0;
         // The pick pays a bonus on top, and only when it was answered right.
         var pickBonus = cleared && run.pickBonus ? run.pickBonus : 0;
         var finalScore = Math.max(0, Math.round(run.score * completion)) + clearAward + pickBonus;
@@ -7588,6 +7657,20 @@
         applyGrain();
       });
 
+      // Relogin: drop this browser's player data (name, points copy, stats,
+      // achievements, clears, badge and seen notes) and go back to the name
+      // prompt. The browser id and the game settings stay.
+      var reloginBtn = document.getElementById('relogin-btn');
+      if (reloginBtn) {
+        reloginBtn.addEventListener('click', function () {
+          ['bias.user', 'bias.scores', 'bias.stats', 'bias.ach', 'bias.badge',
+           'bias.clears', 'bias.mailseen', 'bias.board'].forEach(function (k) {
+            try { localStorage.removeItem(k); } catch (e) {}
+          });
+          location.reload();
+        });
+      }
+
       // ------------------------------------------------ owner invincibility
       // The chart's maker plays with the health bar switched off. The row in
       // settings shows for the name Sernik and for nobody else.
@@ -7939,7 +8022,7 @@
           if (JUDGE[i].name !== name) continue;
           var j = JUDGE[i];
           var scale = run ? run.tune.scoreScale : 2;
-          sh.score += Math.round(j.score * scale);
+          sh.score += j.score * scale;
           sh.judged += 1;
           sh.accSum += j.acc;
           sh.counts[name] = (sh.counts[name] || 0) + 1;
