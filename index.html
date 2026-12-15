@@ -300,8 +300,8 @@
     color: #5c5c5c;
   }
 
-  /* The badge a player wears is a tag beside the name: a bright pill with the
-     achievement icon and its name, so it is easy to see on the black row. */
+  /* The badge a player wears is just the achievement icon beside the name,
+     with no background behind it. */
   .lb-left {
     display: flex;
     align-items: center;
@@ -313,20 +313,9 @@
     flex: none;
     display: inline-flex;
     align-items: center;
-    gap: 8px;
-    max-width: 250px;
-    height: 42px;
-    padding: 0 15px 0 5px;
-    background: #f2f2f2;
-    border: 1px solid #ffffff;
-    border-radius: 999px;
-    color: #050505;
-    font-weight: 700;
-    font-size: clamp(11px, 0.8vw, 13px);
-    letter-spacing: 0.12em;
-    text-transform: uppercase;
-    white-space: nowrap;
-    overflow: hidden;
+    background: none;
+    border: 0;
+    padding: 0;
   }
 
   .name-badge img {
@@ -349,11 +338,6 @@
     color: #f2f2f2;
     font-size: 17px;
     letter-spacing: 0;
-  }
-
-  .name-badge .badge-label {
-    overflow: hidden;
-    text-overflow: ellipsis;
   }
 
   .lb-row.me {
@@ -3205,7 +3189,6 @@
     /* --- leaderboard ----------------------------------------------- */
     .lb-rows { gap: 8px; padding-right: 0; }
     .lb-row { height: 60px; padding: 0 14px; font-size: 13px; }
-    .name-badge { height: 36px; padding: 0 12px 0 4px; gap: 6px; max-width: 180px; font-size: 10px; }
     .name-badge img, .name-badge .badge-glyph { width: 28px; height: 28px; }
     .lb-rows .empty { min-height: 180px; }
 
@@ -4231,7 +4214,7 @@
       }
 
       // A copy of an older build reloads once, so nobody plays an old game.
-      var BUILD = 'r167';
+      var BUILD = 'r168';
 
       function checkBuild() {
         try {
@@ -4315,8 +4298,7 @@
         return '';
       }
 
-      // The achievement tag beside the name: the icon and the achievement's
-      // name on one bright pill, so it reads like a tag and not a picture.
+      // The achievement icon beside the name, with no background behind it.
       function badgeNode(id) {
         var a = id ? achById(id) : null;
         if (!a) return null;
@@ -4326,18 +4308,15 @@
         if (a.icon) {
           var img = document.createElement('img');
           img.src = a.icon;
-          img.alt = '';
+          img.alt = a.name;
           wrap.appendChild(img);
         } else {
           var glyph = document.createElement('span');
           glyph.className = 'badge-glyph';
           glyph.textContent = a.glyph;
+          glyph.title = a.name;
           wrap.appendChild(glyph);
         }
-        var label = document.createElement('span');
-        label.className = 'badge-label';
-        label.textContent = a.name;
-        wrap.appendChild(label);
         return wrap;
       }
 
