@@ -85,7 +85,7 @@ function ipNameAllowed(req) {
 
 // The owner plays for fun: the name never takes a place on a board.
 const OWNER = 'sernik';
-const BUILD = 'r72';
+const BUILD = 'r73';
 const STARTED = Date.now();
 // Names that only ever came from test runs. "duelhost" was one test page in a
 // two-page duel run; its empty row is dropped on the next load.
@@ -326,6 +326,11 @@ const RESET_OPEN = process.env.RESET_OPEN === '1';
 const PURGE = ['Tomek', 'Zdzichu', 'Kasia', 'QaCombo', 'BigYahu'];
 const PURGE_MARK = 4;
 
+// A name taken off the gone list once: the owner pressed remove on it by
+// mistake. The name is free to claim again after this runs.
+const UNGONE = ['radmehr'];
+const UNGONE_MARK = 1;
+
 const saved = { ready: false, saving: false, timer: null, again: false };
 
 function savedText() {
@@ -339,6 +344,7 @@ function savedText() {
     owners: [...owners.entries()],
     plays: [...plays.entries()],
     purge: PURGE_MARK,
+    ungone: UNGONE_MARK,
     hidden: [...hidden],
     gone: [...gone],
     badges: [...badges.entries()],
@@ -518,6 +524,11 @@ async function loadSaved(tries) {
           if (owners.delete(name)) pruned = true;
           if (hidden.delete(name)) pruned = true;
           if (messages.delete(name)) pruned = true;
+        }
+      }
+      if (!doc || doc.ungone !== UNGONE_MARK) {
+        for (const name of UNGONE) {
+          if (gone.delete(name)) pruned = true;
         }
       }
       saved.ready = true;

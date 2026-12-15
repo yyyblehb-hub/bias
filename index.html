@@ -4203,7 +4203,7 @@
       }
 
       // A copy of an older build reloads once, so nobody plays an old game.
-      var BUILD = 'r164';
+      var BUILD = 'r165';
 
       function checkBuild() {
         try {
@@ -4497,7 +4497,18 @@
           kill.type = 'button';
           kill.className = 'mod';
           kill.textContent = 'remove';
-          kill.addEventListener('click', function () { removePlayer(p.name); });
+          // Two clicks: the first arms it, the second removes, so one stray
+          // tap never deletes a player.
+          var killArmed = false;
+          kill.addEventListener('click', function () {
+            if (killArmed) { removePlayer(p.name); return; }
+            killArmed = true;
+            kill.textContent = 'sure?';
+            setTimeout(function () {
+              killArmed = false;
+              kill.textContent = 'remove';
+            }, 3000);
+          });
           var elo = document.createElement('button');
           elo.type = 'button';
           elo.className = 'mod';
