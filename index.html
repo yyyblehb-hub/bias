@@ -1733,9 +1733,6 @@
     background: #050505;
     border-radius: calc(7 * var(--u));
     transform: rotate(45deg);
-    /* A press is a soft fade, not a snap: the white comes in fast and leaves
-       a little slower, so a key never looks like it bursts. */
-    transition: background 110ms ease-out, border-color 110ms ease-out;
   }
 
   /* The two accent lanes carry a white edge, the other two stay dark. */
@@ -1744,14 +1741,12 @@
   .game-key.pressed {
     background: #f2f2f2;
     border-color: #f2f2f2;
-    transition-duration: 70ms;
   }
 
   .game-key.pressed span { color: #050505; }
 
   .game-key span {
     transform: rotate(-45deg);
-    transition: color 70ms linear;
     font-size: calc(20 * var(--u));
     font-weight: 700;
     letter-spacing: 0.02em;
@@ -4244,7 +4239,7 @@
       }
 
       // A copy of an older build reloads once, so nobody plays an old game.
-      var BUILD = 'r160';
+      var BUILD = 'r161';
 
       function checkBuild() {
         try {
