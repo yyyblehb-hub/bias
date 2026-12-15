@@ -3997,7 +3997,7 @@
       // The points moved to a small scale once: a chart now pays 10 points a
       // star, where a single note used to pay thousands. A browser that still
       // holds numbers from the old scale drops its local copies once.
-      var POINT_SCALE = 2;
+      var POINT_SCALE = 3;
       var KEY_SCALE = 'bias.scale';
       if (read(KEY_SCALE, 1) !== POINT_SCALE) {
         write(KEY_SCALE, POINT_SCALE);
@@ -4143,8 +4143,8 @@
 
       var KEY_BOARD = 'bias.board';
 
-      // The relay forgets the board when it restarts, so every browser keeps a
-      // copy and puts back the rows the relay lost.
+      // The relay holds the board. A copy in this browser only fills the
+      // screen while the relay has nothing; it never goes back to the relay.
       function mergeBoard(list) {
         var byName = {};
         function add(e) {
@@ -4189,45 +4189,9 @@
         return out;
       }
 
-      function putBack(rows) {
-        try {
-          // The owner's points come from the owner's own runs, so a browser
-          // copy of his row never goes back to the board.
-          var send = rows.filter(function (e) {
-            return e && !isOwner(e.name) && !hiddenNames[e.name];
-          });
-          if (!send.length) return;
-          fetch(BOARD_URL, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ restore: send.slice(0, 100), scale: POINT_SCALE })
-          }).then(function (r) {
-            return r.ok ? r.json() : null;
-          }).then(function (list) {
-            if (!Array.isArray(list)) return;
-            // The relay decides: a row it does not hold any more (a name it
-            // refuses, like a deleted test row) comes out of this copy too.
-            var have = {};
-            list.forEach(function (e) { if (e && e.name) have[e.name] = 1; });
-            var cached = read(KEY_BOARD, []);
-            var kept = cached.filter(function (e) { return e && have[e.name]; });
-            if (kept.length !== cached.length) write(KEY_BOARD, kept);
-            readBoard(list);
-          }).catch(function () {});
-        } catch (e) {}
-      }
-
       function readBoard(list) {
         if (!Array.isArray(list)) return;
-        var seen = {};
-        var i;
-        for (i = 0; i < list.length; i++) if (list[i] && list[i].name) seen[list[i].name] = 1;
         SHARED = mergeBoard(list);
-        var gone = [];
-        for (i = 0; i < SHARED.length; i++) {
-          if (!seen[SHARED[i].name]) gone.push(SHARED[i]);
-        }
-        if (gone.length) putBack(gone);
         var note = document.getElementById('lb-note');
         if (note) {
           var count = SHARED.filter(function (e) { return !isOwner(e.name); }).length;
@@ -4239,7 +4203,7 @@
       }
 
       // A copy of an older build reloads once, so nobody plays an old game.
-      var BUILD = 'r163';
+      var BUILD = 'r164';
 
       function checkBuild() {
         try {

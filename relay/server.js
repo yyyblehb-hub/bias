@@ -32,8 +32,10 @@ const MAX_RUNS = 50;
 const MAX_RUN_POINTS = 5000000;
 const MAX_ROW_POINTS = 100000000;
 // The point scale the game posts. The first scale grew into the hundreds of
-// thousands; scale 2 is tiny: 1 star pays 10 points, 9 stars pay 90.
-const SCALE = 2;
+// thousands; scale 2 is tiny: 1 star pays 10 points, 9 stars pay 90. Scale 3
+// is the same points after one wipe more, because a browser copy put two big
+// rows back: only this relay writes a row now.
+const SCALE = 3;
 // The note every player reads once after the elo reset for the new scale.
 const RESET_NOTE = 'All elo was reset for the new small points system: 1 star now gives 10 points, 9 stars give 90. We had to do this so the numbers stay short.';
 const RUN_GAP_MS = 2000;              // one score post per name per two seconds
@@ -83,7 +85,7 @@ function ipNameAllowed(req) {
 
 // The owner plays for fun: the name never takes a place on a board.
 const OWNER = 'sernik';
-const BUILD = 'r71';
+const BUILD = 'r72';
 const STARTED = Date.now();
 // Names that only ever came from test runs. "duelhost" was one test page in a
 // two-page duel run; its empty row is dropped on the next load.
@@ -812,35 +814,9 @@ const server = http.createServer((req, res) => {
     if (req.method === 'POST') {
       return body(req, res, 4000, data => {
         // Only the small point scale goes in now: an older browser copy with
-        // the big numbers cannot post its points or put its rows back.
+        // the big numbers cannot post its points. A browser never puts rows
+        // back either: the saved store is the one copy of the board.
         if (Number(data.scale) !== SCALE) return json(res, 409, { ok: false, reason: 'scale' });
-        if (Array.isArray(data.restore)) {
-          if (!ipAllowed(req)) return json(res, 429, { ok: false, reason: 'ip' });
-          // This path is a net under a lost board, not a second way to score.
-          // With rows still on the board there is nothing to put back, so a
-          // copy cannot raise a row here.
-          if (board.size > 0) return json(res, 200, boardRows());
-          // A browser puts back rows it remembers after a restart. The best
-          // value wins, so nothing is counted twice.
-          for (const row of data.restore.slice(0, 100)) {
-            if (!row) continue;
-            const who = cleanName(row.name);
-            if (!who || BLOCKED.has(who.toLowerCase()) || isRetired(who)) continue;
-            // The owner's points come from the owner's own runs. A copy of his
-            // row in some browser must not put points back on the board.
-            if (who.toLowerCase() === OWNER) continue;
-            if (board.has(who)) continue;
-            const kept = board.get(who) || { name: who, score: 0, max: 0, at: 0 };
-            // A copy cannot push a row above the ceiling an honest player
-            // could ever reach.
-            kept.score = Math.min(MAX_ROW_POINTS, Math.max(kept.score, clip(row.score)));
-            kept.max = Math.min(MAX_ROW_POINTS, Math.max(kept.max, clip(row.max)));
-            kept.at = Math.max(kept.at, Math.max(0, Math.min(1e15, Math.floor(Number(row.at) || 0))));
-            board.set(who, kept);
-          }
-          saveSoon();
-          return json(res, 200, boardRows());
-        }
         const name = cleanName(data.name);
         const uid = String(data.uid || '').slice(0, 40);
         if (!name) return json(res, 400, { ok: false, reason: 'empty' });
