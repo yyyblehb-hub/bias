@@ -4203,7 +4203,7 @@
       }
 
       // A copy of an older build reloads once, so nobody plays an old game.
-      var BUILD = 'r165';
+      var BUILD = 'r166';
 
       function checkBuild() {
         try {
@@ -4413,6 +4413,7 @@
           if (!out.ok) { ownerNote('the relay said no'); return; }
           loadBoard();
           renderPlayers(out.data.rows);
+          loadMail();
         }).catch(function () { ownerNote('the relay did not answer'); });
       }
 
@@ -4447,6 +4448,7 @@
           var send = row.querySelector('.mail-send');
           if (box) box.remove();
           if (send) send.remove();
+          loadMail();
           btn.textContent = 'sent';
           setTimeout(function () { btn.textContent = 'message'; }, 1400);
         }).catch(function () { ownerNote('the relay did not answer'); });
@@ -4522,8 +4524,11 @@
           row.appendChild(who);
           row.appendChild(val);
           row.appendChild(elo);
-          row.appendChild(hide);
-          row.appendChild(kill);
+          // The owner's own row keeps no hide or remove buttons.
+          if (!p.owner) {
+            row.appendChild(hide);
+            row.appendChild(kill);
+          }
           row.appendChild(mail);
           lbPlayers.appendChild(row);
         });
@@ -4554,6 +4559,7 @@
         ownerPost('/message/all', { text: text }).then(function (out) {
           if (!out.ok) { ownerNote('the relay said no'); return; }
           lbAllText.value = '';
+          loadMail();
           lbAllSend.textContent = 'sent to all';
           setTimeout(function () { lbAllSend.textContent = 'send to all'; }, 1600);
         }).catch(function () { ownerNote('the relay did not answer'); });
@@ -4617,8 +4623,10 @@
         ownerMail.classList.add('open');
       }
 
+      // The owner reads his own messages too: every message for all players,
+      // and anything sent to his name.
       function loadMail() {
-        if (!user || isOwner(user)) return;
+        if (!user) return;
         try {
           fetch(LB_RELAY + '/message?name=' + encodeURIComponent(user) + '&t=' + Date.now(), { cache: 'no-store' })
             .then(function (r) { return r.ok ? r.json() : null; })

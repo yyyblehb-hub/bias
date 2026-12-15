@@ -85,7 +85,7 @@ function ipNameAllowed(req) {
 
 // The owner plays for fun: the name never takes a place on a board.
 const OWNER = 'sernik';
-const BUILD = 'r73';
+const BUILD = 'r74';
 const STARTED = Date.now();
 // Names that only ever came from test runs. "duelhost" was one test page in a
 // two-page duel run; its empty row is dropped on the next load.
@@ -129,6 +129,15 @@ const board = new Map(); // name -> { name, score, max, at }
 const owners = new Map(); // name -> browser id that took it
 const runs = new Map(); // song + '\n' + name -> { name, song, acc, score, at }
 
+// The owner's row: the one on the board, or an empty one before he has played
+// or had his elo set by hand. He always keeps his place at the end.
+function ownerBoardRow() {
+  for (const row of board.values()) {
+    if (row.name.toLowerCase() === OWNER) return row;
+  }
+  return { name: ownerName(), score: 0, max: 0, at: 0 };
+}
+
 function boardRows() {
   const out = [...board.values()]
     .filter(row => row.name.toLowerCase() !== OWNER && !hidden.has(row.name) && !gone.has(row.name))
@@ -137,17 +146,12 @@ function boardRows() {
     .sort((a, b) => b.score - a.score || a.name.localeCompare(b.name))
     .slice(0, MAX_ROWS)
     .map(row => Object.assign({}, row, { badge: badges.get(row.name) || '' }));
-  // The owner keeps no place in the ranking: the row goes last, tagged, and
-  // still carries the points that were played for.
-  for (const row of board.values()) {
-    if (row.name.toLowerCase() === OWNER) {
-      out.push({
-        name: row.name, score: row.score, max: row.max, at: row.at, owner: true,
-        badge: badges.get(row.name) || ''
-      });
-      break;
-    }
-  }
+  // The owner keeps no place in the ranking: the row goes last and is tagged.
+  const mine = ownerBoardRow();
+  out.push({
+    name: mine.name, score: mine.score, max: mine.max, at: mine.at, owner: true,
+    badge: badges.get(mine.name) || ''
+  });
   return out;
 }
 
@@ -185,6 +189,13 @@ function playerRows() {
     out.push({ name, score: 0, max: 0, at: 0, hidden: hidden.has(name) });
     seen.add(name);
   }
+  // The owner is on his own list too, so he can set his own elo or message
+  // himself. His row is tagged, and the browser hides remove and hide on it.
+  const mine = ownerBoardRow();
+  out.push({
+    name: mine.name, score: mine.score, max: mine.max, at: mine.at,
+    hidden: false, owner: true
+  });
   out.sort((a, b) => b.score - a.score || a.name.localeCompare(b.name));
   return out;
 }
@@ -699,12 +710,13 @@ const server = http.createServer((req, res) => {
   }
 
   // The owner can put a player's elo where he wants it by hand, for example
-  // after the elo reset. The player gets a note on their menu about it.
+  // after the elo reset. The player gets a note on their menu about it. He
+  // can set his own elo too.
   if (url.pathname === '/players/elo' && req.method === 'POST') {
     return body(req, res, 2000, data => {
       if (!isOwnerUid(data.uid)) return json(res, 403, { ok: false, reason: 'no' });
       const name = cleanName(data.name);
-      if (!name || name.toLowerCase() === OWNER || isRetired(name) || BLOCKED.has(name.toLowerCase())) {
+      if (!name || isRetired(name) || BLOCKED.has(name.toLowerCase())) {
         return json(res, 400, { ok: false, reason: 'name' });
       }
       const raw = Number(data.score);
@@ -750,7 +762,6 @@ const server = http.createServer((req, res) => {
         const name = cleanName(data.name);
         const text = String(data.text || '').replace(/\s+/g, ' ').trim().slice(0, 200);
         if (!name || !text) return json(res, 400, { ok: false, reason: 'empty' });
-        if (name.toLowerCase() === OWNER) return json(res, 400, { ok: false, reason: 'name' });
         const list = messages.get(name) || [];
         list.push({ id: ++msgSeq, text, at: Date.now(), from: ownerName() });
         while (list.length > 10) list.shift();
