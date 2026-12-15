@@ -2060,25 +2060,6 @@
     background: rgba(255, 255, 255, 0.26);
   }
 
-  .evil-title {
-    position: absolute;
-    top: calc(26 * var(--v));
-    left: calc(34 * var(--u));
-    color: #ff5c5c;
-    font-size: clamp(10px, 0.8vw, 13px);
-    letter-spacing: 0.34em;
-    text-transform: uppercase;
-  }
-
-  .evil-title b {
-    display: block;
-    margin-top: 7px;
-    color: #f2f2f2;
-    font-size: 0.84em;
-    letter-spacing: 0.22em;
-    opacity: 0.7;
-  }
-
   /* The one key you control: the same diamond as the normal keys, a size up. */
   .evil-key {
     position: absolute;
@@ -3829,7 +3810,6 @@
       <div class="mouse-btn" id="mouse-right">R</div>
     </div>
     <div class="evil-layer" id="evil-layer">
-      <div class="evil-title">evil keys<b>dodge the bones</b></div>
       <div class="evil-rows" id="evil-rows"><i></i><i></i><i></i><i></i><i></i></div>
       <div class="evil-col" id="evil-col"></div>
       <div class="evil-key" id="evil-key"><span>DFJK</span></div>
@@ -4239,7 +4219,7 @@
       }
 
       // A copy of an older build reloads once, so nobody plays an old game.
-      var BUILD = 'r161';
+      var BUILD = 'r162';
 
       function checkBuild() {
         try {
