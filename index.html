@@ -4214,7 +4214,7 @@
       }
 
       // A copy of an older build reloads once, so nobody plays an old game.
-      var BUILD = 'r169';
+      var BUILD = 'r170';
 
       function checkBuild() {
         try {
@@ -5026,6 +5026,17 @@
           ],
           chartedBy: 'Sernik',
           chartedOn: '13 Dec 2026'
+        },
+        {
+          id: 'meowgen',
+          name: 'Meowgen',
+          art: 'assets/meowgen.webp',
+          bg: 'assets/meowgen.webp',
+          // The song is not out yet, so it waits in the list.
+          soon: true,
+          charts: [
+            { stars: 0, chart: 'meowgen-normal', notes: 0 }
+          ]
         },
       ];
 
