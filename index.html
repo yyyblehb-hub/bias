@@ -3498,6 +3498,10 @@
       color: #050505;
     }
 
+    /* The evil key hops by the touch pads under the field, so its own label
+       would only sit on top of its small phone diamond. */
+    .evil-key span { display: none; }
+
     /* The mouse solo has its own two buttons, so the four go away. */
     .game.mouse-mode .touch-pads { display: none; }
     .game.mouse-mode .mouse-solo { pointer-events: auto; }
@@ -4214,7 +4218,7 @@
       }
 
       // A copy of an older build reloads once, so nobody plays an old game.
-      var BUILD = 'r171';
+      var BUILD = 'r172';
 
       function checkBuild() {
         try {
@@ -5884,6 +5888,12 @@
       var evilRow = 1;
       var evilRowsTop = 0;
       var evilRowH = 0;
+      var evilKeyPx = 0;
+      var evilBoneW = 0;
+      var evilBoneH = 0;
+      var evilSpeed = 0;
+      var evilGapMin = 150;
+      var evilGapMax = 150;
       var evilFloat = 0;
       var evilNext = 0;
       var evilPrev = 0;
@@ -5910,17 +5920,74 @@
       function evilGeometry() {
         evilW = gameEl.clientWidth || window.innerWidth;
         evilH = gameEl.clientHeight || window.innerHeight;
-        evilRowsTop = evilH * 0.3;
-        evilRowH = (evilH * 0.56) / 4;
+        var keyPx, boneW, boneH, speed, gapMin, gapMax, lineW;
+        if (isTouch) {
+          // A phone has the touch pads under the field. The rows stop above
+          // them, and the key, the bones and the hit test share one size, so
+          // a bone hits only when it looks like it hits. The bones also come
+          // a little slower, because a phone screen shows them bigger.
+          var band = gameLanes ? gameLanes.getBoundingClientRect().width : evilW;
+          if (!(band > 0)) band = evilW;
+          var mu = band / 4 / 104;
+          var pads = document.getElementById('touch-pads');
+          var padsTop = evilH * 0.78;
+          if (pads) {
+            var pr = pads.getBoundingClientRect();
+            if (pr.height > 0) padsTop = pr.top;
+          }
+          var top = Math.max(evilH * 0.24, 70);
+          var bottom = padsTop - 10;
+          if (bottom - top < 4 * 26) top = Math.max(44, bottom - 4 * 26);
+          if (bottom - top < 4 * 20) bottom = Math.min(evilH - 6, top + 4 * 20);
+          evilRowsTop = top;
+          evilRowH = Math.max(20, (bottom - top) / 4);
+          keyPx = Math.max(18, Math.min(72 * mu, evilRowH * 0.6, evilW * 0.09));
+          boneW = Math.max(24, Math.min(124 * mu, evilRowH * 0.62, evilW * 0.1));
+          boneH = boneW * (47 / 124);
+          speed = evilW * 0.45;
+          gapMin = 230;
+          gapMax = 230;
+          lineW = 2;
+        } else {
+          var du = evilW / 1920;
+          evilRowsTop = evilH * 0.3;
+          evilRowH = (evilH * 0.56) / 4;
+          keyPx = 72 * du;
+          boneW = 124 * du;
+          boneH = 47 * du;
+          speed = evilW * 0.45;
+          gapMin = 150;
+          gapMax = 150;
+          lineW = Math.max(2, 2 * du);
+        }
+        evilKeyPx = keyPx;
+        evilBoneW = boneW;
+        evilBoneH = boneH;
+        evilSpeed = speed;
+        evilGapMin = gapMin;
+        evilGapMax = gapMax;
         evilX = evilW * 0.2;
         if (evilRowsEl) {
           evilRowsEl.style.top = evilRowsTop + 'px';
           evilRowsEl.style.height = (evilRowH * 4) + 'px';
         }
         if (evilColEl) {
-          evilColEl.style.left = (evilX - evilW / 1920) + 'px';
+          evilColEl.style.width = lineW + 'px';
+          evilColEl.style.left = (evilX - lineW / 2) + 'px';
           evilColEl.style.top = evilRowsTop + 'px';
           evilColEl.style.height = (evilRowH * 4) + 'px';
+        }
+        if (evilKeyEl) {
+          evilKeyEl.style.width = keyPx + 'px';
+          evilKeyEl.style.height = keyPx + 'px';
+          evilKeyEl.style.marginLeft = (-keyPx / 2) + 'px';
+          evilKeyEl.style.marginTop = (-keyPx / 2) + 'px';
+          evilKeyEl.style.borderWidth = Math.max(2, Math.round(keyPx * 3 / 72)) + 'px';
+          evilKeyEl.style.borderRadius = Math.max(3, Math.round(keyPx * 10 / 72)) + 'px';
+          if (!isTouch) {
+            var cap = evilKeyEl.querySelector('span');
+            if (cap) cap.style.fontSize = Math.max(9, Math.round(keyPx * 20 / 72)) + 'px';
+          }
         }
       }
 
@@ -5983,8 +6050,8 @@
       }
 
       function evilSpawn() {
-        var w = evilW / 1920 * 124;
-        var h = w * (174 / 459);
+        var w = evilBoneW || evilW / 1920 * 124;
+        var h = evilBoneH || w * (174 / 459);
         var row = Math.floor(Math.random() * 4);
         var tries = 0;
         while (tries < 10 && evilNotes.some(function (n) {
@@ -5997,6 +6064,10 @@
         el.className = 'evil-note';
         el.style.left = (evilW + w) + 'px';
         el.style.top = evilRowY(row) + 'px';
+        el.style.width = w + 'px';
+        el.style.height = h + 'px';
+        el.style.marginLeft = (-w / 2) + 'px';
+        el.style.marginTop = (-h / 2) + 'px';
         evilLayer.appendChild(el);
         evilNotes.push({ x: evilW + w, row: row, w: w, h: h, el: el });
       }
@@ -6046,10 +6117,10 @@
         }
         if (now >= evilNext) {
           evilSpawn();
-          evilNext = now + 150 + Math.random() * 150;
+          evilNext = now + evilGapMin + Math.random() * evilGapMax;
         }
-        var speed = evilW * 0.45;
-        var reach = evilW / 1920 * 72 / 2;
+        var speed = evilSpeed || evilW * 0.45;
+        var reach = evilKeyPx ? evilKeyPx / 2 : evilW / 1920 * 72 / 2;
         for (var i = evilNotes.length - 1; i >= 0; i--) {
           var n = evilNotes[i];
           n.x -= speed * dt;
