@@ -3746,6 +3746,10 @@
             <span class="set-label">Event jump</span>
             <span class="set-value" id="jump-state">off</span>
           </button>
+          <button type="button" class="set-row" id="studio-btn">
+            <span class="set-label">Dev studio</span>
+            <span class="set-value">open</span>
+          </button>
         </section>
       </div>
     </div>
@@ -4176,7 +4180,7 @@
       }
 
       // A copy of an older build reloads once, so nobody plays an old game.
-      var BUILD = 'r173';
+      var BUILD = 'r174';
 
       function checkBuild() {
         try {
@@ -4994,8 +4998,8 @@
           name: 'Meowgen',
           bpm: 200,
           length: '2:57',
-          art: 'assets/meowgen.webp',
-          bg: 'assets/meowgen.webp',
+          art: 'assets/meowgen.webp?v=2',
+          bg: 'assets/meowgen.webp?v=2',
           audio: 'assets/meowgen.mp3',
           // The song is not out yet, so it waits in the list.
           soon: true,
@@ -7722,6 +7726,15 @@
       }
 
       paintGod();
+
+      // The chart maker opens the studio from the owner's settings.
+      var studioBtn = document.getElementById('studio-btn');
+      if (studioBtn) {
+        studioBtn.addEventListener('click', function () {
+          if (!isOwner(user)) return;
+          window.open('creator-9f2c41.html', '_blank');
+        });
+      }
 
       // ------------------------------------------------- owner event jump
       // A setting for the chart maker: while it is on, a button for every event
