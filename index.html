@@ -2023,36 +2023,6 @@
 
   .pick-black.on { opacity: 1; }
 
-  /* A song with the pick flashes the whole screen, so it asks first. */
-  .flash-warn-card {
-    width: min(92vw, 460px);
-    padding: 26px 26px 22px;
-    background: #0a0a0a;
-    border: 1px solid #2a2a2a;
-    border-radius: 12px;
-    text-align: center;
-  }
-
-  .flash-warn-title {
-    font-size: clamp(15px, 1.9vw, 23px);
-    letter-spacing: 0.14em;
-    text-transform: uppercase;
-    color: #f2f2f2;
-  }
-
-  .flash-warn-text {
-    margin: 14px 0 20px;
-    color: #b9c2c7;
-    font-size: clamp(11px, 1vw, 14px);
-    line-height: 1.7;
-  }
-
-  .flash-warn-actions {
-    display: flex;
-    gap: 10px;
-    justify-content: center;
-  }
-
   /* The four rows, drawn as five white lines. */
   .evil-rows {
     position: absolute;
@@ -3793,18 +3763,6 @@
     </div>
   </div>
 
-  <!-- A song whose pick flashes the whole screen asks before it starts. -->
-  <div class="overlay flash-warning" id="flash-warning">
-    <div class="flash-warn-card">
-      <h2 class="flash-warn-title">Flashing lights</h2>
-      <p class="flash-warn-text">This song flashes colours over the whole screen, many times and fast. That can hurt people with photosensitive epilepsy. Stop at once if you feel unwell or dizzy.</p>
-      <div class="flash-warn-actions">
-        <button type="button" class="news-btn" id="flash-start">Start</button>
-        <button type="button" class="news-btn" data-close>Back</button>
-      </div>
-    </div>
-  </div>
-
   <div class="fade" id="fade" aria-hidden="true"></div>
 
   <section class="game" id="game" aria-hidden="true">
@@ -4218,7 +4176,7 @@
       }
 
       // A copy of an older build reloads once, so nobody plays an old game.
-      var BUILD = 'r172';
+      var BUILD = 'r173';
 
       function checkBuild() {
         try {
@@ -5236,18 +5194,7 @@
       // level starts and the black clears in a blink.
       var curtainBusy = false;
 
-      // A song whose pick flashes the whole screen asks first, once a session.
-      var flashWarnEl = document.getElementById('flash-warning');
-      var flashStartBtn = document.getElementById('flash-start');
-      var flashWarned = false;
-      var flashWarnSong = null;
-
       function enterLevel(song) {
-        if (song && song.guess && !flashWarned && flashWarnEl) {
-          flashWarnSong = song;
-          openOverlay(flashWarnEl);
-          return;
-        }
         var curtain = document.getElementById('curtain');
         if (!curtain) { startGame(song); return; }
         if (curtainBusy) return;
@@ -5265,16 +5212,6 @@
             curtainBusy = false;
           }, 300);
         }, hold);
-      }
-
-      if (flashStartBtn) {
-        flashStartBtn.addEventListener('click', function () {
-          closeOverlay(flashWarnEl);
-          flashWarned = true;
-          var song = flashWarnSong;
-          flashWarnSong = null;
-          if (song) enterLevel(song);
-        });
       }
 
       function renderSongs() {
