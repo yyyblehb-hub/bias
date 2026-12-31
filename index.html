@@ -6249,10 +6249,22 @@
       var fnfOn = false;
 
       // A song names its window: fnfFrom and fnfTo, in ms from the audio start.
+      // The creator sends a window for its chart the same way it sends the
+      // mouse solo window, so a chart sent from there carries it too.
       function fnfWindowFor(song) {
         var from = Number(song && song.fnfFrom);
         var to = Number(song && song.fnfTo);
-        return from >= 0 && to > from ? { from: from, to: to } : null;
+        var stock = from >= 0 && to > from ? { from: from, to: to } : null;
+        var raw = null;
+        try { raw = localStorage.getItem('bias.fnf.' + song.chart); } catch (e) {}
+        if (raw === null) return stock;
+        var saved = null;
+        try { saved = JSON.parse(raw); } catch (e) { return stock; }
+        if (saved === false) return null;
+        if (saved && Number(saved.from) >= 0 && Number(saved.to) > Number(saved.from)) {
+          return { from: Number(saved.from), to: Number(saved.to) };
+        }
+        return stock;
       }
 
       function fnfReset() {
