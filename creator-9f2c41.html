@@ -725,6 +725,7 @@
     var DRAFT = 'bias.studio.draft';
     var OVERRIDE = 'bias.chart.';
     var SOLO_KEY = 'bias.solo.';
+    var FNF_KEY = 'bias.fnf.';
 
     // Two people chart here. Each workspace keeps its own library and its own
     // draft, so a chart from one never shows up in the other. The first
@@ -1627,6 +1628,12 @@
           ? JSON.stringify({ from: Math.round(state.solo.from), to: Math.round(state.solo.to) })
           : 'false');
       } catch (e) {}
+      // The fnf window travels with the chart the same way.
+      try {
+        localStorage.setItem(FNF_KEY + id, fnfReady()
+          ? JSON.stringify({ from: Math.round(state.fnf.from), to: Math.round(state.fnf.to) })
+          : 'false');
+      } catch (e) {}
       toast('game now plays this as the chart of ' + document.getElementById('song').options[songPick].text);
     }
 
@@ -1635,6 +1642,7 @@
         for (var i = 0; i < SONGS.length; i++) {
           localStorage.removeItem(OVERRIDE + SONGS[i].chart);
           localStorage.removeItem(SOLO_KEY + SONGS[i].chart);
+          localStorage.removeItem(FNF_KEY + SONGS[i].chart);
         }
       } catch (e) {}
       toast('game charts and mouse solos back to stock');
