@@ -204,6 +204,23 @@
 
   .solo-band.on { display: block; }
 
+  /* The fnf window: the stretch where the game turns into the FNF stage. */
+  .fnf-band {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    width: 0;
+    z-index: -1;
+    display: none;
+    pointer-events: none;
+    background: rgba(120, 190, 255, 0.12);
+    border-left: 2px solid rgba(120, 190, 255, 0.6);
+    border-right: 2px solid rgba(120, 190, 255, 0.6);
+  }
+
+  .fnf-band.on { display: block; }
+
   .lane-tag {
     position: absolute;
     left: 10px;
@@ -571,6 +588,7 @@
     <div class="ruler" id="ruler"></div>
     <div class="grid" id="grid">
       <div class="solo-band" id="solo-band"></div>
+      <div class="fnf-band" id="fnf-band"></div>
       <div class="playhead" id="playhead"></div>
     </div>
     <div class="pads" id="pads"></div>
@@ -640,6 +658,16 @@
           </div>
           <p class="note" id="solo-read">off — the 4 keys play the whole chart</p>
           <button class="btn ghost wide" id="solo-clear" type="button">turn off</button>
+        </div>
+
+        <div class="sub">
+          <h4>fnf mode</h4>
+          <div class="row2">
+            <button class="btn" id="fnf-from" type="button">start here</button>
+            <button class="btn" id="fnf-to" type="button">end here</button>
+          </div>
+          <p class="note" id="fnf-read">off — the game look stays the same</p>
+          <button class="btn ghost wide" id="fnf-clear" type="button">turn off</button>
         </div>
 
         <div class="sub">
@@ -837,6 +865,8 @@
     var toastEl = document.getElementById('toast');
     var soloReadEl = document.getElementById('solo-read');
     var soloBand = document.getElementById('solo-band');
+    var fnfReadEl = document.getElementById('fnf-read');
+    var fnfBand = document.getElementById('fnf-band');
 
     var rows = [];
     var pads = [];
@@ -852,7 +882,8 @@
       len: 6000,
       snapMode: 'half',
       // null, or { from: ms, to: ms or null while only the start is set }.
-      solo: null
+      solo: null,
+      fnf: null
     };
 
     var nextId = 1;
@@ -961,6 +992,24 @@
       }
       soloReadEl.textContent = fmtMs(state.solo.from / 1000) + ' to ' + fmtMs(state.solo.to / 1000) +
         ' · ' + ((state.solo.to - state.solo.from) / 1000).toFixed(1) + ' s';
+    }
+
+    // The fnf window, read back in plain words under its two buttons.
+    function fnfReady() {
+      return !!(state.fnf && state.fnf.to != null && state.fnf.to > state.fnf.from);
+    }
+
+    function drawFnf() {
+      if (!state.fnf) {
+        fnfReadEl.textContent = 'off — the game look stays the same';
+        return;
+      }
+      if (state.fnf.to == null) {
+        fnfReadEl.textContent = 'starts ' + fmtMs(state.fnf.from / 1000) + ' · now set the end';
+        return;
+      }
+      fnfReadEl.textContent = fmtMs(state.fnf.from / 1000) + ' to ' + fmtMs(state.fnf.to / 1000) +
+        ' · ' + ((state.fnf.to - state.fnf.from) / 1000).toFixed(1) + ' s';
     }
 
     function snapStep() {
@@ -1326,6 +1375,20 @@
         soloBand.classList.remove('on');
       }
 
+      // The fnf window follows the playhead until its end is set too.
+      if (state.fnf) {
+        var fnfEnd = state.fnf.to == null ? now : state.fnf.to;
+        if (fnfEnd > state.fnf.from) {
+          fnfBand.classList.add('on');
+          fnfBand.style.left = ((state.fnf.from - state.at) * ppx).toFixed(1) + 'px';
+          fnfBand.style.width = ((fnfEnd - state.fnf.from) * ppx).toFixed(1) + 'px';
+        } else {
+          fnfBand.classList.remove('on');
+        }
+      } else {
+        fnfBand.classList.remove('on');
+      }
+
       // The drawn grid is the actual snap grid, so a recorded note always sits
       // on a line instead of between them.
       var stepMs = snapStep() || BEAT / 4;
@@ -1425,7 +1488,7 @@
       var key = draftKey();
       var body = JSON.stringify({
         id: state.id, name: state.name, stars: state.stars, notes: rowsOut(),
-        solo: state.solo || null, song: songChart()
+        solo: state.solo || null, fnf: state.fnf || null, song: songChart()
       });
       saveTimer = setTimeout(function () {
         try { localStorage.setItem(key, body); } catch (e) { /* no draft then */ }
@@ -1439,7 +1502,7 @@
       try {
         localStorage.setItem(draftKey(), JSON.stringify({
           id: state.id, name: state.name, stars: state.stars, notes: rowsOut(),
-          solo: state.solo || null, song: songChart()
+          solo: state.solo || null, fnf: state.fnf || null, song: songChart()
         }));
       } catch (e) {}
     }
@@ -1505,7 +1568,11 @@
       state.solo = entry.solo && Number(entry.solo.to) > Number(entry.solo.from)
         ? { from: Number(entry.solo.from), to: Number(entry.solo.to) }
         : null;
+      state.fnf = entry.fnf && Number(entry.fnf.to) > Number(entry.fnf.from)
+        ? { from: Number(entry.fnf.from), to: Number(entry.fnf.to) }
+        : null;
       drawSolo();
+      drawFnf();
       state.notes = (entry.notes || []).map(function (r) {
         return { id: nextId++, t: r[0], lane: r[1], hold: r[2] || 0 };
       });
@@ -1529,6 +1596,7 @@
         stars: state.stars >= 3 ? 3 : 2,
         notes: rowsOut(),
         solo: soloReady() ? { from: Math.round(state.solo.from), to: Math.round(state.solo.to) } : null,
+        fnf: fnfReady() ? { from: Math.round(state.fnf.from), to: Math.round(state.fnf.to) } : null,
         at: Date.now()
       };
       state.id = entry.id;
@@ -1578,7 +1646,8 @@
         sessionStorage.setItem('bias.testChart', JSON.stringify({
           stars: state.stars,
           notes: rowsOut(),
-          solo: soloReady() ? { from: Math.round(state.solo.from), to: Math.round(state.solo.to) } : false
+          solo: soloReady() ? { from: Math.round(state.solo.from), to: Math.round(state.solo.to) } : false,
+          fnf: fnfReady() ? { from: Math.round(state.fnf.from), to: Math.round(state.fnf.to) } : null
         }));
       } catch (e) { return; }
       location.href = 'index.html';
@@ -1605,6 +1674,7 @@
       state.notes = [];
       state.sel = [];
       state.solo = null;
+      state.fnf = null;
       state.undo.length = 0;
       state.redo.length = 0;
       noteEls = {};
@@ -1632,12 +1702,16 @@
         state.solo = d.solo && Number(d.solo.to) > Number(d.solo.from)
           ? { from: Number(d.solo.from), to: Number(d.solo.to) }
           : null;
+        state.fnf = d.fnf && Number(d.fnf.to) > Number(d.fnf.from)
+          ? { from: Number(d.fnf.from), to: Number(d.fnf.to) }
+          : null;
       }
 
       wsSel.value = ws;
       nameInput.value = state.name;
       starsSel.value = String(state.stars);
       drawSolo();
+      drawFnf();
       renderLib();
       refreshMeta();
       autosave();
@@ -2113,29 +2187,62 @@
       toast('mouse solo off · the 4 keys play the whole chart');
     });
 
+    // ------------------------------------------------- the fnf mode window
+    document.getElementById('fnf-from').addEventListener('click', function () {
+      var at = soloAt();
+      if (state.fnf && state.fnf.to != null && state.fnf.to > at) state.fnf.from = at;
+      else state.fnf = { from: at, to: null };
+      drawFnf();
+      autosave();
+      toast('fnf mode starts at ' + fmtMs(at / 1000) + ' · play on, then end here');
+    });
+
+    document.getElementById('fnf-to').addEventListener('click', function () {
+      var at = soloAt();
+      if (!state.fnf) { toast('set the start first'); return; }
+      if (at <= state.fnf.from + 200) { toast('the end must come after the start'); return; }
+      state.fnf.to = at;
+      drawFnf();
+      autosave();
+      toast('fnf mode ' + fmtMs(state.fnf.from / 1000) + ' to ' + fmtMs(at / 1000));
+    });
+
+    document.getElementById('fnf-clear').addEventListener('click', function () {
+      state.fnf = null;
+      drawFnf();
+      autosave();
+      toast('fnf mode off · the game look stays the same');
+    });
+
     document.getElementById('export').addEventListener('click', function () {
-      textEl.value = soloReady()
-        ? JSON.stringify({ solo: { from: Math.round(state.solo.from), to: Math.round(state.solo.to) }, notes: rowsOut() })
-        : JSON.stringify(rowsOut());
+      var out = {};
+      if (soloReady()) out.solo = { from: Math.round(state.solo.from), to: Math.round(state.solo.to) };
+      if (fnfReady()) out.fnf = { from: Math.round(state.fnf.from), to: Math.round(state.fnf.to) };
+      out.notes = rowsOut();
+      textEl.value = (soloReady() || fnfReady()) ? JSON.stringify(out) : JSON.stringify(rowsOut());
       textEl.focus();
       textEl.select();
       try {
         if (navigator.clipboard) navigator.clipboard.writeText(textEl.value);
       } catch (e) {}
-      toast('exported ' + state.notes.length + ' notes' + (soloReady() ? ' + mouse solo' : ''));
+      toast('exported ' + state.notes.length + ' notes' + (soloReady() ? ' + mouse solo' : '') + (fnfReady() ? ' + fnf mode' : ''));
     });
     document.getElementById('import').addEventListener('click', function () {
       var raw = textEl.value.trim();
       if (!raw) { toast('paste chart data first'); return; }
       var parsed;
       try { parsed = JSON.parse(raw); } catch (e) { toast('that is not json'); return; }
-      // A solo window may travel with the notes, as { solo, notes }.
+      // A solo or fnf window may travel with the notes, as { solo, fnf, notes }.
       var solo = null;
+      var fnf = null;
       var list = parsed;
       if (parsed && !Array.isArray(parsed) && Array.isArray(parsed.notes)) {
         list = parsed.notes;
         if (parsed.solo && Number(parsed.solo.to) > Number(parsed.solo.from)) {
           solo = { from: Number(parsed.solo.from), to: Number(parsed.solo.to) };
+        }
+        if (parsed.fnf && Number(parsed.fnf.to) > Number(parsed.fnf.from)) {
+          fnf = { from: Number(parsed.fnf.from), to: Number(parsed.fnf.to) };
         }
       }
       if (!Array.isArray(list)) { toast('expected a list of notes'); return; }
@@ -2153,12 +2260,14 @@
       state.notes = notes;
       state.sel = [];
       state.solo = solo;
+      state.fnf = fnf;
       drawSolo();
+      drawFnf();
       noteEls = {};
       grid.querySelectorAll('.cn').forEach(function (el) { el.remove(); });
       refreshMeta();
       autosave();
-      toast('loaded ' + notes.length + ' notes' + (solo ? ' + mouse solo' : ''));
+      toast('loaded ' + notes.length + ' notes' + (solo ? ' + mouse solo' : '') + (fnf ? ' + fnf mode' : ''));
     });
 
     // ------------------------------------------------------- songs and mp3s
@@ -2203,7 +2312,9 @@
       state.notes = [];
       state.sel = [];
       state.solo = null;
+      state.fnf = null;
       drawSolo();
+      drawFnf();
       state.undo.length = 0;
       state.redo.length = 0;
       noteEls = {};
