@@ -119,6 +119,7 @@
   .btn.rec { border-color: rgba(255, 120, 120, 0.6); color: #ffb3b3; }
   .btn.rec.off { border-color: rgba(255, 255, 255, 0.16); color: #6d6d73; }
   .btn.wide { width: 100%; }
+  .btn.foe[aria-pressed="true"] { border-color: rgba(255, 122, 60, 0.75); color: #ffb07f; }
 
   main {
     flex: 1;
@@ -354,6 +355,27 @@
   .row:nth-child(even) .cn .bar {
     background: rgba(5, 5, 5, 0.42);
     border-color: rgba(242, 242, 242, 0.42);
+  }
+
+  /* Enemy notes: orange, so they stand apart from your own notes. */
+  .row:nth-child(odd) .cn.enemy .head {
+    background: #ff7a3c;
+    border-color: #2a0f04;
+  }
+
+  .row:nth-child(even) .cn.enemy .head {
+    background: #2a0f04;
+    border-color: #ff7a3c;
+  }
+
+  .row:nth-child(odd) .cn.enemy .bar {
+    background: rgba(255, 122, 60, 0.3);
+    border-color: rgba(255, 122, 60, 0.75);
+  }
+
+  .row:nth-child(even) .cn.enemy .bar {
+    background: rgba(255, 122, 60, 0.18);
+    border-color: rgba(255, 122, 60, 0.6);
   }
 
   .cn.sel { z-index: 5; }
@@ -639,6 +661,7 @@
     <div class="group">
       <div class="stats">
         <span>notes <b id="count">0</b></span>
+        <span>enemy <b id="foes">0</b></span>
         <span>holds <b id="holds">0</b></span>
         <span>peak <b id="nps">0</b>/s</span>
       </div>
@@ -667,6 +690,7 @@
             <button class="btn" id="fnf-to" type="button">end here</button>
           </div>
           <p class="note" id="fnf-read">off — the game look stays the same</p>
+          <button class="btn foe wide" id="fnf-enemy" type="button" aria-pressed="false">enemy notes · off</button>
           <button class="btn ghost wide" id="fnf-clear" type="button">turn off</button>
         </div>
 
@@ -868,6 +892,8 @@
     var soloBand = document.getElementById('solo-band');
     var fnfReadEl = document.getElementById('fnf-read');
     var fnfBand = document.getElementById('fnf-band');
+    var enemyBtn = document.getElementById('fnf-enemy');
+    var foesEl = document.getElementById('foes');
 
     var rows = [];
     var pads = [];
@@ -884,7 +910,9 @@
       snapMode: 'half',
       // null, or { from: ms, to: ms or null while only the start is set }.
       solo: null,
-      fnf: null
+      fnf: null,
+      // true while new notes are placed for the enemy (Kapi sings them).
+      enemy: false
     };
 
     var nextId = 1;
@@ -1013,6 +1041,13 @@
         ' · ' + ((state.fnf.to - state.fnf.from) / 1000).toFixed(1) + ' s';
     }
 
+    // The enemy toggle: on means the notes placed now are for the enemy.
+    function drawEnemyMode() {
+      if (!enemyBtn) return;
+      enemyBtn.setAttribute('aria-pressed', state.enemy ? 'true' : 'false');
+      enemyBtn.textContent = state.enemy ? 'enemy notes · on' : 'enemy notes · off';
+    }
+
     function snapStep() {
       if (state.snapMode === 'beat') return BEAT;
       if (state.snapMode === 'half') return BEAT / 2;
@@ -1094,14 +1129,16 @@
       var base = picked[0].t;
       clip = {
         notes: picked.map(function (n) {
-          return { t: n.t - base, lane: n.lane, hold: n.hold || 0 };
+          return { t: n.t - base, lane: n.lane, hold: n.hold || 0, enemy: !!n.enemy };
         })
       };
       // The same rows go to the system clipboard, so the pick can leave here.
       try {
         if (navigator.clipboard) {
           navigator.clipboard.writeText(JSON.stringify(picked.map(function (n) {
-            return [Math.round(n.t), n.lane, Math.round(n.hold)];
+            var row = [Math.round(n.t), n.lane, Math.round(n.hold)];
+            if (n.enemy) row.push(1);
+            return row;
           })));
         }
       } catch (e) { /* the paste below still works */ }
@@ -1124,7 +1161,7 @@
           var o = state.notes[i];
           if (o.lane === g.lane && Math.abs(o.t - t) < guard) return;
         }
-        var note = { id: nextId++, t: t, lane: g.lane, hold: g.hold || 0 };
+        var note = { id: nextId++, t: t, lane: g.lane, hold: g.hold || 0, enemy: !!g.enemy };
         state.notes.push(note);
         made.push(note);
       });
@@ -1148,7 +1185,7 @@
       var rowsIn = [];
       try { rowsIn = JSON.parse(raw) || []; } catch (e) { rowsIn = []; }
       state.notes = rowsIn.map(function (n) {
-        return { id: n.id || nextId++, t: n.t, lane: n.lane, hold: n.hold || 0 };
+        return { id: n.id || nextId++, t: n.t, lane: n.lane, hold: n.hold || 0, enemy: !!n.enemy };
       });
       state.notes.sort(byT);
       noteEls = {};
@@ -1197,7 +1234,7 @@
         if (n.lane === lane && Math.abs(n.t - t) < guard) return null;
       }
       pushUndo();
-      var note = { id: nextId++, t: t, lane: lane, hold: 0 };
+      var note = { id: nextId++, t: t, lane: lane, hold: 0, enemy: !!state.enemy };
       state.notes.push(note);
       lastPlaced = note.id;
       state.notes.sort(byT);
@@ -1343,6 +1380,7 @@
         el.style.setProperty('--hold', Math.max(0, n.hold * ppx).toFixed(1) + 'px');
         if (el.classList.contains('hold') !== (n.hold > 0)) el.classList.toggle('hold', n.hold > 0);
         el.classList.toggle('sel', isSelected(n.id));
+        el.classList.toggle('enemy', !!n.enemy);
       }
 
       Object.keys(noteEls).forEach(function (id) {
@@ -1421,8 +1459,13 @@
       var notes = state.notes;
       countEl.textContent = String(notes.length);
       var holds = 0;
-      for (var h = 0; h < notes.length; h++) if (notes[h].hold > 0) holds++;
+      var foes = 0;
+      for (var h = 0; h < notes.length; h++) {
+        if (notes[h].hold > 0) holds++;
+        if (notes[h].enemy) foes++;
+      }
       holdsEl.textContent = String(holds);
+      if (foesEl) foesEl.textContent = String(foes);
 
       var peak = 0;
       for (var i = 0, j = 0; i < notes.length; i++) {
@@ -1467,7 +1510,10 @@
 
     function rowsOut() {
       return state.notes.map(function (n) {
-        return [Math.round(n.t), n.lane, Math.round(n.hold)];
+        var row = [Math.round(n.t), n.lane, Math.round(n.hold)];
+        // A 1 in the fourth place marks an enemy note.
+        if (n.enemy) row.push(1);
+        return row;
       });
     }
 
@@ -1575,7 +1621,7 @@
       drawSolo();
       drawFnf();
       state.notes = (entry.notes || []).map(function (r) {
-        return { id: nextId++, t: r[0], lane: r[1], hold: r[2] || 0 };
+        return { id: nextId++, t: r[0], lane: r[1], hold: r[2] || 0, enemy: r[3] === 1 || r[3] === true };
       });
       state.notes.sort(byT);
       state.sel = [];
@@ -1704,7 +1750,7 @@
         state.name = d.name || 'untitled';
         state.stars = d.stars >= 3 ? 3 : 2;
         state.notes = (d.notes || []).map(function (r) {
-          return { id: nextId++, t: r[0], lane: r[1], hold: r[2] || 0 };
+          return { id: nextId++, t: r[0], lane: r[1], hold: r[2] || 0, enemy: r[3] === 1 || r[3] === true };
         });
         state.notes.sort(byT);
         state.solo = d.solo && Number(d.solo.to) > Number(d.solo.from)
@@ -1716,6 +1762,8 @@
       }
 
       wsSel.value = ws;
+      state.enemy = false;
+      drawEnemyMode();
       nameInput.value = state.name;
       starsSel.value = String(state.stars);
       drawSolo();
@@ -2222,6 +2270,15 @@
       toast('fnf mode off · the game look stays the same');
     });
 
+    document.getElementById('fnf-enemy').addEventListener('click', function () {
+      state.enemy = !state.enemy;
+      drawEnemyMode();
+      autosave();
+      toast(state.enemy
+        ? 'enemy notes on — the notes you place now play for Kapi by themselves'
+        : 'enemy notes off — the notes you place now are yours');
+    });
+
     document.getElementById('export').addEventListener('click', function () {
       var out = {};
       if (soloReady()) out.solo = { from: Math.round(state.solo.from), to: Math.round(state.solo.to) };
@@ -2257,9 +2314,9 @@
       var notes = [];
       list.forEach(function (item) {
         if (Array.isArray(item) && item.length >= 2) {
-          notes.push({ id: nextId++, t: Number(item[0]) || 0, lane: clamp(Number(item[1]) || 0, 0, 3), hold: Number(item[2]) || 0 });
+          notes.push({ id: nextId++, t: Number(item[0]) || 0, lane: clamp(Number(item[1]) || 0, 0, 3), hold: Number(item[2]) || 0, enemy: item[3] === 1 || item[3] === true });
         } else if (item && typeof item === 'object' && 't' in item) {
-          notes.push({ id: nextId++, t: Number(item.t) || 0, lane: clamp(Number(item.lane) || 0, 0, 3), hold: Number(item.hold) || 0 });
+          notes.push({ id: nextId++, t: Number(item.t) || 0, lane: clamp(Number(item.lane) || 0, 0, 3), hold: Number(item.hold) || 0, enemy: item.enemy === true || item.enemy === 1 });
         }
       });
       if (!notes.length) { toast('no notes in that data'); return; }
@@ -2321,8 +2378,10 @@
       state.sel = [];
       state.solo = null;
       state.fnf = null;
+      state.enemy = false;
       drawSolo();
       drawFnf();
+      drawEnemyMode();
       state.undo.length = 0;
       state.redo.length = 0;
       noteEls = {};
