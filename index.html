@@ -2043,6 +2043,27 @@
   .game.fnf-mode .hold.l2 { background: rgba(60, 220, 100, 0.42); border-color: rgba(60, 220, 100, 0.85); }
   .game.fnf-mode .hold.l3 { background: rgba(255, 80, 80, 0.42); border-color: rgba(255, 80, 80, 0.85); }
 
+  /* Enemy notes in fnf mode: the same arrows, dimmer. Kapi sings them alone:
+     when one lands, its arrow flashes and Kapi bobs. */
+  .game.fnf-mode .note.enemy {
+    opacity: 0.5;
+    filter: saturate(0.55) brightness(0.9);
+  }
+
+  .game.fnf-mode .game-key.foe-hit { background-color: transparent; border-color: transparent; }
+  .game.fnf-mode .game-key.foe-hit:nth-child(1) { background-image: url('assets/fnf/rec-left-hit.webp'); }
+  .game.fnf-mode .game-key.foe-hit:nth-child(2) { background-image: url('assets/fnf/rec-down-hit.webp'); }
+  .game.fnf-mode .game-key.foe-hit:nth-child(3) { background-image: url('assets/fnf/rec-up-hit.webp'); }
+  .game.fnf-mode .game-key.foe-hit:nth-child(4) { background-image: url('assets/fnf/rec-right-hit.webp'); }
+
+  @keyframes fnf-sing {
+    0% { transform: translateY(0) scale(1); }
+    35% { transform: translateY(-5%) scale(1.04) rotate(-1.5deg); }
+    100% { transform: translateY(0) scale(1); }
+  }
+
+  .game.fnf-mode .fnf-kapi.sing { animation: fnf-sing 190ms ease-out; }
+
   /* The pick: the last stretch of a song. The board goes blank and the columns
      fade away. The four note keys stay where they are, then fly slowly to the
      middle and take cool colours on the way. They multiply to six, lose their
@@ -4339,7 +4360,7 @@
       }
 
       // A copy of an older build reloads once, so nobody plays an old game.
-      var BUILD = 'r176';
+      var BUILD = 'r177';
 
       function checkBuild() {
         try {
@@ -5645,7 +5666,16 @@
           return true;
         });
         var seen = 0;
-        return rows.map(function (r) {
+        var out = [];
+        rows.forEach(function (r) {
+          // A row with a 1 in the fourth place is an enemy note: Kapi sings it
+          // on his own in fnf mode. It lives only inside the fnf window and it
+          // never asks for a key.
+          if (r[3] === 1 || r[3] === true) {
+            if (!fnfWin || r[0] < fnfWin.from || r[0] >= fnfWin.to) return;
+            out.push({ t: r[0], lane: r[1], hold: 0, enemy: true, done: false, el: null, tailEl: null });
+            return;
+          }
           var note = { t: r[0], lane: r[1], hold: r[2] || 0, done: false, el: null, tailEl: null };
           // Inside the solo every note goes to an outer lane, left and right in
           // turn, so one click plays one note. Holds are dropped there.
@@ -5654,8 +5684,9 @@
             note.hold = 0;
             seen += 1;
           }
-          return note;
+          out.push(note);
         });
+        return out;
       }
 
       var gameEl = document.getElementById('game');
@@ -6247,6 +6278,7 @@
       // bottom. The notes, the timing and the score do not change.
       var fnfWin = null;
       var fnfOn = false;
+      var fnfKapi = document.querySelector('.fnf-kapi');
 
       // A song names its window: fnfFrom and fnfTo, in ms from the audio start.
       // The creator sends a window for its chart the same way it sends the
@@ -6287,6 +6319,56 @@
           for (var h = 0; h < run.holds.length; h++) {
             var tail = run.holds[h].tailEl;
             if (tail) tail.classList.remove('off-top');
+          }
+        }
+      }
+
+      // Enemy notes in fnf mode: Kapi sings them on his own. They climb the
+      // same lanes as yours, but draw dimmer, and when one reaches the arrows
+      // it lands itself: the arrow flashes and Kapi bobs. No key, no score,
+      // no miss.
+      function foeHit(lane) {
+        var key = keyEls[lane];
+        if (key) {
+          key.classList.add('foe-hit');
+          clearTimeout(key._foeT);
+          key._foeT = setTimeout(function () { key.classList.remove('foe-hit'); }, 150);
+        }
+        if (fnfKapi) {
+          fnfKapi.classList.remove('sing');
+          void fnfKapi.offsetWidth;
+          fnfKapi.classList.add('sing');
+          clearTimeout(fnfKapi._singT);
+          fnfKapi._singT = setTimeout(function () { fnfKapi.classList.remove('sing'); }, 200);
+        }
+      }
+
+      function tickFoes(now) {
+        if (!run || !run.foes || !run.foes.length) return;
+        // The enemy notes belong to the fnf stage, so they appear with it.
+        if (!fnfOn) return;
+        var approach = run.tune.approach;
+        for (var i = 0; i < run.foes.length; i++) {
+          var n = run.foes[i];
+          if (n.done) continue;
+          var delta = n.t - now;
+          if (delta <= 0) {
+            n.done = true;
+            if (n.el) { n.el.remove(); n.el = null; }
+            foeHit(n.lane);
+            continue;
+          }
+          if (delta > approach) continue;
+          if (!n.el) {
+            n.el = document.createElement('div');
+            n.el.className = 'note enemy l' + n.lane;
+            gameLanes.children[n.lane].appendChild(n.el);
+          }
+          var headPct = Math.max(0, Math.min(100, 100 * delta / approach));
+          var headTxt = (Math.round(headPct * 10) / 10) + '%';
+          if (n.topTxt !== headTxt) {
+            n.topTxt = headTxt;
+            n.el.style.top = headTxt;
           }
         }
       }
@@ -6776,6 +6858,7 @@
         tickEvil(now);
         tickPick(now);
         tickFnf(now);
+        tickFoes(now);
 
         var approach = run.tune.approach;
         var missAt = HIT_WINDOW * run.tune.windowScale;
@@ -7069,7 +7152,9 @@
         // The chart's own rating drives the tuning; 1 star if a song omits it.
         var star = Math.min(9, Math.max(1, Math.round(song.stars || 1)));
 
-        var laneNotes = chartNotes(song);
+        var allNotes = chartNotes(song);
+        var laneNotes = allNotes.filter(function (n) { return !n.enemy; });
+        var foeNotes = allNotes.filter(function (n) { return n.enemy; });
 
         // The small point scale: a clean clear pays 10 points per star, and
         // the clear award is the last tenth of it. The notes are worth the
@@ -7085,6 +7170,7 @@
           videoSynced: false,
           tune: tune,
           notes: laneNotes,
+          foes: foeNotes,
           holds: [],
           endAt: 0,
           started: performance.now() + roll,
@@ -7102,7 +7188,9 @@
         // The chart may stop before the music does. The run still plays to the
         // end of the song, so the last bars are heard instead of cut off.
         var lastNote = run.notes[run.notes.length - 1];
-        var noteEnd = lastNote ? lastNote.t + lastNote.hold + 1400 : 0;
+        var lastFoe = run.foes[run.foes.length - 1];
+        var noteEnd = Math.max(lastNote ? lastNote.t + lastNote.hold + 1400 : 0,
+                               lastFoe ? lastFoe.t + 1400 : 0);
         run.endAt = Math.max(noteEnd, duration || CHART.fallback);
 
         refreshHud();
