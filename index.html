@@ -1511,6 +1511,7 @@
     --u: calc(100vw / 1920);
     --v: calc(100vh / 992);
     --band: calc(453 * var(--u));
+    --lanes-top: calc(96 * var(--v));
     --hit: 70.6%;
     position: fixed;
     inset: 0;
@@ -1639,10 +1640,10 @@
     position: absolute;
     /* Starts under the timer and accuracy line, so no note or hold body
        crosses the text or runs off the top of the screen. */
-    top: calc(96 * var(--v));
+    top: var(--lanes-top);
     left: 0;
     right: 0;
-    height: calc(var(--hit) - 96 * var(--v));
+    height: calc(var(--hit) - var(--lanes-top));
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
@@ -1853,7 +1854,7 @@
   /* The touch keys belong to phones and tablets; the PC plays on a keyboard. */
   .touch-pads { display: none; }
 
-  .game-keys { transition: opacity 180ms ease; }
+  .game-keys { transition: opacity 180ms ease, top 480ms cubic-bezier(0.2, 0.8, 0.2, 1); }
   .game.mouse-mode .game-keys { opacity: 0; }
 
   /* ------------------------------------------------------------ evil keys
@@ -1897,6 +1898,150 @@
 
   .game.evil-mode .game-health,
   .game.evil-mode .game-health-pct { opacity: 0; }
+
+  /* --------------------------------------------------------------- fnf mode
+     One stretch of a song turns the field into a Friday Night Funkin' stage:
+     the keys become four arrows at the top, the notes become arrows that fly
+     up into them, the stage is the week one room and Boyfriend and Kapi stand
+     at the bottom. The notes and the keys are the same game; only the look
+     changes. The switch has its own short animation: a white flash, the
+     arrows drop in from above and the two characters rise from below. */
+  .game.fnf-mode .game-video { opacity: 0; }
+
+  .fnf-layer {
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    opacity: 0;
+    pointer-events: none;
+    overflow: hidden;
+    transition: opacity 320ms ease;
+  }
+
+  .game.fnf-mode .fnf-layer { opacity: 1; }
+
+  .fnf-bg {
+    position: absolute;
+    inset: 0;
+    background: #0b0b1c url('assets/fnf/stage.webp') center / cover no-repeat;
+    transform: scale(1.12);
+    transition: transform 900ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+
+  .game.fnf-mode .fnf-bg { transform: scale(1); }
+
+  .fnf-char {
+    position: absolute;
+    bottom: 0;
+    height: auto;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-user-drag: none;
+    filter: drop-shadow(0 calc(8 * var(--v)) calc(18 * var(--u)) rgba(0, 0, 0, 0.55));
+  }
+
+  .fnf-kapi { left: 4%; height: 48%; }
+  .fnf-bf { right: 3%; bottom: 2%; height: 39%; }
+
+  .game.fnf-mode .fnf-kapi { animation: fnf-rise 480ms cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+  .game.fnf-mode .fnf-bf { animation: fnf-rise 480ms cubic-bezier(0.2, 0.8, 0.2, 1) 90ms both; }
+
+  .fnf-flash {
+    position: absolute;
+    inset: 0;
+    background: #ffffff;
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  .game.fnf-mode .fnf-flash { animation: fnf-flash 560ms ease-out both; }
+
+  @keyframes fnf-flash {
+    0% { opacity: 0; }
+    14% { opacity: 0.92; }
+    100% { opacity: 0; }
+  }
+
+  @keyframes fnf-rise {
+    0% { transform: translateY(46%) scale(0.96); opacity: 0; }
+    100% { transform: translateY(0) scale(1); opacity: 1; }
+  }
+
+  @keyframes fnf-drop {
+    0% { transform: translateY(calc(-180 * var(--v))) scale(1.7); opacity: 0; }
+    60% { opacity: 1; }
+    100% { transform: translateY(0) scale(1); opacity: 1; }
+  }
+
+  /* The field turns around: the lane dividers fade, the top texts step aside
+     for the arrows, and the key row climbs from the hit line to the top. */
+  .game-stage::before { transition: opacity 500ms linear, clip-path 1200ms linear; }
+  .game.fnf-mode .game-stage::before { opacity: 0; }
+  .game.fnf-mode .lane { background: transparent; }
+
+  /* .game-top is display:contents, so its two texts fade on their own. */
+  .game-top > * { transition: opacity 300ms linear; }
+  .game.fnf-mode .game-top > * { opacity: 0; }
+
+  .game.fnf-mode .game-keys {
+    top: var(--lanes-top);
+    transform: translateY(-50%);
+  }
+
+  .game.fnf-mode .game-key {
+    width: min(calc(96 * var(--u)), 21vw);
+    height: min(calc(96 * var(--u)), 21vw);
+    border: 0;
+    border-radius: 0;
+    background: transparent center / contain no-repeat;
+    transform: none;
+    animation: fnf-drop 440ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  }
+
+  .game.fnf-mode .game-key:nth-child(2) { animation-delay: 50ms; }
+  .game.fnf-mode .game-key:nth-child(3) { animation-delay: 100ms; }
+  .game.fnf-mode .game-key:nth-child(4) { animation-delay: 150ms; }
+  .game.fnf-mode .game-key span { display: none; }
+  .game.fnf-mode .game-key:nth-child(1) { background-image: url('assets/fnf/rec-left.webp'); }
+  .game.fnf-mode .game-key:nth-child(2) { background-image: url('assets/fnf/rec-down.webp'); }
+  .game.fnf-mode .game-key:nth-child(3) { background-image: url('assets/fnf/rec-up.webp'); }
+  .game.fnf-mode .game-key:nth-child(4) { background-image: url('assets/fnf/rec-right.webp'); }
+  .game.fnf-mode .game-key.pressed { background-color: transparent; border-color: transparent; }
+  .game.fnf-mode .game-key.pressed:nth-child(1) { background-image: url('assets/fnf/rec-left-hit.webp'); }
+  .game.fnf-mode .game-key.pressed:nth-child(2) { background-image: url('assets/fnf/rec-down-hit.webp'); }
+  .game.fnf-mode .game-key.pressed:nth-child(3) { background-image: url('assets/fnf/rec-up-hit.webp'); }
+  .game.fnf-mode .game-key.pressed:nth-child(4) { background-image: url('assets/fnf/rec-right-hit.webp'); }
+
+  .game.fnf-mode .note {
+    --n: min(calc(90 * var(--u)), 19.5vw);
+    width: var(--n);
+    height: var(--n);
+    margin-left: calc(var(--n) / -2);
+    border: 0;
+    border-radius: 0;
+    background-color: transparent;
+    background-position: center;
+    background-repeat: no-repeat;
+    background-size: contain;
+    box-shadow: none;
+    transform: translateY(-50%);
+  }
+
+  .game.fnf-mode .note.l0 { background-image: url('assets/fnf/note-left.webp'); }
+  .game.fnf-mode .note.l1 { background-image: url('assets/fnf/note-down.webp'); }
+  .game.fnf-mode .note.l2 { background-image: url('assets/fnf/note-up.webp'); }
+  .game.fnf-mode .note.l3 { background-image: url('assets/fnf/note-right.webp'); }
+
+  .game.fnf-mode .hold {
+    width: min(calc(30 * var(--u)), 6.5vw);
+    margin-left: calc(min(calc(30 * var(--u)), 6.5vw) / -2);
+    border-radius: calc(8 * var(--u));
+  }
+
+  .game.fnf-mode .hold.l0 { background: rgba(170, 100, 255, 0.42); border-color: rgba(170, 100, 255, 0.85); }
+  .game.fnf-mode .hold.l1 { background: rgba(60, 170, 255, 0.42); border-color: rgba(60, 170, 255, 0.85); }
+  .game.fnf-mode .hold.l2 { background: rgba(60, 220, 100, 0.42); border-color: rgba(60, 220, 100, 0.85); }
+  .game.fnf-mode .hold.l3 { background: rgba(255, 80, 80, 0.42); border-color: rgba(255, 80, 80, 0.85); }
 
   /* The pick: the last stretch of a song. The board goes blank and the columns
      fade away. The four note keys stay where they are, then fly slowly to the
@@ -3406,7 +3551,13 @@
       opacity: 0.92;
     }
 
-    .game-lanes { top: 54px; height: calc(var(--hit) - 54px); }
+    .game { --lanes-top: 54px; }
+    .game-lanes { top: var(--lanes-top); height: calc(var(--hit) - var(--lanes-top)); }
+    /* FNF mode on a phone: the two characters stay small in the corners and
+       the Back button steps below the arrow row. */
+    .fnf-kapi { left: -4%; height: 30%; }
+    .fnf-bf { right: -4%; bottom: 12%; height: 24%; }
+    .game.fnf-mode .game-back { top: 104px; }
 
     /* The pads already carry the key letters, so the diamonds stay clean. */
     .game-key span { display: none; }
@@ -3535,7 +3686,8 @@
     .game-health { top: 48px; }
     .game-health-pct { top: 26px; font-size: 11px; }
     .game-judges { top: 50px; gap: 1px; font-size: 11px; }
-    .game-lanes { top: 48px; height: calc(var(--hit) - 48px); }
+    .game { --lanes-top: 48px; }
+    .game-lanes { top: var(--lanes-top); height: calc(var(--hit) - var(--lanes-top)); }
     .judge-pop { font-size: 30px; }
     .game-count { font-size: 90px; }
     .song-info { max-height: 40vh; }
@@ -3763,6 +3915,7 @@
       <h2 class="credits-title">Credits</h2>
       <div class="credits-block" id="credits-songs"></div>
       <p class="credits-note">Charts by Sernik.</p>
+      <p class="credits-note">FNF mode art: Friday Night Funkin' by ninjamuffin99, PhantomArcade, evilsk8r and KawaiSprite. Kapi from FNF vs Kapi by FirePlayz132 (github.com/FirePlayz132/FNF-vs-Kapi).</p>
       <button type="button" class="news-btn credits-close" data-close>Close</button>
     </div>
   </div>
@@ -3797,6 +3950,12 @@
       <div class="evil-rows" id="evil-rows"><i></i><i></i><i></i><i></i><i></i></div>
       <div class="evil-col" id="evil-col"></div>
       <div class="evil-key" id="evil-key"><span>DFJK</span></div>
+    </div>
+    <div class="fnf-layer" id="fnf-layer" aria-hidden="true">
+      <div class="fnf-bg"></div>
+      <img class="fnf-char fnf-kapi" src="assets/fnf/kapi.webp" alt="">
+      <img class="fnf-char fnf-bf" src="assets/fnf/bf.webp" alt="">
+      <div class="fnf-flash"></div>
     </div>
     <div class="pick-layer" id="pick-layer">
       <div class="pick-flash" id="pick-flash"></div>
@@ -4180,7 +4339,7 @@
       }
 
       // A copy of an older build reloads once, so nobody plays an old game.
-      var BUILD = 'r175';
+      var BUILD = 'r176';
 
       function checkBuild() {
         try {
@@ -6080,6 +6239,46 @@
         }
       }
 
+      // ------------------------------------------------------------- fnf mode
+      // One stretch of a song turns the field into a Friday Night Funkin'
+      // stage. The keys are the same four keys, but they stand at the top as
+      // arrows, and every note is an arrow that climbs up into them. The
+      // background is the week one stage and Boyfriend and Kapi stand at the
+      // bottom. The notes, the timing and the score do not change.
+      var fnfWin = null;
+      var fnfOn = false;
+
+      // A song names its window: fnfFrom and fnfTo, in ms from the audio start.
+      function fnfWindowFor(song) {
+        var from = Number(song && song.fnfFrom);
+        var to = Number(song && song.fnfTo);
+        return from >= 0 && to > from ? { from: from, to: to } : null;
+      }
+
+      function fnfReset() {
+        fnfOn = false;
+        if (gameEl) gameEl.classList.remove('fnf-mode');
+      }
+
+      function tickFnf(now) {
+        if (!fnfWin) return;
+        var active = now >= fnfWin.from && now < fnfWin.to;
+        if (active === fnfOn) return;
+        fnfOn = active;
+        if (gameEl) gameEl.classList.toggle('fnf-mode', active);
+        // Notes already on the field turn around with it: their next frame is
+        // written from scratch, so one switch never leaves a note behind.
+        if (run && run.notes) {
+          for (var i = 0; i < run.notes.length; i++) run.notes[i].topTxt = null;
+        }
+        if (run && run.holds) {
+          for (var h = 0; h < run.holds.length; h++) {
+            var tail = run.holds[h].tailEl;
+            if (tail) tail.classList.remove('off-top');
+          }
+        }
+      }
+
       // ------------------------------------------------------------ the pick
       // The last stretch of a song. The board goes blank and the columns fade
       // away. The four note keys stay where they are, then fly slowly to the
@@ -6564,6 +6763,7 @@
         tickMouse(now);
         tickEvil(now);
         tickPick(now);
+        tickFnf(now);
 
         var approach = run.tune.approach;
         var missAt = HIT_WINDOW * run.tune.windowScale;
@@ -6595,7 +6795,15 @@
             gameLanes.children[n.lane].appendChild(n.el);
           }
           var pct = 100 * (1 - delta / approach);
+          var rawTail = 100 * (1 - (delta + n.hold) / approach);
+          if (fnfOn) {
+            // The field turns around in FNF mode: the keys stand at the top,
+            // so the note climbs from the bottom and its bar hangs below it.
+            pct = 100 - pct;
+            rawTail = 100 - rawTail;
+          }
           var headPct = Math.max(0, Math.min(100, pct));
+          var tailPct = Math.max(0, Math.min(100, rawTail));
           // A rounded string is written only when it moves, so a still note
           // costs the phone nothing.
           var headTxt = (Math.round(headPct * 10) / 10) + '%';
@@ -6604,13 +6812,17 @@
             n.el.style.top = headTxt;
           }
           if (n.tailEl) {
-            var rawTail = 100 * (1 - (delta + n.hold) / approach);
-            var tailPct = Math.max(0, Math.min(100, rawTail));
-            n.tailEl.style.top = tailPct + '%';
-            n.tailEl.style.height = Math.max(0, headPct - tailPct) + '%';
-            // The far end is above the field: cut it flat so the bar reads as
-            // running off the top instead of ending in a cap at the edge.
-            n.tailEl.classList.toggle('off-top', rawTail < 0);
+            if (fnfOn) {
+              n.tailEl.style.top = headPct + '%';
+              n.tailEl.style.height = Math.max(0, tailPct - headPct) + '%';
+              n.tailEl.classList.remove('off-top');
+            } else {
+              n.tailEl.style.top = tailPct + '%';
+              n.tailEl.style.height = Math.max(0, headPct - tailPct) + '%';
+              // The far end is above the field: cut it flat so the bar reads as
+              // running off the top instead of ending in a cap at the edge.
+              n.tailEl.classList.toggle('off-top', rawTail < 0);
+            }
           }
         });
 
@@ -6620,9 +6832,17 @@
           var leftRaw = 100 * (1 - (held.end - now) / approach);
           var tailLeft = Math.max(0, Math.min(100, leftRaw));
           if (held.tailEl) {
-            held.tailEl.style.top = tailLeft + '%';
-            held.tailEl.style.height = (100 - tailLeft) + '%';
-            held.tailEl.classList.toggle('off-top', leftRaw < 0);
+            if (fnfOn) {
+              // The bar hangs from the arrow at the top and shrinks upward.
+              var fnfTail = Math.max(0, Math.min(100, 100 - leftRaw));
+              held.tailEl.style.top = '0%';
+              held.tailEl.style.height = fnfTail + '%';
+              held.tailEl.classList.remove('off-top');
+            } else {
+              held.tailEl.style.top = tailLeft + '%';
+              held.tailEl.style.height = (100 - tailLeft) + '%';
+              held.tailEl.classList.toggle('off-top', leftRaw < 0);
+            }
           }
           if (now >= held.end) {
             if (held.tailEl) held.tailEl.remove();
@@ -6826,6 +7046,8 @@
         evilSetup();
         evilWin = duoRun ? null : evilWindowFor(song);
         evilReset();
+        fnfWin = duoRun ? null : fnfWindowFor(song);
+        fnfReset();
         pickSetup();
         pickWin = duoRun ? null : pickWindowFor(song);
         pickReset();
@@ -7001,6 +7223,7 @@
         countReset();
         soloReset();
         evilReset();
+        fnfReset();
         pickReset();
         if (gameEl) gameEl.classList.remove('jump-on');
 
@@ -7064,6 +7287,7 @@
         try { chartVideo.pause(); } catch (e) {}
         countReset();
         soloReset();
+        fnfReset();
         if (gameEl) gameEl.classList.remove('jump-on');
         for (var l = 0; l < 4; l++) {
           var lane = gameLanes.children[l];
@@ -7782,6 +8006,8 @@
         if (evil) events.push({ label: 'EVIL KEYS', at: evil.from });
         var solo = soloWindowFor(song);
         if (solo) events.push({ label: 'MOUSE SOLO', at: solo.from });
+        var fnf = fnfWindowFor(song);
+        if (fnf) events.push({ label: 'FNF', at: fnf.from });
         var pick = pickWindowFor(song);
         if (pick) events.push({ label: 'PICK', at: pick.from });
         events.forEach(function (ev) {
@@ -7808,6 +8034,7 @@
         pickReset();
         evilReset();
         soloReset();
+        fnfReset();
         if (run.media) { try { run.media.currentTime = at; } catch (e) {} }
         if (run.videoEl) { try { run.videoEl.currentTime = at; } catch (e2) {} }
       }
@@ -8551,6 +8778,11 @@
         if (chart.solo && Number(chart.solo.to) > Number(chart.solo.from)) {
           song.soloFrom = Number(chart.solo.from);
           song.soloTo = Number(chart.solo.to);
+        }
+        // An FNF window rides along the same way, so a test run shows it too.
+        if (chart.fnf && Number(chart.fnf.to) > Number(chart.fnf.from)) {
+          song.fnfFrom = Number(chart.fnf.from);
+          song.fnfTo = Number(chart.fnf.to);
         }
         song.stars = chart.stars >= 3 ? 3 : 2;
         song.notes = chart.notes.length;
