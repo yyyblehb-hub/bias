@@ -38,6 +38,10 @@ const MAX_ROW_POINTS = 100000000;
 const SCALE = 3;
 // The note every player reads once after the elo reset for the new scale.
 const RESET_NOTE = 'All elo was reset for the new small points system: 1 star now gives 10 points, 9 stars give 90. We had to do this so the numbers stay short.';
+// A new year starts a new board: every elo and song run from last year goes
+// once, names and badges stay. The note tells everyone.
+const YEAR = new Date().getFullYear();
+const YEAR_NOTE = 'Happy new year! All elo was reset for ' + YEAR + '. Play songs to put your name back on the board.';
 const RUN_GAP_MS = 2000;              // one score post per name per two seconds
 const IP_WINDOW_MS = 10 * 60 * 1000;  // one address: this many posts in ten minutes
 const IP_MAX_POSTS = 60;
@@ -349,6 +353,7 @@ function savedText() {
     v: 1,
     savedAt: Date.now(),
     scale: SCALE,
+    year: YEAR,
     repair: REPAIR,
     board: [...board.values()],
     runs: [...runs.values()],
@@ -514,6 +519,15 @@ async function loadSaved(tries) {
         board.clear();
         if (!broadcasts.some(m => m.text === RESET_NOTE)) {
           broadcasts.push({ id: ++msgSeq, text: RESET_NOTE, at: Date.now(), from: ownerName() });
+          while (broadcasts.length > 10) broadcasts.shift();
+        }
+        pruned = true;
+      }
+      if (!doc || doc.year !== YEAR) {
+        board.clear();
+        runs.clear();
+        if (!broadcasts.some(m => m.text === YEAR_NOTE)) {
+          broadcasts.push({ id: ++msgSeq, text: YEAR_NOTE, at: Date.now(), from: ownerName() });
           while (broadcasts.length > 10) broadcasts.shift();
         }
         pruned = true;
