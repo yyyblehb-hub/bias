@@ -4338,7 +4338,7 @@
       }
 
       // A copy of an older build reloads once, so nobody plays an old game.
-      var BUILD = 'r182';
+      var BUILD = 'r183';
 
       function checkBuild() {
         try {
@@ -5154,15 +5154,14 @@
         {
           id: 'meowgen',
           name: 'Meowgen',
-          bpm: 120,
-          length: '2:27',
+          bpm: 100,
+          length: '2:57',
           art: 'assets/meowgen.webp?v=2',
           bg: 'assets/meowgen.webp?v=2',
           audio: 'assets/meowgen.mp3',
-          // The game plays the clip 1.2x faster, so the 100 bpm chart sounds
-          // at 120 bpm. The chart times stay the same: they follow the clip's
-          // own clock, which runs 1.2x faster too.
-          rate: 1.2,
+          // The clip plays at normal speed, so the song sounds at its own
+          // 100 bpm and the chart times follow the clip's clock.
+          rate: 1,
           // No mouse part: the fast stretch at 1:21 is the fnf switch.
           solo: false,
           // The fnf stage runs from just before Kapi's first line to just
@@ -6353,9 +6352,9 @@
         if (!run || !run.foes || !run.foes.length) return;
         // The enemy notes belong to the fnf stage, so they appear with it.
         if (!fnfOn) return;
-        // Kapi's notes climb at the normal speed, even when the clip plays
-        // faster: the approach grows with the song rate, so the wall time is
-        // the same 1170 ms it always was. Their landing time does not move.
+        // Kapi's notes climb at the normal speed: the approach grows with the
+        // song rate, so the wall time is the same 1170 ms it always was.
+        // Their landing time does not move.
         var approach = run.tune.approach * (run.rate || 1);
         for (var i = 0; i < run.foes.length; i++) {
           var n = run.foes[i];
@@ -6860,7 +6859,7 @@
         var endAt = run.endAt;
 
         // Only touch the clock text when the second actually changes. The
-        // clock reads in real seconds, so a sped up song counts down faster.
+        // clock reads in real seconds.
         var timeText = clockText((endAt - now) / run.rate);
         if (timeText !== run.shownTime) {
           run.shownTime = timeText;
