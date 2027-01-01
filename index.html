@@ -4367,7 +4367,7 @@
       }
 
       // A copy of an older build reloads once, so nobody plays an old game.
-      var BUILD = 'r180';
+      var BUILD = 'r181';
 
       function checkBuild() {
         try {
@@ -5183,11 +5183,15 @@
         {
           id: 'meowgen',
           name: 'Meowgen',
-          bpm: 100,
-          length: '2:57',
+          bpm: 120,
+          length: '2:27',
           art: 'assets/meowgen.webp?v=2',
           bg: 'assets/meowgen.webp?v=2',
           audio: 'assets/meowgen.mp3',
+          // The game plays the clip 1.2x faster, so the 100 bpm chart sounds
+          // at 120 bpm. The chart times stay the same: they follow the clip's
+          // own clock, which runs 1.2x faster too.
+          rate: 1.2,
           // No mouse part: the fast stretch at 1:21 is the fnf switch.
           solo: false,
           // The fnf stage runs from just before Kapi's first line to just
@@ -6881,8 +6885,9 @@
         var now = clockMs();
         var endAt = run.endAt;
 
-        // Only touch the clock text when the second actually changes.
-        var timeText = clockText(endAt - now);
+        // Only touch the clock text when the second actually changes. The
+        // clock reads in real seconds, so a sped up song counts down faster.
+        var timeText = clockText((endAt - now) / run.rate);
         if (timeText !== run.shownTime) {
           run.shownTime = timeText;
           gameTimeEl.textContent = timeText;
@@ -7206,6 +7211,7 @@
           notes: laneNotes,
           foes: foeNotes,
           holds: [],
+          rate: Number(song.rate) || 1,
           endAt: 0,
           started: performance.now() + roll,
           score: 0,
@@ -7228,7 +7234,7 @@
         run.endAt = Math.max(noteEnd, duration || CHART.fallback);
 
         refreshHud();
-        gameTimeEl.textContent = clockText(run.endAt);
+        gameTimeEl.textContent = clockText(run.endAt / run.rate);
         document.body.classList.add('playing');
         gameEl.classList.add('on');
         gameEl.setAttribute('aria-hidden', 'false');
@@ -7253,6 +7259,7 @@
           if (!rolling()) return;
           if (run.media) {
             try {
+              run.media.playbackRate = run.rate;
               run.media.currentTime = 0;
               run.media.volume = 1;
               var p = run.media.play();
