@@ -38,10 +38,19 @@ const MAX_ROW_POINTS = 100000000;
 const SCALE = 3;
 // The note every player reads once after the elo reset for the new scale.
 const RESET_NOTE = 'All elo was reset for the new small points system: 1 star now gives 10 points, 9 stars give 90. We had to do this so the numbers stay short.';
-// A new year starts a new board: every elo and song run from last year goes
-// once, names and badges stay. The note tells everyone.
-const YEAR = new Date().getFullYear();
-const YEAR_NOTE = 'Happy new year! All elo was reset for ' + YEAR + '. Play songs to put your name back on the board.';
+// The new year wipe of 1 Jan 2027 was not wanted: the board that was cleared
+// is put back once from the rows copied before the wipe, and the wipe note
+// leaves every menu. The undo marker is saved with the board, so this runs
+// only one time.
+const UNDO = 1;
+const OLD_ROWS = [
+  { name: 'Tey', score: 121, max: 164, at: 1798110224817 },
+  { name: 'Jakethedrake', score: 29, max: 0, at: 1797440879235 },
+  { name: 'Sernik', score: 1724, max: 1368, at: 1798223265168 }
+];
+const WIPE_NOTE = /^Happy new year! All elo was reset for \d{4}\./;
+// Preview test rows that are not real players.
+const TEST_NAMES = ['Pvcheck', 'pvtmp181'];
 const RUN_GAP_MS = 2000;              // one score post per name per two seconds
 const IP_WINDOW_MS = 10 * 60 * 1000;  // one address: this many posts in ten minutes
 const IP_MAX_POSTS = 60;
@@ -89,7 +98,7 @@ function ipNameAllowed(req) {
 
 // The owner plays for fun: the name never takes a place on a board.
 const OWNER = 'sernik';
-const BUILD = 'r74';
+const BUILD = 'r75';
 const STARTED = Date.now();
 // Names that only ever came from test runs. "duelhost" was one test page in a
 // two-page duel run; its empty row is dropped on the next load.
@@ -353,7 +362,7 @@ function savedText() {
     v: 1,
     savedAt: Date.now(),
     scale: SCALE,
-    year: YEAR,
+    undo: UNDO,
     repair: REPAIR,
     board: [...board.values()],
     runs: [...runs.values()],
@@ -523,12 +532,27 @@ async function loadSaved(tries) {
         }
         pruned = true;
       }
-      if (!doc || doc.year !== YEAR) {
-        board.clear();
-        runs.clear();
-        if (!broadcasts.some(m => m.text === YEAR_NOTE)) {
-          broadcasts.push({ id: ++msgSeq, text: YEAR_NOTE, at: Date.now(), from: ownerName() });
-          while (broadcasts.length > 10) broadcasts.shift();
+      if (!doc || doc.undo !== UNDO) {
+        // Put the rows the wipe cleared back. A player who already earned more
+        // this year keeps the higher number.
+        for (const old of OLD_ROWS) {
+          const kept = board.get(old.name);
+          if (!kept || kept.score < old.score) {
+            board.set(old.name, Object.assign({}, old));
+          }
+        }
+        // The wipe note leaves every menu.
+        for (let i = broadcasts.length - 1; i >= 0; i--) {
+          if (WIPE_NOTE.test(String(broadcasts[i].text || ''))) broadcasts.splice(i, 1);
+        }
+        // Rows left by preview checks are not players.
+        for (const name of TEST_NAMES) {
+          board.delete(name);
+          for (const [key, row] of runs) if (row.name === name) runs.delete(key);
+          owners.delete(name);
+          badges.delete(name);
+          messages.delete(name);
+          hidden.delete(name);
         }
         pruned = true;
       }
