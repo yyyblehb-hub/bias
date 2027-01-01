@@ -2000,45 +2000,17 @@
     border-color: #050505;
   }
 
-  /* When one lands, the diamond lights up and bobs: Kapi sings it himself. */
+  /* When one lands, the diamond lights up, the same way a player's key lights
+     up under a finger: a plain white fill, no bounce, no other motion. */
   .fnf-arrow.foe-hit {
     background: #f2f2f2;
     border-color: #f2f2f2;
-    animation: fnf-sing 200ms ease-out;
   }
 
-  @keyframes fnf-sing {
-    0% { transform: rotate(45deg) scale(1); }
-    35% { transform: rotate(45deg) scale(1.18); }
-    100% { transform: rotate(45deg) scale(1); }
-  }
-
-  .fnf-flash {
-    position: absolute;
-    inset: 0;
-    background: #ffffff;
-    opacity: 0;
-    pointer-events: none;
-  }
-
-  /* The switch hits with a hard white flashbang: the screen whites out for a
-     moment, blinks once, then fades. Kapi's notes keep their own timing under
-     it, so the flash only covers the picture and never delays them. */
-  .game.fnf-mode .fnf-flash { animation: fnf-flash 900ms linear both; }
-
-  @keyframes fnf-flash {
-    0% { opacity: 0; }
-    4% { opacity: 1; }
-    24% { opacity: 1; }
-    30% { opacity: 0.25; }
-    36% { opacity: 1; }
-    58% { opacity: 0.85; }
-    100% { opacity: 0; }
-  }
-
-  /* The field turns around: the lane columns fade, the top texts step aside,
-     and the key row climbs to the top on the right. The notes keep their
-     diamonds and fly up into them. */
+  /* The field turns around with a plain move, no flash: the lane columns fade,
+     the top texts step aside, and the key row glides to the top on the right.
+     Kapi's side slides in beside it. The notes keep their diamonds and fly up
+     into the keys. */
   .game-stage { transition: left 480ms cubic-bezier(0.2, 0.8, 0.2, 1); }
   .game.fnf-mode .game-stage { left: 64%; }
   .game-stage::before { transition: opacity 500ms linear, clip-path 1200ms linear; }
@@ -3983,7 +3955,6 @@
           <div class="fnf-arrow l3" data-lane="3"></div>
         </div>
       </div>
-      <div class="fnf-flash"></div>
     </div>
     <div class="pick-layer" id="pick-layer">
       <div class="pick-flash" id="pick-flash"></div>
@@ -4367,7 +4338,7 @@
       }
 
       // A copy of an older build reloads once, so nobody plays an old game.
-      var BUILD = 'r181';
+      var BUILD = 'r182';
 
       function checkBuild() {
         try {
@@ -6382,7 +6353,10 @@
         if (!run || !run.foes || !run.foes.length) return;
         // The enemy notes belong to the fnf stage, so they appear with it.
         if (!fnfOn) return;
-        var approach = run.tune.approach;
+        // Kapi's notes climb at the normal speed, even when the clip plays
+        // faster: the approach grows with the song rate, so the wall time is
+        // the same 1170 ms it always was. Their landing time does not move.
+        var approach = run.tune.approach * (run.rate || 1);
         for (var i = 0; i < run.foes.length; i++) {
           var n = run.foes[i];
           if (n.done) continue;
