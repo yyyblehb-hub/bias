@@ -1900,14 +1900,12 @@
   .game.evil-mode .game-health-pct { opacity: 0; }
 
   /* --------------------------------------------------------------- fnf mode
-     One stretch of a song turns the field into a Friday Night Funkin' stage:
-     the keys become four arrows at the top, the notes become arrows that fly
-     up into them, the stage is the week one room and Boyfriend and Kapi stand
-     at the bottom. The notes and the keys are the same game; only the look
-     changes. The switch has its own short animation: a white flash, the
-     arrows drop in from above and the two characters rise from below. */
-  .game.fnf-mode .game-video { opacity: 0; }
-
+     One stretch of a song turns the field into a Friday Night Funkin' face
+     off. The lane columns fade away. The four keys stay the same diamonds
+     and climb to the top on the right, with your notes flying up into them.
+     On the left, Kapi's side appears: four colored arrows and his notes,
+     which land on their own. Only the arrow pictures are kept. The notes,
+     the timing and the score do not change. */
   .fnf-layer {
     position: absolute;
     inset: 0;
@@ -1920,31 +1918,84 @@
 
   .game.fnf-mode .fnf-layer { opacity: 1; }
 
-  .fnf-bg {
+  /* Kapi's side: the four colored arrows on the left, his notes climbing
+     into them. The field is as wide and as tall as the player's own. */
+  .fnf-foes {
+    position: absolute;
+    top: var(--lanes-top);
+    left: 36%;
+    width: var(--band);
+    height: calc(var(--hit) - var(--lanes-top));
+    transform: translateX(-50%);
+  }
+
+  .game.fnf-mode .fnf-foes {
+    animation: fnf-foes-in 420ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  }
+
+  @keyframes fnf-foes-in {
+    0% { transform: translateX(-50%) translateY(calc(-16 * var(--v))); opacity: 0; }
+    100% { transform: translateX(-50%) translateY(0); opacity: 1; }
+  }
+
+  .fnf-foe-lanes {
     position: absolute;
     inset: 0;
-    background: #0b0b1c url('assets/fnf/stage.webp') center / cover no-repeat;
-    transform: scale(1.12);
-    transition: transform 900ms cubic-bezier(0.2, 0.8, 0.2, 1);
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 
-  .game.fnf-mode .fnf-bg { transform: scale(1); }
+  .fnf-foe-lane {
+    position: relative;
+    overflow: hidden;
+  }
 
-  .fnf-char {
+  .fnf-foe-arrows {
     position: absolute;
-    bottom: 0;
-    height: auto;
-    user-select: none;
-    -webkit-user-select: none;
-    -webkit-user-drag: none;
-    filter: drop-shadow(0 calc(8 * var(--v)) calc(18 * var(--u)) rgba(0, 0, 0, 0.55));
+    top: 0;
+    left: 0;
+    right: 0;
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    transform: translateY(-50%);
   }
 
-  .fnf-kapi { left: 4%; height: 48%; }
-  .fnf-bf { right: 3%; bottom: 2%; height: 39%; }
+  .fnf-arrow,
+  .fnf-foe-note {
+    --a: min(calc(64 * var(--u)), 8vw);
+    width: var(--a);
+    height: var(--a);
+    background: transparent center / contain no-repeat;
+  }
 
-  .game.fnf-mode .fnf-kapi { animation: fnf-rise 480ms cubic-bezier(0.2, 0.8, 0.2, 1) both; }
-  .game.fnf-mode .fnf-bf { animation: fnf-rise 480ms cubic-bezier(0.2, 0.8, 0.2, 1) 90ms both; }
+  .fnf-arrow { justify-self: center; }
+
+  .fnf-arrow.l0, .fnf-foe-note.l0 { background-image: url('assets/fnf/note-left.webp'); }
+  .fnf-arrow.l1, .fnf-foe-note.l1 { background-image: url('assets/fnf/note-down.webp'); }
+  .fnf-arrow.l2, .fnf-foe-note.l2 { background-image: url('assets/fnf/note-up.webp'); }
+  .fnf-arrow.l3, .fnf-foe-note.l3 { background-image: url('assets/fnf/note-right.webp'); }
+
+  /* A note of Kapi's climbs from the bottom of his field to the arrows. */
+  .fnf-foe-note {
+    position: absolute;
+    left: 50%;
+    margin-left: calc(var(--a) / -2);
+    transform: translateY(-50%);
+    opacity: 0.82;
+  }
+
+  /* When one lands, the arrow glows white and bobs: Kapi sings it himself. */
+  .fnf-arrow.foe-hit { animation: fnf-sing 200ms ease-out; }
+  .fnf-arrow.l0.foe-hit { background-image: url('assets/fnf/rec-left-hit.webp'); }
+  .fnf-arrow.l1.foe-hit { background-image: url('assets/fnf/rec-down-hit.webp'); }
+  .fnf-arrow.l2.foe-hit { background-image: url('assets/fnf/rec-up-hit.webp'); }
+  .fnf-arrow.l3.foe-hit { background-image: url('assets/fnf/rec-right-hit.webp'); }
+
+  @keyframes fnf-sing {
+    0% { transform: translateY(0) scale(1); }
+    35% { transform: translateY(-14%) scale(1.18); }
+    100% { transform: translateY(0) scale(1); }
+  }
 
   .fnf-flash {
     position: absolute;
@@ -1954,27 +2005,26 @@
     pointer-events: none;
   }
 
-  .game.fnf-mode .fnf-flash { animation: fnf-flash 560ms ease-out both; }
+  /* The switch hits with a hard white flashbang: the screen whites out for a
+     moment, blinks once, then fades. Kapi's notes keep their own timing under
+     it, so the flash only covers the picture and never delays them. */
+  .game.fnf-mode .fnf-flash { animation: fnf-flash 900ms linear both; }
 
   @keyframes fnf-flash {
     0% { opacity: 0; }
-    14% { opacity: 0.92; }
+    4% { opacity: 1; }
+    24% { opacity: 1; }
+    30% { opacity: 0.25; }
+    36% { opacity: 1; }
+    58% { opacity: 0.85; }
     100% { opacity: 0; }
   }
 
-  @keyframes fnf-rise {
-    0% { transform: translateY(46%) scale(0.96); opacity: 0; }
-    100% { transform: translateY(0) scale(1); opacity: 1; }
-  }
-
-  @keyframes fnf-drop {
-    0% { transform: translateY(calc(-180 * var(--v))) scale(1.7); opacity: 0; }
-    60% { opacity: 1; }
-    100% { transform: translateY(0) scale(1); opacity: 1; }
-  }
-
-  /* The field turns around: the lane dividers fade, the top texts step aside
-     for the arrows, and the key row climbs from the hit line to the top. */
+  /* The field turns around: the lane columns fade, the top texts step aside,
+     and the key row climbs to the top on the right. The notes keep their
+     diamonds and fly up into them. */
+  .game-stage { transition: left 480ms cubic-bezier(0.2, 0.8, 0.2, 1); }
+  .game.fnf-mode .game-stage { left: 64%; }
   .game-stage::before { transition: opacity 500ms linear, clip-path 1200ms linear; }
   .game.fnf-mode .game-stage::before { opacity: 0; }
   .game.fnf-mode .lane { background: transparent; }
@@ -1988,81 +2038,9 @@
     transform: translateY(-50%);
   }
 
-  .game.fnf-mode .game-key {
-    width: min(calc(96 * var(--u)), 21vw);
-    height: min(calc(96 * var(--u)), 21vw);
-    border: 0;
-    border-radius: 0;
-    background: transparent center / contain no-repeat;
-    transform: none;
-    animation: fnf-drop 440ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
-  }
-
-  .game.fnf-mode .game-key:nth-child(2) { animation-delay: 50ms; }
-  .game.fnf-mode .game-key:nth-child(3) { animation-delay: 100ms; }
-  .game.fnf-mode .game-key:nth-child(4) { animation-delay: 150ms; }
-  .game.fnf-mode .game-key span { display: none; }
-  .game.fnf-mode .game-key:nth-child(1) { background-image: url('assets/fnf/rec-left.webp'); }
-  .game.fnf-mode .game-key:nth-child(2) { background-image: url('assets/fnf/rec-down.webp'); }
-  .game.fnf-mode .game-key:nth-child(3) { background-image: url('assets/fnf/rec-up.webp'); }
-  .game.fnf-mode .game-key:nth-child(4) { background-image: url('assets/fnf/rec-right.webp'); }
-  .game.fnf-mode .game-key.pressed { background-color: transparent; border-color: transparent; }
-  .game.fnf-mode .game-key.pressed:nth-child(1) { background-image: url('assets/fnf/rec-left-hit.webp'); }
-  .game.fnf-mode .game-key.pressed:nth-child(2) { background-image: url('assets/fnf/rec-down-hit.webp'); }
-  .game.fnf-mode .game-key.pressed:nth-child(3) { background-image: url('assets/fnf/rec-up-hit.webp'); }
-  .game.fnf-mode .game-key.pressed:nth-child(4) { background-image: url('assets/fnf/rec-right-hit.webp'); }
-
-  .game.fnf-mode .note {
-    --n: min(calc(90 * var(--u)), 19.5vw);
-    width: var(--n);
-    height: var(--n);
-    margin-left: calc(var(--n) / -2);
-    border: 0;
-    border-radius: 0;
-    background-color: transparent;
-    background-position: center;
-    background-repeat: no-repeat;
-    background-size: contain;
-    box-shadow: none;
-    transform: translateY(-50%);
-  }
-
-  .game.fnf-mode .note.l0 { background-image: url('assets/fnf/note-left.webp'); }
-  .game.fnf-mode .note.l1 { background-image: url('assets/fnf/note-down.webp'); }
-  .game.fnf-mode .note.l2 { background-image: url('assets/fnf/note-up.webp'); }
-  .game.fnf-mode .note.l3 { background-image: url('assets/fnf/note-right.webp'); }
-
-  .game.fnf-mode .hold {
-    width: min(calc(30 * var(--u)), 6.5vw);
-    margin-left: calc(min(calc(30 * var(--u)), 6.5vw) / -2);
-    border-radius: calc(8 * var(--u));
-  }
-
-  .game.fnf-mode .hold.l0 { background: rgba(170, 100, 255, 0.42); border-color: rgba(170, 100, 255, 0.85); }
-  .game.fnf-mode .hold.l1 { background: rgba(60, 170, 255, 0.42); border-color: rgba(60, 170, 255, 0.85); }
-  .game.fnf-mode .hold.l2 { background: rgba(60, 220, 100, 0.42); border-color: rgba(60, 220, 100, 0.85); }
-  .game.fnf-mode .hold.l3 { background: rgba(255, 80, 80, 0.42); border-color: rgba(255, 80, 80, 0.85); }
-
-  /* Enemy notes in fnf mode: the same arrows, dimmer. Kapi sings them alone:
-     when one lands, its arrow flashes and Kapi bobs. */
-  .game.fnf-mode .note.enemy {
-    opacity: 0.5;
-    filter: saturate(0.55) brightness(0.9);
-  }
-
-  .game.fnf-mode .game-key.foe-hit { background-color: transparent; border-color: transparent; }
-  .game.fnf-mode .game-key.foe-hit:nth-child(1) { background-image: url('assets/fnf/rec-left-hit.webp'); }
-  .game.fnf-mode .game-key.foe-hit:nth-child(2) { background-image: url('assets/fnf/rec-down-hit.webp'); }
-  .game.fnf-mode .game-key.foe-hit:nth-child(3) { background-image: url('assets/fnf/rec-up-hit.webp'); }
-  .game.fnf-mode .game-key.foe-hit:nth-child(4) { background-image: url('assets/fnf/rec-right-hit.webp'); }
-
-  @keyframes fnf-sing {
-    0% { transform: translateY(0) scale(1); }
-    35% { transform: translateY(-5%) scale(1.04) rotate(-1.5deg); }
-    100% { transform: translateY(0) scale(1); }
-  }
-
-  .game.fnf-mode .fnf-kapi.sing { animation: fnf-sing 190ms ease-out; }
+  /* The health bar and its number follow the player's field to the right. */
+  .game.fnf-mode .game-health { left: calc(64% - 262 * var(--u)); }
+  .game.fnf-mode .game-health-pct { left: calc(64% - 253 * var(--u)); }
 
   /* The pick: the last stretch of a song. The board goes blank and the columns
      fade away. The four note keys stay where they are, then fly slowly to the
@@ -3574,11 +3552,13 @@
 
     .game { --lanes-top: 54px; }
     .game-lanes { top: var(--lanes-top); height: calc(var(--hit) - var(--lanes-top)); }
-    /* FNF mode on a phone: the two characters stay small in the corners and
-       the Back button steps below the arrow row. */
-    .fnf-kapi { left: -4%; height: 30%; }
-    .fnf-bf { right: -4%; bottom: 12%; height: 24%; }
-    .game.fnf-mode .game-back { top: 104px; }
+    /* FNF mode on a phone: Kapi's arrows take the left half and the player's
+       field takes the right half, so both fit side by side. */
+    .game.fnf-mode { --lane: min(calc(46vw / 4), calc(27.5vh), 170px); }
+    .game.fnf-mode .game-stage { left: 74%; }
+    .fnf-foes { left: 26%; }
+    .game.fnf-mode .game-health { left: 2px; }
+    .game.fnf-mode .game-health-pct { left: auto; }
 
     /* The pads already carry the key letters, so the diamonds stay clean. */
     .game-key span { display: none; }
@@ -3709,6 +3689,7 @@
     .game-judges { top: 50px; gap: 1px; font-size: 11px; }
     .game { --lanes-top: 48px; }
     .game-lanes { top: var(--lanes-top); height: calc(var(--hit) - var(--lanes-top)); }
+    .game.fnf-mode { --lane: min(calc(46vw / 4), calc(34vh), 170px); }
     .judge-pop { font-size: 30px; }
     .game-count { font-size: 90px; }
     .song-info { max-height: 40vh; }
@@ -3936,7 +3917,7 @@
       <h2 class="credits-title">Credits</h2>
       <div class="credits-block" id="credits-songs"></div>
       <p class="credits-note">Charts by Sernik.</p>
-      <p class="credits-note">FNF mode art: Friday Night Funkin' by ninjamuffin99, PhantomArcade, evilsk8r and KawaiSprite. Kapi from FNF vs Kapi by FirePlayz132 (github.com/FirePlayz132/FNF-vs-Kapi).</p>
+      <p class="credits-note">FNF arrows: Friday Night Funkin' by ninjamuffin99, PhantomArcade, evilsk8r and KawaiSprite. Kapi from FNF vs Kapi by FirePlayz132 (github.com/FirePlayz132/FNF-vs-Kapi).</p>
       <button type="button" class="news-btn credits-close" data-close>Close</button>
     </div>
   </div>
@@ -3973,9 +3954,20 @@
       <div class="evil-key" id="evil-key"><span>DFJK</span></div>
     </div>
     <div class="fnf-layer" id="fnf-layer" aria-hidden="true">
-      <div class="fnf-bg"></div>
-      <img class="fnf-char fnf-kapi" src="assets/fnf/kapi.webp" alt="">
-      <img class="fnf-char fnf-bf" src="assets/fnf/bf.webp" alt="">
+      <div class="fnf-foes" id="fnf-foes">
+        <div class="fnf-foe-lanes">
+          <div class="fnf-foe-lane" data-lane="0"></div>
+          <div class="fnf-foe-lane" data-lane="1"></div>
+          <div class="fnf-foe-lane" data-lane="2"></div>
+          <div class="fnf-foe-lane" data-lane="3"></div>
+        </div>
+        <div class="fnf-foe-arrows">
+          <div class="fnf-arrow l0" data-lane="0"></div>
+          <div class="fnf-arrow l1" data-lane="1"></div>
+          <div class="fnf-arrow l2" data-lane="2"></div>
+          <div class="fnf-arrow l3" data-lane="3"></div>
+        </div>
+      </div>
       <div class="fnf-flash"></div>
     </div>
     <div class="pick-layer" id="pick-layer">
@@ -4360,7 +4352,7 @@
       }
 
       // A copy of an older build reloads once, so nobody plays an old game.
-      var BUILD = 'r178';
+      var BUILD = 'r179';
 
       function checkBuild() {
         try {
@@ -6279,13 +6271,20 @@
 
       // ------------------------------------------------------------- fnf mode
       // One stretch of a song turns the field into a Friday Night Funkin'
-      // stage. The keys are the same four keys, but they stand at the top as
-      // arrows, and every note is an arrow that climbs up into them. The
-      // background is the week one stage and Boyfriend and Kapi stand at the
-      // bottom. The notes, the timing and the score do not change.
+      // face off. The lane columns fade, the four keys climb to the top on
+      // the right and every note flies up into them. On the left, Kapi's
+      // side appears: four colored arrows and his notes, which land on their
+      // own. The notes, the timing and the score do not change.
       var fnfWin = null;
       var fnfOn = false;
-      var fnfKapi = document.querySelector('.fnf-kapi');
+      var foeLanes = [];
+      var foeArrows = [];
+      (function () {
+        var lanes = document.querySelectorAll('.fnf-foe-lane');
+        for (var i = 0; i < lanes.length; i++) foeLanes.push(lanes[i]);
+        var arrows = document.querySelectorAll('.fnf-arrow');
+        for (var j = 0; j < arrows.length; j++) foeArrows.push(arrows[j]);
+      })();
 
       // A song names its window: fnfFrom and fnfTo, in ms from the audio start.
       // The creator sends a window for its chart the same way it sends the
@@ -6306,9 +6305,25 @@
         return stock;
       }
 
+      // Kapi's notes and arrows leave with the stage, so nothing stays behind
+      // when the window closes.
+      function foeClear() {
+        for (var i = 0; i < foeLanes.length; i++) {
+          while (foeLanes[i].firstChild) foeLanes[i].removeChild(foeLanes[i].firstChild);
+        }
+        for (var j = 0; j < foeArrows.length; j++) foeArrows[j].classList.remove('foe-hit');
+        if (run && run.foes) {
+          for (var k = 0; k < run.foes.length; k++) {
+            run.foes[k].el = null;
+            run.foes[k].topTxt = null;
+          }
+        }
+      }
+
       function fnfReset() {
         fnfOn = false;
         if (gameEl) gameEl.classList.remove('fnf-mode');
+        foeClear();
       }
 
       function tickFnf(now) {
@@ -6317,6 +6332,7 @@
         if (active === fnfOn) return;
         fnfOn = active;
         if (gameEl) gameEl.classList.toggle('fnf-mode', active);
+        if (!active) foeClear();
         // Notes already on the field turn around with it: their next frame is
         // written from scratch, so one switch never leaves a note behind.
         if (run && run.notes) {
@@ -6330,24 +6346,17 @@
         }
       }
 
-      // Enemy notes in fnf mode: Kapi sings them on his own. They climb the
-      // same lanes as yours, but draw dimmer, and when one reaches the arrows
-      // it lands itself: the arrow flashes and Kapi bobs. No key, no score,
-      // no miss.
+      // Enemy notes in fnf mode: Kapi sings them on his own. They climb his
+      // side on the left, and when one reaches the colored arrows it lands
+      // itself: the arrow glows white and bobs. No key, no score, no miss.
       function foeHit(lane) {
-        var key = keyEls[lane];
-        if (key) {
-          key.classList.add('foe-hit');
-          clearTimeout(key._foeT);
-          key._foeT = setTimeout(function () { key.classList.remove('foe-hit'); }, 150);
-        }
-        if (fnfKapi) {
-          fnfKapi.classList.remove('sing');
-          void fnfKapi.offsetWidth;
-          fnfKapi.classList.add('sing');
-          clearTimeout(fnfKapi._singT);
-          fnfKapi._singT = setTimeout(function () { fnfKapi.classList.remove('sing'); }, 200);
-        }
+        var arrow = foeArrows[lane];
+        if (!arrow) return;
+        arrow.classList.remove('foe-hit');
+        void arrow.offsetWidth;
+        arrow.classList.add('foe-hit');
+        clearTimeout(arrow._foeT);
+        arrow._foeT = setTimeout(function () { arrow.classList.remove('foe-hit'); }, 190);
       }
 
       function tickFoes(now) {
@@ -6366,11 +6375,14 @@
             continue;
           }
           if (delta > approach) continue;
-          if (!n.el) {
+          if (!n.el || !n.el.parentNode) {
             n.el = document.createElement('div');
-            n.el.className = 'note enemy l' + n.lane;
-            gameLanes.children[n.lane].appendChild(n.el);
+            n.el.className = 'fnf-foe-note l' + n.lane;
+            if (foeLanes[n.lane]) foeLanes[n.lane].appendChild(n.el);
+            else n.el = null;
+            n.topTxt = null;
           }
+          if (!n.el) continue;
           var headPct = Math.max(0, Math.min(100, 100 * delta / approach));
           var headTxt = (Math.round(headPct * 10) / 10) + '%';
           if (n.topTxt !== headTxt) {
